@@ -17,7 +17,10 @@ interface Source {
 	/** Short id, used in URLs and options ("tec", "ee"). */
 	public static function id(): string;
 
-	/** The plugin's name, for screens. */
+	/** The plugin's name, without querying anything (shown on every admin screen). */
+	public static function name(): string;
+
+	/** The plugin's name and edition as this site has it, for the import screen. */
 	public static function label(): string;
 
 	/** Whether the site has data from this plugin to import. */

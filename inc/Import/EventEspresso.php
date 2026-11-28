@@ -104,6 +104,10 @@ final class EventEspresso implements Source {
 		return self::ID;
 	}
 
+	public static function name(): string {
+		return 'Event Espresso';
+	}
+
 	public static function label(): string {
 		return self::profile()['edition'];
 	}

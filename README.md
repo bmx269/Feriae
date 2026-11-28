@@ -15,7 +15,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **Theming without code.** Settings → Appearance covers colors, borders and grid lines, shapes, text sizes, the popup, the list style, and the filter bar's contents and look, with a live preview of your calendar. Anything left alone follows your theme.
 - **Your choice of editor.** Edit events in the block editor (event fields in the sidebar) or the classic editor (the same fields in a box under the content).
 - **Move from another plugin.** The Events Calendar (with or without Pro, version 6 or older) and Event Espresso convert in place, keeping links, with tickets, orders, attendees, and their answers. The setup wizard detects them; run, check, and undo from the admin or WP-CLI.
-- **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page.
+- **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page. On real sites, pages used 14–35% fewer queries and up to 7.8 MB less memory than with TEC Pro or Event Espresso ([measurements](#performance)).
 - **Works without JavaScript.** Calendar views are server-rendered links. The Interactivity API upgrades them to in-place navigation.
 - **Theme-friendly.** Blocks inherit your theme.json, the templates are editable in the Site Editor, and classic themes get fallbacks.
 - **Recurring events.** Daily, weekly, monthly, or yearly rules (standard iCal RRULE), skipped and extra dates, and editing one date or the rest of a series.
@@ -59,6 +59,48 @@ The same calendar with and without these options, all set under **Events → Set
 | List view with each event **filled in its category colour** (or a coloured date tile, or a stripe) | **Appearance settings** beside a live preview of your calendar; changes show before you save |
 | ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
 | **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
+
+## Performance
+
+We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that [dev/bench/](dev/bench/) adds.
+
+We report queries, database time, and peak memory because they held steady from run to run. Total PHP time didn't: on both sites the other plugins (40 and 37 of them) take most of each request, and the same page varied by up to 250 ms between runs.
+
+### The Events Calendar Pro
+
+Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colors, and has 97 events.
+
+| Page | Queries (TEC → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Month view | 226 → 171 (−24%) | 32.5 → 22.9 ms | 24.6 → 16.8 MB |
+| Next month | 214 → 167 (−22%) | 29.8 → 23.9 ms | 24.1 → 16.8 MB |
+| List view | 228 → 178 (−22%) | 31.6 → 26.3 ms | 24.9 → 17.0 MB |
+| Category filter | 242 → 169 (−30%) | 32.0 → 24.2 ms | 24.4 → 16.8 MB |
+| Single event | 194 → 166 (−14%) | 24.5 → 23.7 ms | 22.2 → 16.8 MB |
+| iCal feed | 66 → 55 (−17%) | 9.3 → 8.0 ms | 19.1 → 14.3 MB |
+
+TEC also slows pages that show no events. On the home page, against the same site with no events plugin, TEC added 43 queries and 7.4 MB. Feriae added 3 queries and 0.6 MB.
+
+### Event Espresso
+
+Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 registrations, and 5,114 orders. The Events Calendar stays active in both runs because the site also uses it.
+
+| Page | Queries (EE → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Event page with tickets | 463 → 373 (−19%) | 107.9 → 81.8 ms | 46.8 → 41.8 MB |
+| Admin: events list | 512 → 331 (−35%) | 113.6 → 52.9 ms | 44.9 → 40.0 MB |
+| Admin: registrations / attendees | 639 → 302 + 157 | 169.6 → 48.1 + 24.4 ms | 45.5 → 39.2 MB |
+| Admin: transactions / orders | 411 → 302 + 140 | 144.2 → 48.2 + 20.6 ms | 42.9 → 39.2 MB |
+
+Feriae's attendee and order screens load the page, then fetch rows over REST. The table shows the two requests separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50.
+
+On an admin screen unrelated to events (the Posts list), Event Espresso added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
+
+### At scale
+
+Two real sites only show so much. `npm run bench` starts Playground with 5,000 generated events. There a month view costs 2 more queries than a plain page, because listings read one indexed table and batch-load what they render. `PerformanceTest` fails the build if a view's query count grows with the number of events.
+
+*Measured on 2026-11-27 with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow [dev/bench/README.md](dev/bench/README.md) before and after an import.*
 
 ## Status
 

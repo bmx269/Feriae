@@ -99,6 +99,10 @@ final class Tec implements Source {
 		return self::ID;
 	}
 
+	public static function name(): string {
+		return 'The Events Calendar';
+	}
+
 	public static function label(): string {
 		return self::profile()['edition'];
 	}
@@ -107,7 +111,8 @@ final class Tec implements Source {
 	 * Any TEC events left to import, whatever the version.
 	 */
 	public static function detected(): bool {
-		return self::remaining() > 0;
+		global $wpdb;
+		return (bool) $wpdb->get_var( "SELECT 1 FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_status NOT IN ('auto-draft', 'trash') LIMIT 1" ); // phpcs:ignore WordPress.DB
 	}
 
 	/**

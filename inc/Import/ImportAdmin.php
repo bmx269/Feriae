@@ -103,8 +103,26 @@ final class ImportAdmin {
 		return add_query_arg( array_filter( array( 'page' => self::SLUG, 'source' => $source ) ), $base );
 	}
 
+	/**
+	 * Sources with data waiting or an import to look back on, cheaply: every
+	 * admin screen asks (menu, notice), so this never profiles a source.
+	 *
+	 * @param bool $waiting_only Only sources with data not yet imported.
+	 * @return array<string, class-string<Source>>
+	 */
+	private static function present( bool $waiting_only = false ): array {
+		$out = array();
+		foreach ( self::sources() as $id => $class ) {
+			$imported = (bool) get_option( self::report_option( $id ) );
+			if ( $waiting_only ? ! $imported && $class::detected() : $imported || $class::detected() ) {
+				$out[ $id ] = $class;
+			}
+		}
+		return $out;
+	}
+
 	public function menu(): void {
-		if ( ! self::relevant() ) {
+		if ( ! self::present() ) {
 			return;
 		}
 		$parent = PostTypes::menu_parent( feriae()->settings() );
@@ -128,7 +146,7 @@ final class ImportAdmin {
 		if ( ! current_user_can( 'manage_options' ) || ( $screen && str_contains( (string) $screen->id, 'feriae' ) ) ) {
 			return;
 		}
-		$waiting = array_filter( self::relevant(), static fn( $s ) => $s['detected'] && ! $s['imported'] );
+		$waiting = self::present( true );
 		if ( ! $waiting ) {
 			return;
 		}
@@ -138,7 +156,7 @@ final class ImportAdmin {
 				sprintf(
 					/* translators: %s: plugin names, e.g. "The Events Calendar and Event Espresso" */
 					__( 'This site has events from %s. Feriae can convert them, keeping their links.', 'feriae' ),
-					wp_sprintf( '%l', array_column( $waiting, 'label' ) )
+					wp_sprintf( '%l', array_map( static fn( $class ) => $class::name(), array_values( $waiting ) ) )
 				)
 			),
 			esc_url( self::url() ),
