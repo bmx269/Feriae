@@ -211,6 +211,7 @@ final class Templates {
 			|| ! feriae()->settings()->get( 'append_details' )
 			|| EventDetails::was_rendered( $post_id )
 			|| has_block( 'feriae/event-details', $content )
+			|| self::template_shows_event()
 		) {
 			return $content;
 		}
@@ -220,6 +221,17 @@ final class Templates {
 			wp_enqueue_style( generate_block_asset_handle( 'feriae/event-details', 'style' ) );
 		}
 		return $details ? '<div class="wp-block-feriae-event-details feriae-details">' . $details . '</div>' . $content : $content;
+	}
+
+	/**
+	 * Whether the block template being rendered places event data itself, with
+	 * the details block or core blocks bound to event fields (a theme's own
+	 * single-event design, say). Then the details panel would only repeat it.
+	 */
+	private static function template_shows_event(): bool {
+		global $_wp_current_template_content;
+		$template = (string) $_wp_current_template_content;
+		return '' !== $template && ( str_contains( $template, '<!-- wp:feriae/event-details' ) || str_contains( $template, '"source":"' . \Feriae\Integrations\BlockBindings::SOURCE . '"' ) );
 	}
 
 	/**

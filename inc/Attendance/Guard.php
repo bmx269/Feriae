@@ -30,6 +30,20 @@ final class Guard {
 		return hash_equals( $expected, $parts[1] ) && time() - (int) $parts[0] >= self::MIN_FILL;
 	}
 
+	/**
+	 * Throttles mail that a form sends without creating a row (resending a
+	 * manage link to someone who already responded), which the per-IP limits
+	 * can't count. Returns true at most once per window for each key.
+	 */
+	public static function resend_allowed( string $key, int $window = 600 ): bool {
+		$transient = 'feriae_resend_' . md5( $key );
+		if ( get_transient( $transient ) ) {
+			return false;
+		}
+		set_transient( $transient, 1, $window );
+		return true;
+	}
+
 	public static function is_bot( array $input ): bool {
 		return '' !== trim( (string) ( $input['website'] ?? '' ) );
 	}

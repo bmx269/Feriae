@@ -55,11 +55,28 @@ final class FieldSets {
 			$sets[] = array(
 				'name'   => $name,
 				'fields' => Fields::sanitize( $fields ),
+				'author' => get_current_user_id(),
 			);
 			usort( $sets, static fn( $a, $b ) => strnatcasecmp( $a['name'], $b['name'] ) );
 		}
 		update_option( self::OPTION, $sets, false );
 		return $sets;
+	}
+
+	/**
+	 * Sets are shared by every event editor, so replacing or deleting one
+	 * needs edit_others_posts unless the current user made it. Sets from
+	 * imports or older versions have no author and need edit_others_posts.
+	 *
+	 * @param array<string, mixed> $set A saved set.
+	 */
+	public static function can_change( array $set ): bool {
+		$author = (int) ( $set['author'] ?? 0 );
+		return current_user_can( 'edit_others_posts' ) || ( $author > 0 && get_current_user_id() === $author );
+	}
+
+	private static function forbidden(): \WP_Error {
+		return new \WP_Error( 'rest_forbidden', __( 'Only its author or an editor can change this question set.', 'feriae' ), array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	public static function routes(): void {
@@ -75,7 +92,15 @@ final class FieldSets {
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => static fn( WP_REST_Request $request ) => new WP_REST_Response( self::save( (string) $request['name'], $request['fields'] ) ),
+					'callback'            => static function ( WP_REST_Request $request ) {
+						$name = trim( sanitize_text_field( (string) $request['name'] ) );
+						foreach ( self::all() as $set ) {
+							if ( ( $set['name'] ?? '' ) === $name && ! self::can_change( $set ) ) {
+								return self::forbidden();
+							}
+						}
+						return new WP_REST_Response( self::save( $name, $request['fields'] ) );
+					},
 					'permission_callback' => $can,
 					'args'                => array(
 						'name'   => array(
@@ -94,8 +119,12 @@ final class FieldSets {
 			array(
 				'methods'             => WP_REST_Server::DELETABLE,
 				'callback'            => static function ( WP_REST_Request $request ) {
-					$sets = self::all();
-					unset( $sets[ (int) $request['index'] ] );
+					$sets  = self::all();
+					$index = (int) $request['index'];
+					if ( isset( $sets[ $index ] ) && ! self::can_change( $sets[ $index ] ) ) {
+						return self::forbidden();
+					}
+					unset( $sets[ $index ] );
 					update_option( self::OPTION, array_values( $sets ), false );
 					return new WP_REST_Response( array_values( $sets ) );
 				},

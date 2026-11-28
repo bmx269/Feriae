@@ -27,6 +27,11 @@ final class EventDetails {
 	 * @param array<string, mixed> $options show_* toggles from block attributes.
 	 */
 	public static function render( int $post_id, array $options = array() ): string {
+		// A post password hides the details and booking along with the content,
+		// as core hides the body. Editors still see the block while editing.
+		if ( post_password_required( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+			return '';
+		}
 		$event = feriae_get_event( $post_id );
 		if ( ! $event ) {
 			return '';

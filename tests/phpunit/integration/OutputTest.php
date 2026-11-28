@@ -102,6 +102,61 @@ final class OutputTest extends TestCase {
 		$this->assertStringContainsString( 'May 2030', $html );
 	}
 
+	public function test_month_grid_draws_multi_day_events_as_bars_per_week(): void {
+		update_option( 'start_of_week', 1 );
+		// Sunday 12 to Tuesday 14 May 2030: the end of one Monday-first week and the start of the next.
+		$this->event(
+			array(
+				'_feriae_start'   => '2030-05-12 00:00:00',
+				'_feriae_end'     => '2030-05-14 23:59:59',
+				'_feriae_all_day' => true,
+			),
+			array( 'post_title' => 'Festival' )
+		);
+		$this->event(
+			array(
+				'_feriae_start' => '2030-05-13 10:00:00',
+				'_feriae_end'   => '2030-05-13 11:00:00',
+			),
+			array( 'post_title' => 'Talk' )
+		);
+		$_GET['feriae_month'] = '2030-05';
+
+		$html = ( new CalendarView( array( 'views' => array( 'month' ) ) ) )->render();
+
+		$this->assertMatchesRegularExpression( '/class="feriae-month__event is-all-day is-span continues"[^>]*style="[^"]*--feriae-span:1"/', $html, 'Sunday: a one-day segment that continues.' );
+		$this->assertMatchesRegularExpression( '/class="feriae-month__event is-all-day is-span is-continued"[^>]*style="[^"]*--feriae-span:2"/', $html, 'Monday–Tuesday: the rest of the bar.' );
+		$this->assertSame( 1, substr_count( $html, 'class="feriae-month__rest"' ), 'Tuesday keeps the bar\'s slot.' );
+
+		// Monday: the bar first, then the one-day event below it.
+		preg_match( '/<time datetime="2030-05-13">.*?<\/td>/s', $html, $monday );
+		$this->assertLessThan( strpos( $monday[0], '>Talk<' ), strpos( $monday[0], '>Festival<' ) );
+	}
+
+	public function test_month_bars_keep_their_lane_and_count_what_is_hidden(): void {
+		$day = static fn( string $start, string $end ) => new \Feriae\Occurrences\Occurrence( 0, 0, 0, new \DateTimeImmutable( $start ), new \DateTimeImmutable( $end ), true );
+		$keys = array( '2030-05-13', '2030-05-14', '2030-05-15', '2030-05-16', '2030-05-17', '2030-05-18', '2030-05-19' );
+		$long  = $day( '2030-05-13 00:00', '2030-05-16 23:59' );
+		$short = $day( '2030-05-15 00:00', '2030-05-16 23:59' );
+		$late  = $day( '2030-05-14 00:00', '2030-05-15 23:59' );
+		$one   = array( $day( '2030-05-16 09:00', '2030-05-16 10:00' ), $day( '2030-05-16 11:00', '2030-05-16 12:00' ) );
+		$days  = array(
+			'2030-05-13' => array( $long ),
+			'2030-05-14' => array( $long, $late ),
+			'2030-05-15' => array( $long, $late, $short ),
+			'2030-05-16' => array( $long, $short, ...$one ),
+		);
+
+		$cells = CalendarView::week_slots( $keys, $days, 3 );
+		$kinds = static fn( int $d ) => array_column( $cells[ $d ]['slots'], 'kind' );
+
+		$this->assertSame( array( 'span' ), $kinds( 0 ) );
+		$this->assertSame( array( 'rest', 'span' ), $kinds( 1 ), 'Tuesday\'s bar goes below Monday\'s.' );
+		$this->assertSame( array( 'rest', 'rest', 'span' ), $kinds( 2 ) );
+		$this->assertSame( array( 'rest', 'spacer', 'rest' ), $kinds( 3 ), 'An empty lane keeps the third bar level.' );
+		$this->assertSame( 2, $cells[3]['hidden'], 'Both one-day events are behind "+2 more".' );
+	}
+
 	public function test_month_navigation_is_clamped_and_nofollow(): void {
 		$_GET['feriae_month'] = '2999-01';
 		$html             = ( new CalendarView( array( 'views' => array( 'month' ) ) ) )->render();
@@ -141,8 +196,47 @@ final class OutputTest extends TestCase {
 		) )->render();
 
 		$this->assertSame( 2, substr_count( $html, '<article class="feriae-event-card' ) );
-		$this->assertStringContainsString( 'Page 1 of 3', $html );
+		$this->assertStringContainsString( 'Next events', $html );
 		$this->assertStringContainsString( 'feriae_page=2', $html );
+		$this->assertStringNotContainsString( 'Previous events', $html, 'No past events: nothing before.' );
+	}
+
+	public function test_list_pages_back_into_past_events_in_date_order(): void {
+		foreach ( array( -30, -20, -10, 5, 6 ) as $offset ) {
+			$day = current_datetime()->modify( "{$offset} days" )->format( 'Y-m-d' );
+			$this->event(
+				array(
+					'_feriae_start' => "{$day} 10:00:00",
+					'_feriae_end'   => "{$day} 11:00:00",
+				),
+				array( 'post_title' => "Day {$offset}" )
+			);
+		}
+		$render = static fn() => ( new CalendarView(
+			array(
+				'views'   => array( 'list' ),
+				'perPage' => 2,
+			)
+		) )->render();
+
+		// Upcoming page 1 leads back into the past.
+		$html = $render();
+		$this->assertMatchesRegularExpression( '/href="[^"]*feriae_past=1[^"]*"[^>]*>‹ Previous events/', $html );
+
+		// Past page 1: the two most recent past events, oldest first; on to older, or back to upcoming.
+		$_GET['feriae_past'] = '1';
+		$html                = $render();
+		$this->assertLessThan( strpos( $html, '>Day -10<' ), strpos( $html, '>Day -20<' ) );
+		$this->assertStringNotContainsString( '>Day -30<', $html );
+		$this->assertMatchesRegularExpression( '/href="[^"]*feriae_page=2[^"]*"[^>]*>‹ Previous events/', $html );
+		$this->assertMatchesRegularExpression( '/href="(?![^"]*feriae_past)[^"]*"[^>]*>Next events ›/', $html );
+
+		// Past page 2: the oldest; nothing before it.
+		$_GET['feriae_page'] = '2';
+		$html                = $render();
+		$this->assertStringContainsString( '>Day -30<', $html );
+		$this->assertStringNotContainsString( 'Previous events', $html );
+		unset( $_GET['feriae_past'], $_GET['feriae_page'] );
 	}
 
 	public function test_event_details_rows_and_extension_filters(): void {

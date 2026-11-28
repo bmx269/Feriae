@@ -9,9 +9,9 @@ test.describe( 'Calendar block', () => {
 		await page.goto( '/events/?feriae_view=month' );
 		const calendar = page.locator( '.feriae-calendar' );
 
-		await expect( calendar.locator( '.feriae-calendar__title' ) ).toHaveText(
-			/\w+ \d{4}/
-		);
+		await expect(
+			calendar.locator( '.feriae-calendar__title' )
+		).toHaveText( /\w+ \d{4}/ );
 		await expect(
 			calendar.locator( '.feriae-month__event-title', {
 				hasText: 'Jazz Night',
@@ -112,8 +112,13 @@ test.describe( 'Calendar block', () => {
 		page,
 	} ) => {
 		await page.goto( '/events/?feriae_view=list' );
-		await expect( page.locator( '.feriae-list__group' ).first() ).toBeVisible();
-		await page.getByRole( 'link', { name: 'Past', exact: true } ).click();
+		await expect(
+			page.locator( '.feriae-list__group' ).first()
+		).toBeVisible();
+		await page
+			.getByRole( 'link', { name: 'Previous events' } )
+			.first()
+			.click();
 		await expect( page.locator( '.feriae-calendar__title' ) ).toHaveText(
 			'Past events'
 		);
@@ -135,29 +140,31 @@ test.describe( 'Calendar block', () => {
 		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_cat=workshops/ );
-		await expect( calendar.locator( '.feriae-calendar__summary' ) ).toHaveText(
-			'Showing Workshops events'
-		);
+		await expect(
+			calendar.locator( '.feriae-calendar__summary' )
+		).toHaveText( 'Showing Workshops events' );
 		await expect( calendar.getByText( 'Jazz Night' ) ).toHaveCount( 0 );
 		await expect(
 			calendar.locator( '.feriae-month__event-title', {
 				hasText: 'Pottery Basics',
 			} )
 		).toBeVisible();
-		await expect( calendar.locator( '.feriae-calendar__title' ) ).toBeFocused();
+		await expect(
+			calendar.locator( '.feriae-calendar__title' )
+		).toBeFocused();
 		expect( await page.evaluate( () => window.__noReload ) ).toBe( true );
 
 		await calendar.getByLabel( 'Search events' ).fill( 'online' );
 		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
-		await expect( calendar.locator( '.feriae-calendar__summary' ) ).toHaveText(
-			'Showing Workshops events matching “online”'
-		);
+		await expect(
+			calendar.locator( '.feriae-calendar__summary' )
+		).toHaveText( 'Showing Workshops events matching “online”' );
 		await expect( calendar.getByText( 'Pottery Basics' ) ).toHaveCount( 0 );
 
 		await calendar.getByRole( 'link', { name: 'Clear filters' } ).click();
-		await expect( calendar.locator( '.feriae-calendar__summary' ) ).toHaveCount(
-			0
-		);
+		await expect(
+			calendar.locator( '.feriae-calendar__summary' )
+		).toHaveCount( 0 );
 		await expect(
 			calendar.locator( '.feriae-month__event-title', {
 				hasText: 'Jazz Night',
@@ -175,9 +182,9 @@ test.describe( 'Calendar block', () => {
 		await page.getByRole( 'button', { name: 'Filter' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_s=archive/ );
-		await expect( page.locator( '.feriae-event-card__title' ) ).toHaveText( [
-			'Archive Lecture',
-		] );
+		await expect( page.locator( '.feriae-event-card__title' ) ).toHaveText(
+			[ 'Archive Lecture' ]
+		);
 		await context.close();
 	} );
 

@@ -51,16 +51,15 @@ final class CategoryColors {
 	 */
 	public static function style_for( int $post_id ): string {
 		$terms = get_the_terms( $post_id, PostTypes::CATEGORY );
-		if ( ! is_array( $terms ) ) {
-			return '';
-		}
-		foreach ( $terms as $term ) {
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
 			$color = self::color( $term->term_id );
 			if ( $color ) {
 				return self::style( $color );
 			}
 		}
-		return '';
+		// No coloured category: the default event color from Settings → Appearance, if set.
+		$default = (string) ( Appearance::values()['event'] ?? '' );
+		return $default ? self::style( $default ) : '';
 	}
 
 	/**

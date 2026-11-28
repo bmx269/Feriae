@@ -153,7 +153,7 @@ final class Module extends AbstractModule {
 	 */
 	public static function page_content( string $content ): string {
 		$id = get_the_ID();
-		if ( ! $id || ! is_singular( self::POST_TYPE ) || get_queried_object_id() !== $id || isset( self::$rendered[ $id ] ) || ! is_main_query() ) {
+		if ( ! $id || ! is_singular( self::POST_TYPE ) || get_queried_object_id() !== $id || isset( self::$rendered[ $id ] ) || ! is_main_query() || post_password_required( $id ) ) {
 			return $content;
 		}
 		self::$rendered[ $id ] = true;

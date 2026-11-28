@@ -1,6 +1,6 @@
 <?php
 /**
- * Block editor sidebar.
+ * Editing events: block editor sidebar, or the classic editor with a box.
  *
  * @package Feriae
  */
@@ -13,12 +13,59 @@ use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
 
 /**
- * Loads the sidebar panels for events, venues, and organizers.
+ * Loads the event, venue, and organizer panels: in the block editor's
+ * sidebar, or, when Settings → Event content → "Edit events with" is the
+ * classic editor, in an "Event details" box under the classic editor. Both
+ * use the same panels and save the same registered meta the same way (the
+ * REST meta handler), so nothing differs but the screen.
  */
 final class Editor {
 
+	public const CLASSIC_FIELD = 'feriae_event_meta';
+	private const NONCE        = 'feriae_classic_event';
+
 	public function register(): void {
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue' ) );
+
+		// Late, so the choice here wins over editor-switching plugins.
+		add_filter( 'use_block_editor_for_post_type', array( $this, 'use_block_editor' ), PHP_INT_MAX, 2 );
+		add_filter( 'use_block_editor_for_post', static fn( $use, $post ) => $post instanceof \WP_Post && self::classic( $post->post_type ) ? false : $use, PHP_INT_MAX, 2 );
+		add_action( 'add_meta_boxes_' . PostTypes::EVENT, array( $this, 'meta_box' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_classic' ) );
+		add_action( 'save_post_' . PostTypes::EVENT, array( $this, 'save_classic' ), 10, 2 );
+		add_action( 'admin_notices', array( $this, 'classic_notice' ) );
+	}
+
+	/**
+	 * Whether this post type's events are edited in the classic editor.
+	 */
+	public static function classic( string $post_type ): bool {
+		return PostTypes::EVENT === $post_type && 'classic' === feriae()->settings()->get( 'event_editor' );
+	}
+
+	public function use_block_editor( bool $use, string $post_type ): bool {
+		return self::classic( $post_type ) ? false : $use;
+	}
+
+	/**
+	 * Data the panels need, shared by both editors.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function config(): array {
+		$settings = feriae()->settings();
+		return array(
+			'eventPostTypes' => $settings->event_post_types(),
+			// Posts in the dedicated type are always events; existing types opt in per post.
+			'dedicatedType'  => $settings->registers_event_type() ? PostTypes::EVENT : null,
+			'siteTimezone'   => wp_timezone_string(),
+			'timezones'      => timezone_identifiers_list(),
+			'timeFormat12h'  => (bool) preg_match( '/[aAgh]/', (string) get_option( 'time_format' ) ),
+			'modules'        => feriae()->modules()->enabled_ids(),
+			'attendeesUrl'   => admin_url( 'admin.php?page=feriae-attendees' ),
+			'ordersUrl'      => admin_url( 'admin.php?page=feriae-orders' ),
+			'currency'       => strtoupper( (string) ( $settings->get( 'currency' ) ?: 'USD' ) ),
+		);
 	}
 
 	public function enqueue(): void {
@@ -28,42 +75,114 @@ final class Editor {
 		if ( ! $screen || ! $screen->post_type ) {
 			return;
 		}
-		$settings    = feriae()->settings();
-		$event_types = $settings->event_post_types();
+		$event_types = feriae()->settings()->event_post_types();
 		if ( ! in_array( $screen->post_type, array_merge( $event_types, array( PostTypes::VENUE, PostTypes::ORGANIZER, \Feriae\Modules\Series\Module::POST_TYPE ) ), true ) ) {
 			return;
 		}
+		$this->enqueue_bundle( 'index', self::config() );
+	}
 
-		$asset_file = PLUGIN_DIR . '/build/editor/index.asset.php';
+	/**
+	 * @param array<string, mixed> $config window.feriae.
+	 */
+	private function enqueue_bundle( string $name, array $config ): void {
+		$asset_file = PLUGIN_DIR . "/build/editor/{$name}.asset.php";
 		if ( ! is_readable( $asset_file ) ) {
 			return;
 		}
-		$asset = require $asset_file;
-
-		wp_enqueue_script( 'feriae-editor', plugins_url( 'build/editor/index.js', PLUGIN_FILE ), $asset['dependencies'], $asset['version'], true );
-		wp_set_script_translations( 'feriae-editor', 'feriae' );
-		if ( is_readable( PLUGIN_DIR . '/build/editor/index.css' ) ) {
-			wp_enqueue_style( 'feriae-editor', plugins_url( 'build/editor/index.css', PLUGIN_FILE ), array( 'wp-components' ), $asset['version'] );
+		$asset  = require $asset_file;
+		$handle = 'index' === $name ? 'feriae-editor' : 'feriae-editor-' . $name;
+		wp_enqueue_script( $handle, plugins_url( "build/editor/{$name}.js", PLUGIN_FILE ), $asset['dependencies'], $asset['version'], true );
+		wp_set_script_translations( $handle, 'feriae' );
+		// Each bundle carries the panel styles it imports.
+		if ( is_readable( PLUGIN_DIR . "/build/editor/{$name}.css" ) ) {
+			wp_enqueue_style( $handle, plugins_url( "build/editor/{$name}.css", PLUGIN_FILE ), array( 'wp-components' ), $asset['version'] );
 		}
+		wp_add_inline_script( $handle, 'window.feriae = ' . wp_json_encode( $config ) . ';', 'before' );
+	}
 
-		wp_add_inline_script(
-			'feriae-editor',
-			'window.feriae = ' . wp_json_encode(
-				array(
-					'eventPostTypes'  => $event_types,
-					// Posts in the dedicated type are always events; existing types opt in per post.
-					'dedicatedType'   => $settings->registers_event_type() ? PostTypes::EVENT : null,
-					'siteTimezone'    => wp_timezone_string(),
-					'timezones'       => timezone_identifiers_list(),
-					'timeFormat12h'   => (bool) preg_match( '/[aAgh]/', (string) get_option( 'time_format' ) ),
-					'modules'         => feriae()->modules()->enabled_ids(),
-					'attendeesUrl'    => admin_url( 'admin.php?page=feriae-attendees' ),
-					'ordersUrl'       => admin_url( 'admin.php?page=feriae-orders' ),
-					'currency'        => strtoupper( (string) ( $settings->get( 'currency' ) ?: 'USD' ) ),
-				)
-			) . ';',
-			'before'
+	public function meta_box( \WP_Post $post ): void {
+		if ( ! self::classic( $post->post_type ) ) {
+			return;
+		}
+		add_meta_box(
+			'feriae-event-details',
+			__( 'Event details', 'feriae' ),
+			static function (): void {
+				wp_nonce_field( self::NONCE, self::NONCE );
+				printf(
+					'<div id="feriae-classic-event"><p>%s</p></div><input type="hidden" name="%s" id="%s" value="">',
+					esc_html__( 'Loading event details…', 'feriae' ),
+					esc_attr( self::CLASSIC_FIELD ),
+					esc_attr( self::CLASSIC_FIELD )
+				);
+			},
+			$post->post_type,
+			'normal',
+			'high'
 		);
+	}
+
+	public function enqueue_classic( string $hook ): void {
+		$screen = get_current_screen();
+		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! $screen || ! self::classic( (string) $screen->post_type ) ) {
+			return;
+		}
+		$post = get_post();
+		if ( ! $post ) {
+			return;
+		}
+		// The meta exactly as the block editor gets it.
+		$object  = get_post_type_object( $post->post_type );
+		$request = new \WP_REST_Request( 'GET', '/wp/v2/' . ( $object->rest_base ?: $post->post_type ) . '/' . $post->ID );
+		$request->set_param( 'context', 'edit' );
+		$data = rest_get_server()->response_to_data( rest_do_request( $request ), false );
+
+		$this->enqueue_bundle(
+			'classic',
+			self::config() + array(
+				'postId'     => $post->ID,
+				'postType'   => $post->post_type,
+				'postStatus' => $post->post_status,
+				'meta'       => (object) ( $data['meta'] ?? array() ),
+				'field'      => self::CLASSIC_FIELD,
+			)
+		);
+	}
+
+	/**
+	 * Saves the box's changes through the REST meta handler: the same
+	 * validation and sanitizing as the block editor.
+	 */
+	public function save_classic( int $post_id, \WP_Post $post ): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified here.
+		if (
+			! isset( $_POST[ self::NONCE ], $_POST[ self::CLASSIC_FIELD ] )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE ] ) ), self::NONCE )
+			|| ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
+			|| wp_is_post_revision( $post_id )
+			|| ! current_user_can( 'edit_post', $post_id )
+		) {
+			return;
+		}
+		$changes = json_decode( (string) wp_unslash( $_POST[ self::CLASSIC_FIELD ] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON; each value is validated and sanitized by its registered schema below.
+		// phpcs:enable
+		if ( ! is_array( $changes ) || ! $changes ) {
+			return;
+		}
+		$result = ( new \WP_REST_Post_Meta_Fields( $post->post_type ) )->update_value( $changes, $post_id );
+		if ( is_wp_error( $result ) ) {
+			set_transient( 'feriae_classic_error_' . get_current_user_id(), $result->get_error_message(), MINUTE_IN_SECONDS );
+		}
+	}
+
+	public function classic_notice(): void {
+		$key   = 'feriae_classic_error_' . get_current_user_id();
+		$error = get_transient( $key );
+		if ( $error ) {
+			delete_transient( $key );
+			printf( '<div class="notice notice-error"><p>%s %s</p></div>', esc_html__( 'Some event details were not saved:', 'feriae' ), esc_html( (string) $error ) );
+		}
 	}
 
 	/**

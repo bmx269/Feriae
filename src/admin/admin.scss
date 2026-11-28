@@ -7,8 +7,182 @@
 	}
 }
 
+.feriae-admin__unsaved {
+	color: #8a2424; // 7:1 on the page background.
+	font-weight: 600;
+
+	&:empty {
+		display: none;
+	}
+}
+
 .feriae-admin__body {
 	max-width: 760px;
+}
+
+// Appearance tab: options beside a live preview; the preview needs room, so
+// the page body widens while this tab is open.
+.feriae-admin__body:has(.feriae-appearance) {
+	max-width: 1600px;
+}
+
+.feriae-appearance {
+	display: grid;
+	grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+	gap: 1.5rem;
+	align-items: start;
+
+	@media (max-width: 1100px) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	&__grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		gap: 1rem 1.25rem;
+	}
+
+	// Side by side, the options scroll in their own column so the preview stays
+	// in view (the admin page's scroll container rules out position: sticky).
+	@media (min-width: 1101px) {
+		&__controls {
+			max-height: calc(100vh - 32px - 10rem);
+			padding-inline-end: 0.5rem;
+			overflow-y: auto;
+		}
+	}
+
+	&__preview {
+		display: grid;
+		gap: 0.5rem;
+
+		iframe {
+			width: 100%;
+			height: calc(100vh - 32px - 12rem);
+			min-height: 30rem;
+			border: 1px solid #dcdcde;
+			border-radius: 4px;
+			background: #fff;
+		}
+	}
+}
+
+// Popup contents: one row per element, with move buttons.
+.feriae-popup-elements {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.25rem 0.5rem;
+		border: 1px solid #e0e0e0;
+		border-radius: 2px;
+		background: #fff;
+	}
+
+	&__move {
+		display: inline-flex;
+		gap: 0.25rem;
+	}
+}
+
+.feriae-color-field {
+	display: grid;
+	gap: 0.25rem;
+
+	&__toggle {
+		display: flex;
+		gap: 0.6rem;
+		align-items: center;
+		width: 100%;
+		min-height: 2.75rem;
+		padding: 0.35rem 0.6rem;
+		border: 1px solid #949494;
+		border-radius: 2px;
+		background: #fff;
+		color: #1e1e1e;
+		text-align: start;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+			outline-offset: 1px;
+		}
+
+		// No color yet: a diagonal line, the usual "none" swatch.
+		.is-default {
+			background: linear-gradient(-45deg, transparent 48%, #cc1818 48%, #cc1818 52%, transparent 52%), #fff;
+		}
+	}
+
+	&__text {
+		display: grid;
+		line-height: 1.25;
+	}
+
+	&__label {
+		font-weight: 500;
+	}
+
+	&__value {
+		color: #50575e; // 7:1 on white.
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	&__help {
+		color: #50575e;
+	}
+
+	&__popover {
+		width: 260px;
+		padding: 1rem;
+	}
+}
+
+// Import report: label / value rows, nested for grouped figures.
+.feriae-report {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+
+	.feriae-report {
+		margin-block-start: 0.25rem;
+		padding-inline-start: 1rem;
+		border-inline-start: 2px solid #dcdcde;
+	}
+}
+
+.feriae-report__row {
+	display: grid;
+	grid-template-columns: minmax(10rem, 1fr) 2fr;
+	gap: 1rem;
+
+	dt {
+		color: #50575e;
+	}
+
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+
+	@media (max-width: 600px) {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+}
+
+.feriae-report__list {
+	margin: 0;
+	padding-inline-start: 1.25rem;
+	list-style: disc;
 }
 
 .feriae-setup__steps {

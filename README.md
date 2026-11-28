@@ -6,17 +6,22 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 
 **[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and opens on the calendar. You're logged in as admin, so you can try the setup wizard (**Events → Settings → Run setup wizard**) and the editor too.
 
-- **Requires:** WordPress 7.1+, PHP 8.2+
+- **Requires:** WordPress 7.1+, PHP 8.2+ (tested up to 7.2)
 - **License:** GPLv2 or later
 - **Status:** in development. The demo is rebuilt from `main` on every push.
 
 - **Events on any post type.** Use a dedicated Events post type, add event dates to post types you already have, or both. Existing posts are never changed.
+- **A calendar app's popup.** Choose what the event popup shows and in what order: date, place, organizer, cost, description, and registration, RSVP, or ticket links, with text or icon labels. It shows exactly what calendar apps get from the iCal feed.
+- **Theming without code.** Settings → Appearance covers colors, borders and grid lines, shapes, text sizes, the popup, the list style, and the filter bar's contents and look, with a live preview of your calendar. Anything left alone follows your theme.
+- **Your choice of editor.** Edit events in the block editor (event fields in the sidebar) or the classic editor (the same fields in a box under the content).
+- **Move from another plugin.** The Events Calendar (with or without Pro, version 6 or older) and Event Espresso convert in place, keeping links, with tickets, orders, attendees, and their answers. The setup wizard detects them; run, check, and undo from the admin or WP-CLI.
 - **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page.
 - **Works without JavaScript.** Calendar views are server-rendered links. The Interactivity API upgrades them to in-place navigation.
 - **Theme-friendly.** Blocks inherit your theme.json, the templates are editable in the Site Editor, and classic themes get fallbacks.
 - **Recurring events.** Daily, weekly, monthly, or yearly rules (standard iCal RRULE), skipped and extra dates, and editing one date or the rest of a series.
 - **Calendar import.** Add a Google Calendar, Outlook, or Apple Calendar by its iCal address and its events stay in sync, repeating events included. No API keys. One-off `.ics` files too.
 - **Free RSVP and tickets.** Capacity limits, guests, waitlists, attendee questions (with consent boxes), pay at the door, Stripe, or PayPal, with no platform fees. See [docs/payments.md](docs/payments.md).
+- **Accessible.** Automated WCAG 2.2 AA checks run on every calendar view, the open popup in each label style, the filters, and the admin screens.
 - **Open APIs.** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills.
 
 Requires WordPress 7.1+ and PHP 8.2+.
@@ -40,6 +45,21 @@ In ancient Rome, *feriae* were the days set aside for festivals and public gathe
 | ![Ticket types on an event page](.wordpress-org/screenshot-8.png) | ![A full event offering its waitlist](.wordpress-org/screenshot-9.png) |
 | Tickets: several types per event with price, capacity, and sale window; pay at the door, Stripe, or PayPal | Waitlist: a full event takes names and confirms them automatically when a place frees up |
 
+### Popup, theming, and editing
+
+The same calendar with and without these options, all set under **Events → Settings**.
+
+| | |
+| --- | --- |
+| ![Event popup with text labels](.wordpress-org/screenshot-10.png) | ![Event popup with icon labels and a Get tickets button](.wordpress-org/screenshot-11.png) |
+| Popup with **text labels**, like a calendar app's event view: date, place, organizer, cost, description, a registration button, and calendar links | Popup with **icon labels**. With the Tickets module on, events with tickets get a Get tickets button (RSVP events get RSVP) |
+| ![The month calendar with theme defaults](.wordpress-org/screenshot-1.png) | ![The month calendar themed under Settings → Appearance](.wordpress-org/screenshot-12.png) |
+| **Theme defaults**: the calendar follows your theme's colours and fonts; multi-day events are one bar | **Themed** under Appearance: accent, grid, shaded days, square events filled in their colour, filters shown inline as buttons |
+| ![List view with filled cards](.wordpress-org/screenshot-13.png) | ![Appearance settings beside a live preview](.wordpress-org/screenshot-14.png) |
+| List view with each event **filled in its category colour** (or a coloured date tile, or a stripe) | **Appearance settings** beside a live preview of your calendar; changes show before you save |
+| ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
+| **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
+
 ## Status
 
 | Area | Status |
@@ -51,8 +71,13 @@ In ancient Rome, *feriae* were the days set aside for festivals and public gathe
 | **Recurring events**: daily to yearly rules (iCal RRULE), skipped and extra dates, edit one date or the rest of a series | ✅ Done |
 | **Attendee fields**: questions per RSVP or ticket type (ten field types, consent boxes), each person's own name and email, saved question sets, answers in the attendee list and CSV | ✅ Done |
 | **Series**: group events under a series page, with series passes | ✅ Done |
-| **TEC and Event Tickets importer** (`wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
+| **TEC and Event Tickets importer** (Events → Import events, or `wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
+| **Event Espresso importer** (Events → Import events, or `wp feriae import-ee`): events, venues, tickets, orders, registrations and answers, wait lists; verification and rollback | ✅ Done |
 | **Privacy tools**: attendee data in WordPress's personal data export and erase | ✅ Done |
+| **Event popup**: choose its contents and order, text or icon labels, the same details as the iCal feed, sign-up links, details loaded on demand | ✅ Done |
+| **Appearance settings**: colours, borders, shapes, text sizes, popup and list styles, filter bar contents and style, with a live preview | ✅ Done |
+| **Editor choice**: block editor or classic editor for events; a plain-text Description for calendar apps | ✅ Done |
+| **Multi-day bars** in the month view, and a list that pages back into past events | ✅ Done |
 | **Week and day views** | ✅ Done |
 | **Event attributes and calendar filters**: lists such as Audiences, filter by attribute and day of the week | ✅ Done |
 | **Event status**: cancel or postpone an event, or one date of a repeating event, with a note; bookings close and listings say so | ✅ Done |

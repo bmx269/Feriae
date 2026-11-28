@@ -116,7 +116,7 @@ final class WaitlistController {
 			return WaitlistResult::error( 'invalid', __( 'Please wait a moment and submit the form again.', 'feriae' ) );
 		}
 		$type = ( new TicketTypes() )->get( (int) ( $input['ticket_type_id'] ?? 0 ) );
-		if ( ! $type || $type->event_id !== $event_id || 'publish' !== get_post_status( $event_id ) ) {
+		if ( ! $type || $type->event_id !== $event_id || ! \Feriae\Content\Event::open_to_visitor( $event_id ) ) {
 			return WaitlistResult::error( 'disabled', __( 'There’s no waitlist for this.', 'feriae' ) );
 		}
 		// Not for a date that has already started (each date has its own waitlist).

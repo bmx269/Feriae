@@ -9,9 +9,9 @@ test.describe( 'Series', () => {
 	} ) => {
 		await page.goto( '/series/autumn-film-season/' );
 		const series = page.locator( '.feriae-series' );
-		await expect( series.locator( 'article.feriae-event-card' ) ).toHaveCount(
-			3
-		);
+		await expect(
+			series.locator( 'article.feriae-event-card' )
+		).toHaveCount( 3 );
 		await expect( series ).toContainText( 'Film Night: Casablanca' );
 
 		const { violations } = await new AxeBuilder( { page } )
@@ -26,7 +26,9 @@ test.describe( 'Series', () => {
 			.analyze();
 		expect( violations.map( ( v ) => v.id ) ).toEqual( [] );
 
-		const form = series.locator( '.feriae-tickets__form:not(.feriae-waitlist)' );
+		const form = series.locator(
+			'.feriae-tickets__form:not(.feriae-waitlist)'
+		);
 		await form
 			.getByLabel( 'Season pass', { exact: true } )
 			.selectOption( '1' );
@@ -37,9 +39,9 @@ test.describe( 'Series', () => {
 		await humanPause( page );
 		await form.getByRole( 'button', { name: 'Get tickets' } ).click();
 		await expect( page ).toHaveURL( /feriae_order_token=/ );
-		await expect( page.locator( '.feriae-tickets__order code' ) ).toHaveCount(
-			1
-		);
+		await expect(
+			page.locator( '.feriae-tickets__order code' )
+		).toHaveCount( 1 );
 	} );
 
 	test( 'events link to their series', async ( { page } ) => {

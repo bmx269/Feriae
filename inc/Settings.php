@@ -27,6 +27,7 @@ final class Settings {
 	public static function defaults(): array {
 		return array(
 			'register_event_type'      => true,
+			'event_editor'             => 'block', // "block" or "classic": how events are edited.
 			'event_post_types'         => array(), // Existing post types that also carry event data.
 			'events_slug'              => 'events',
 			'single_slug'              => '',     // Base for single events; empty uses events_slug.
@@ -42,6 +43,9 @@ final class Settings {
 			'time_format'              => '',
 			'remove_data_on_uninstall' => false,
 			'attributes'               => array(), // Event attributes (taxonomies): [ { slug, label } ].
+			'appearance'               => array(), // Colors, borders, popup: see Frontend\Appearance.
+			'filters'                  => \Feriae\Frontend\Appearance::filter_defaults(),
+			'popup'                    => \Feriae\Frontend\Appearance::sanitize_popup( array() ),
 		);
 	}
 
@@ -95,12 +99,13 @@ final class Settings {
 		 */
 		$types = apply_filters( 'feriae/event_post_types', $types );
 
-		return array_values( array_unique( array_filter( $types, 'is_string' ) ) );
+		return array_values( array_unique( array_filter( $types, static fn( $type ) => is_string( $type ) && ! self::is_foreign_event_type( $type ) ) ) );
 	}
 
 	/**
 	 * Existing post types that may be event-enabled: public and REST-enabled (the
-	 * editor sidebar saves through REST), excluding media and plugin types.
+	 * editor sidebar saves through REST), excluding media, our own types, and
+	 * another events plugin's types.
 	 *
 	 * @return array<string, \WP_Post_Type>
 	 */
@@ -114,8 +119,17 @@ final class Settings {
 		);
 		return array_filter(
 			$types,
-			static fn( \WP_Post_Type $type ): bool => 'attachment' !== $type->name && ! str_starts_with( $type->name, 'feriae_' )
+			static fn( \WP_Post_Type $type ): bool => 'attachment' !== $type->name && ! str_starts_with( $type->name, 'feriae_' ) && ! self::is_foreign_event_type( $type->name )
 		);
+	}
+
+	/**
+	 * The Events Calendar's and Event Tickets' post types. Their dates live in
+	 * TEC's own meta and tables, so adding Feriae dates to them would leave two
+	 * plugins managing the same posts; the TEC importer converts them instead.
+	 */
+	public static function is_foreign_event_type( string $type ): bool {
+		return str_starts_with( $type, 'tribe_' ) || str_starts_with( $type, 'tec_' );
 	}
 
 	public function is_setup_complete(): bool {
@@ -152,6 +166,7 @@ final class Settings {
 
 		return array(
 			'register_event_type'      => ! empty( $input['register_event_type'] ),
+			'event_editor'             => 'classic' === ( $input['event_editor'] ?? '' ) ? 'classic' : 'block',
 			'event_post_types'         => $types,
 			'events_slug'              => '' !== $slug ? $slug : $defaults['events_slug'],
 			'single_slug'              => $single,
@@ -167,6 +182,9 @@ final class Settings {
 			'time_format'              => sanitize_text_field( (string) ( $input['time_format'] ?? '' ) ),
 			'remove_data_on_uninstall' => ! empty( $input['remove_data_on_uninstall'] ),
 			'attributes'               => \Feriae\Content\Attributes::sanitize( $input['attributes'] ?? array() ),
+			'appearance'               => \Feriae\Frontend\Appearance::sanitize( $input['appearance'] ?? array() ),
+			'filters'                  => \Feriae\Frontend\Appearance::sanitize_filters( $input['filters'] ?? array() ),
+			'popup'                    => \Feriae\Frontend\Appearance::sanitize_popup( $input['popup'] ?? array() ),
 		);
 	}
 

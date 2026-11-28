@@ -8,13 +8,15 @@ test.describe( 'Tickets', () => {
 	} ) => {
 		await page.goto( '/events/spring-concert/' );
 		// The checkout form (the page also has a waitlist form for sold-out types).
-		const tickets = page.locator( '.feriae-tickets__form:not(.feriae-waitlist)' );
+		const tickets = page.locator(
+			'.feriae-tickets__form:not(.feriae-waitlist)'
+		);
 
 		await tickets.getByLabel( 'Adult' ).selectOption( '2' );
 		await tickets.getByLabel( 'Under 12' ).selectOption( '1' );
-		await expect( tickets.locator( '.feriae-tickets__total' ) ).toContainText(
-			'$50.00'
-		);
+		await expect(
+			tickets.locator( '.feriae-tickets__total' )
+		).toContainText( '$50.00' );
 
 		await tickets.getByLabel( 'Name' ).fill( 'Ticket Buyer' );
 		await tickets.getByLabel( 'Email' ).fill( 'buyer@example.com' );
@@ -37,7 +39,9 @@ test.describe( 'Tickets', () => {
 		const page = await context.newPage();
 		await page.goto( '/events/spring-concert/' );
 		// The checkout form (the page also has a waitlist form for sold-out types).
-		const tickets = page.locator( '.feriae-tickets__form:not(.feriae-waitlist)' );
+		const tickets = page.locator(
+			'.feriae-tickets__form:not(.feriae-waitlist)'
+		);
 		await tickets.getByLabel( 'Student' ).selectOption( '1' );
 		await tickets.getByLabel( 'Name' ).fill( 'No Script' );
 		await tickets
@@ -47,9 +51,9 @@ test.describe( 'Tickets', () => {
 		await tickets.getByRole( 'button', { name: 'Get tickets' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_checkout=done/ );
-		await expect( page.locator( '.feriae-tickets__order code' ) ).toHaveCount(
-			1
-		);
+		await expect(
+			page.locator( '.feriae-tickets__order code' )
+		).toHaveCount( 1 );
 		await context.close();
 	} );
 

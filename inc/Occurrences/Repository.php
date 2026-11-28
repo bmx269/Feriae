@@ -52,8 +52,9 @@ final class Repository {
 			'terms'          => array(), // Taxonomy => term ids: any term within a taxonomy, every taxonomy.
 			'event_ids'      => array(),
 			'post_types'     => array(), // Defaults to every event-enabled post type.
-			'search'         => '',
-			'include_hidden' => false,   // Include events flagged "hide from listings".
+			'search'            => '',
+			'include_protected' => false, // Let search match the text of password-protected events (trusted callers only).
+			'include_hidden'    => false, // Include events flagged "hide from listings".
 			'order'          => 'ASC',
 			'per_page'       => 10,      // -1 for no limit.
 			'page'           => 1,
@@ -213,7 +214,13 @@ final class Repository {
 		if ( '' !== (string) $args['search'] ) {
 			$from   .= " INNER JOIN {$wpdb->posts} p ON p.ID = o.event_id";
 			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
-			$where[] = $wpdb->prepare( '(p.post_title LIKE %s OR p.post_excerpt LIKE %s OR p.post_content LIKE %s)', $like, $like, $like );
+			$body    = $wpdb->prepare( '(p.post_excerpt LIKE %s OR p.post_content LIKE %s)', $like, $like );
+			if ( empty( $args['include_protected'] ) ) {
+				// The text of a password-protected event is only for visitors who
+				// entered the password; a public search must not match it.
+				$body = "(p.post_password = '' AND {$body})";
+			}
+			$where[] = '(' . $wpdb->prepare( 'p.post_title LIKE %s', $like ) . " OR {$body})";
 		}
 
 		$order    = 'DESC' === strtoupper( (string) $args['order'] ) ? 'DESC' : 'ASC';

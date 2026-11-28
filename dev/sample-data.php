@@ -83,9 +83,18 @@ $make  = static function ( string $title, string $start, string $end, array $ext
 
 $d = static fn( int $day, string $time ) => $month->modify( '+' . ( $day - 1 ) . ' days' )->format( 'Y-m-d' ) . ' ' . $time;
 
-$jazz = $make( 'Jazz Night', $d( 3, '19:00:00' ), $d( 3, '22:00:00' ) );
+$jazz = $make(
+	'Jazz Night',
+	$d( 3, '19:00:00' ),
+	$d( 3, '22:00:00' ),
+	array(
+		'_feriae_description'        => "Two sets from the Riverside Quartet, with an open jam after the break.\nDoors at 6:30; seating is first come, first served.",
+		'_feriae_registration_url'   => 'https://example.org/jazz-night',
+		'_feriae_registration_label' => 'Reserve a table',
+	)
+);
 $make( 'Pottery Basics', $d( 8, '10:00:00' ), $d( 8, '12:30:00' ), array( '_feriae_cost' => '0' ), 'Workshops' );
-$make( 'Harvest Festival', $d( 12, '00:00:00' ), $d( 14, '23:59:59' ), array( '_feriae_all_day' => true ), 'Community' );
+$make( 'Harvest Festival', $d( 12, '00:00:00' ), $d( 14, '23:59:59' ), array( '_feriae_all_day' => true, '_feriae_description' => 'Three days of local food, music, and crafts in the park. Free entry.' ), 'Community' );
 $online = $make( 'Online Talk (Toronto time)', $d( 16, '18:00:00' ), $d( 16, '19:00:00' ), array( '_feriae_timezone' => 'America/Toronto' ), 'Workshops' );
 foreach ( array( 'Open Mic', 'Choir Practice', 'Board Games', 'Late Show' ) as $i => $title ) {
 	$make( $title, $d( 20, sprintf( '%02d:00:00', 12 + $i * 2 ) ), $d( 20, sprintf( '%02d:30:00', 13 + $i * 2 ) ), array(), 'Community' );

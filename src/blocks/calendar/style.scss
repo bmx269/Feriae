@@ -43,7 +43,7 @@
 		display: inline-block;
 		min-width: 2.5em;
 		padding: 0.35em 0.8em;
-		border: 1px solid var(--feriae-border);
+		border: var(--feriae-border-width, 1px) solid var(--feriae-border);
 		border-radius: var(--feriae-radius);
 		text-align: center;
 		text-decoration: none;
@@ -84,8 +84,9 @@
 	gap: 0.75rem var(--feriae-gap);
 	margin-block-end: var(--feriae-gap);
 	padding: 0.75rem var(--feriae-gap);
-	border: 1px solid var(--feriae-border);
+	border: var(--feriae-border-width, 1px) solid var(--feriae-filters-border, var(--feriae-border));
 	border-radius: var(--feriae-radius);
+	background: var(--feriae-filters-bg, transparent);
 }
 
 .feriae-calendar__filter {
@@ -161,10 +162,10 @@
 	}
 
 	&__day {
-		height: 7rem;
+		height: var(--feriae-day-height, 7rem);
 		padding: 0.25rem;
 		vertical-align: top;
-		border: 1px solid var(--feriae-border);
+		border: var(--feriae-border-width, 1px) solid var(--feriae-grid, var(--feriae-border));
 
 		&.is-other-month {
 			background: var(--feriae-surface);
@@ -180,8 +181,8 @@
 			min-width: 1.8em;
 			height: 1.8em;
 			border-radius: 50%;
-			background: var(--feriae-accent);
-			color: var(--feriae-on-accent);
+			background: var(--feriae-today, var(--feriae-accent));
+			color: var(--feriae-on-today, var(--feriae-on-accent));
 		}
 	}
 
@@ -204,9 +205,9 @@
 		padding: 0.15em 0.35em;
 		overflow: hidden;
 		border-inline-start: 4px solid base.$event-line;
-		border-radius: 2px;
+		border-radius: var(--feriae-event-radius, 2px);
 		background: color-mix(in srgb, var(--feriae-event-bg, transparent) 10%, transparent);
-		font-size: 0.8em;
+		font-size: var(--feriae-event-size, 0.8em);
 		line-height: 1.3;
 		text-decoration: none;
 		text-overflow: ellipsis;
@@ -227,6 +228,36 @@
 
 	&__event-time {
 		font-variant-numeric: tabular-nums;
+	}
+
+	// Multi-day events: one bar across the days it covers in the week. Each
+	// cell is its content width plus 0.5rem of padding and its border.
+	&__event.is-span {
+		position: relative;
+		z-index: 1;
+		width: calc(var(--feriae-span, 1) * (100% + 0.5rem + var(--feriae-border-width, 1px)) - 0.5rem - var(--feriae-border-width, 1px));
+		border-radius: var(--feriae-bar-radius, 999px);
+
+		&.is-continued {
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+
+		&.continues {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+	}
+
+	// The bar's later days: the bar covers them, so keep the slot, not the copy.
+	&__rest {
+		visibility: hidden;
+	}
+
+	// An empty lane, the height of one event, so lower bars stay level.
+	&__spacer {
+		height: calc(1.6em + 2px);
+		font-size: var(--feriae-event-size, 0.8em);
 	}
 
 	&__more {
@@ -260,6 +291,20 @@
 			white-space: normal;
 			font-size: 0.95em;
 		}
+
+		// Days stack, so each day lists the event instead of one bar.
+		&__event.is-span {
+			width: auto;
+			border-radius: 2px;
+		}
+
+		&__rest {
+			visibility: visible;
+		}
+
+		&__spacer {
+			display: none;
+		}
 	}
 }
 
@@ -267,7 +312,7 @@
 	&__group {
 		margin-block: calc(var(--feriae-gap) * 1.5) var(--feriae-gap);
 		padding-block-end: 0.25em;
-		border-bottom: 1px solid var(--feriae-border);
+		border-bottom: var(--feriae-border-width, 1px) solid var(--feriae-border);
 		font-size: 1em;
 	}
 
@@ -280,10 +325,12 @@
 	}
 }
 
+// "‹ Previous events" at the start, "Next events ›" at the end.
 .feriae-pagination {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
+	justify-content: space-between;
 	gap: var(--feriae-gap);
 	margin-block-start: calc(var(--feriae-gap) * 1.5);
 
@@ -319,24 +366,76 @@
 	width: min(32rem, calc(100vw - 2rem));
 	max-height: calc(100vh - 2rem);
 	padding: 0;
-	border: 1px solid var(--feriae-border);
-	border-radius: calc(var(--feriae-radius) * 2);
-	background: var(--wp--preset--color--base, #fff);
-	color: var(--wp--preset--color--contrast, #1e1e1e);
-	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+	border: var(--feriae-border-width, 1px) solid var(--feriae-popup-border, var(--feriae-border));
+	border-radius: var(--feriae-popup-radius, calc(var(--feriae-radius) * 2));
+	background: var(--feriae-popup-bg, var(--wp--preset--color--base, #fff));
+	color: var(--feriae-popup-text, var(--wp--preset--color--contrast, #1e1e1e));
+	box-shadow: var(--feriae-popup-shadow, 0 20px 50px rgba(0, 0, 0, 0.25));
 
 	&::backdrop {
-		background: rgba(0, 0, 0, 0.55);
+		background: var(--feriae-backdrop, rgba(0, 0, 0, 0.55));
 	}
 
 	&__inner {
 		position: relative;
 		padding: 1.5rem 1.5rem 1.25rem;
+		font-size: var(--feriae-popup-size, 1em);
+	}
+
+	&__loading {
+		margin: 0 0 0.5em;
+		color: var(--feriae-muted);
+		font-size: 0.875em;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	// Labelled rows (Popup contents → Labels): a label or icon column, then the
+	// value, as calendar apps show event details.
+	&__row {
+		display: grid;
+		grid-template-columns: 7em minmax(0, 1fr);
+		gap: 0 0.75em;
+		align-items: start;
+		margin: 0 0 0.6em;
+
+		&[hidden] {
+			display: none;
+		}
+
+		// Values sit in the row; the row carries the spacing.
+		.feriae-popup__value > * {
+			margin: 0;
+		}
+	}
+
+	&__inner.is-icons &__row {
+		grid-template-columns: 1.5em minmax(0, 1fr);
+	}
+
+	&__label {
+		color: var(--feriae-muted);
+		font-size: 0.875em;
+		font-weight: 600;
+		line-height: 1.6;
+
+		&.is-icon {
+			display: flex;
+			padding-block-start: 0.1em;
+			color: var(--feriae-muted);
+
+			svg {
+				width: 1.25em;
+				height: 1.25em;
+			}
+		}
 	}
 
 	&__title {
 		margin: 0 2.5rem 0.5rem 0;
-		font-size: 1.35em;
+		font-size: var(--feriae-popup-title-size, 1.35em);
 		line-height: 1.25;
 	}
 
@@ -350,8 +449,109 @@
 		margin: 0 0 0.75em;
 	}
 
+	// The calendar description keeps its paragraphs; a long one scrolls.
+	&__excerpt {
+		max-height: 40vh;
+		overflow-y: auto;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+
+	&__venue,
+	&__address,
+	&__organizers,
+	&__cost {
+		margin: 0 0 0.35em;
+	}
+
 	&__venue {
 		color: var(--feriae-muted);
+	}
+
+	&__address,
+	&__organizers,
+	&__cost {
+		font-size: 0.9em;
+	}
+
+	&__image {
+		display: block;
+		width: 100%;
+		max-height: 14rem;
+		margin: 0 0 1em;
+		border-radius: var(--feriae-radius);
+		object-fit: cover;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	// Category badges, as in event details (whose stylesheet may not be on the page).
+	&__categories {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35em;
+		margin: 0 0 0.75em;
+		padding: 0;
+		list-style: none;
+
+		&[hidden] {
+			display: none;
+		}
+
+		.feriae-badge {
+			display: inline-block;
+			padding: 0.15em 0.6em;
+			border: 1px solid var(--feriae-event-bg, var(--feriae-border));
+			border-radius: 999px;
+			background: var(--feriae-event-bg, transparent);
+			color: var(--feriae-event-fg, inherit);
+			font-size: 0.8em;
+			line-height: 1.5;
+		}
+	}
+
+	&__links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35em 1em;
+		margin: 0.75em 0 0;
+		font-size: 0.9em;
+
+		a {
+			color: inherit;
+		}
+
+		a[hidden] {
+			display: none;
+		}
+	}
+
+	// Registration, RSVP, tickets: outlined, so "View event" stays the main action.
+	&__signup {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5em;
+		margin: 0.75em 0;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	&__signup-link {
+		display: inline-block;
+		padding: 0.45em 1em;
+		border: var(--feriae-border-width, 1px) solid var(--feriae-accent);
+		border-radius: var(--feriae-radius);
+		color: inherit;
+		font-weight: 600;
+		text-decoration: none;
+
+		&:hover {
+			background: var(--feriae-surface);
+		}
 	}
 
 	&__actions {
@@ -422,13 +622,13 @@
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	border-inline-start: 1px solid var(--feriae-border);
+	border-inline-start: var(--feriae-border-width, 1px) solid var(--feriae-grid, var(--feriae-border));
 
 	&__day {
 		min-height: 9rem;
 		margin: 0;
 		padding: 0.35rem;
-		border: 1px solid var(--feriae-border);
+		border: var(--feriae-border-width, 1px) solid var(--feriae-grid, var(--feriae-border));
 		border-inline-start: 0;
 
 		&.is-today .feriae-week__date time {
@@ -437,8 +637,8 @@
 			min-width: 1.8em;
 			height: 1.8em;
 			border-radius: 50%;
-			background: var(--feriae-accent);
-			color: var(--feriae-on-accent);
+			background: var(--feriae-today, var(--feriae-accent));
+			color: var(--feriae-on-today, var(--feriae-on-accent));
 		}
 	}
 
@@ -493,9 +693,16 @@
 }
 
 // "More filters": day of the week and event attributes, as checkbox groups.
+// Styled here (Settings → Appearance), not by a theme's generic details rule.
 .feriae-calendar__more {
 	flex-basis: 100%;
 	order: 1;
+	margin: 0;
+	padding: var(--feriae-more-padding, 0);
+	border: var(--feriae-border-width, 1px) solid var(--feriae-more-border, transparent);
+	border-radius: var(--feriae-more-radius, 0);
+	background: var(--feriae-more-bg, transparent);
+	color: inherit;
 
 	> summary {
 		display: inline-flex;
@@ -534,10 +741,51 @@
 	display: inline-flex;
 	gap: 0.4em;
 	align-items: center;
+	width: auto; // Themes often set label { width: 100% }.
 	min-height: 2.75em;
+	margin: 0;
 
 	input {
 		width: 1.15em;
 		height: 1.15em;
+	}
+}
+
+// Choices as toggle buttons. The checkbox stays (hidden visually) so the form,
+// keyboard, and screen readers work as before.
+.feriae-calendar__filters.is-pills {
+	.feriae-calendar__choices {
+		gap: 0.5em;
+	}
+
+	.feriae-calendar__choice {
+		position: relative;
+		// Still well over WCAG 2.2's 24px target size.
+		min-height: 2.25em;
+		padding: 0.25em 0.9em;
+		border: var(--feriae-border-width, 1px) solid var(--feriae-border);
+		border-radius: 999px;
+		cursor: pointer;
+
+		input {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			margin: 0;
+			opacity: 0;
+			cursor: pointer;
+		}
+
+		&:has(input:checked) {
+			border-color: var(--feriae-accent);
+			background: var(--feriae-accent);
+			color: var(--feriae-on-accent);
+		}
+
+		&:has(input:focus-visible) {
+			outline: 2px solid var(--feriae-accent);
+			outline-offset: 2px;
+		}
 	}
 }

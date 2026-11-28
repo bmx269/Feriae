@@ -11,9 +11,10 @@ import {
 	Tabs,
 	Text,
 } from '@wordpress/ui';
-import { useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import useSettings from './use-settings';
 import TicketsSettings from './tickets-settings';
+import AppearanceFields from './appearance-fields';
 import {
 	AttributeFields,
 	DisplayFields,
@@ -35,11 +36,62 @@ function Section( { title, children } ) {
 	);
 }
 
+const TABS = [
+	'content',
+	'display',
+	'appearance',
+	'tickets',
+	'modules',
+	'advanced',
+];
+
+/**
+ * The open tab lives in the URL (&tab=appearance), so a refresh, a shared
+ * link, or Back returns to it.
+ *
+ * @return {[string, Function]} Current tab and a setter.
+ */
+function useTabInUrl() {
+	const read = () => {
+		const tab = new URLSearchParams( window.location.search ).get( 'tab' );
+		return TABS.includes( tab ) ? tab : 'content';
+	};
+	const [ tab, setTab ] = useState( read );
+	useEffect( () => {
+		const onPop = () => setTab( read() );
+		window.addEventListener( 'popstate', onPop );
+		return () => window.removeEventListener( 'popstate', onPop );
+	}, [] );
+	const change = ( next ) => {
+		if ( next === tab ) {
+			return;
+		}
+		const url = new URL( window.location.href );
+		if ( next === 'content' ) {
+			url.searchParams.delete( 'tab' );
+		} else {
+			url.searchParams.set( 'tab', next );
+		}
+		window.history.pushState( {}, '', url );
+		setTab( next );
+	};
+	return [ tab, change ];
+}
+
 export default function SettingsScreen() {
 	const state = useSettings();
-	const { settings, update, modules, setModules, save, saving, error } =
-		state;
+	const {
+		settings,
+		update,
+		modules,
+		setModules,
+		save,
+		saving,
+		error,
+		dirty,
+	} = state;
 	const [ saved, setSaved ] = useState( false );
+	const [ tab, setTab ] = useTabInUrl();
 
 	if ( ! settings ) {
 		return error ? (
@@ -60,7 +112,14 @@ export default function SettingsScreen() {
 		<Page
 			title={ __( 'Feriae Settings', 'feriae' ) }
 			actions={
-				<Stack direction="row" gap="sm">
+				<Stack direction="row" gap="sm" align="center">
+					<span
+						className="feriae-admin__unsaved"
+						role="status"
+						aria-live="polite"
+					>
+						{ dirty && __( 'Unsaved changes', 'feriae' ) }
+					</span>
 					<ButtonLink
 						variant="outline"
 						href={ `${ config.adminUrl }admin.php?page=feriae-setup` }
@@ -79,7 +138,7 @@ export default function SettingsScreen() {
 			hasPadding
 		>
 			<Stack direction="column" gap="lg" className="feriae-admin__body">
-				{ saved && (
+				{ saved && ! dirty && (
 					<Notice.Root intent="success">
 						<Notice.Description>
 							{ __( 'Settings saved.', 'feriae' ) }
@@ -93,13 +152,23 @@ export default function SettingsScreen() {
 						</Notice.Description>
 					</Notice.Root>
 				) }
-				<Tabs.Root defaultValue="content">
+				<Tabs.Root
+					value={
+						tab === 'tickets' && ! modules.includes( 'tickets' )
+							? 'content'
+							: tab
+					}
+					onValueChange={ setTab }
+				>
 					<Tabs.List>
 						<Tabs.Tab value="content">
 							{ __( 'Event content', 'feriae' ) }
 						</Tabs.Tab>
 						<Tabs.Tab value="display">
 							{ __( 'Display', 'feriae' ) }
+						</Tabs.Tab>
+						<Tabs.Tab value="appearance">
+							{ __( 'Appearance', 'feriae' ) }
 						</Tabs.Tab>
 						{ modules.includes( 'tickets' ) && (
 							<Tabs.Tab value="tickets">
@@ -148,6 +217,12 @@ export default function SettingsScreen() {
 								/>
 							</Section>
 						</Stack>
+					</Tabs.Panel>
+					<Tabs.Panel value="appearance">
+						<AppearanceFields
+							settings={ settings }
+							update={ update }
+						/>
 					</Tabs.Panel>
 					<Tabs.Panel value="tickets">
 						<Section title={ __( 'Tickets', 'feriae' ) }>

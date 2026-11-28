@@ -159,6 +159,11 @@ final class Service {
 	 * @param array<string, mixed> $input Raw input.
 	 */
 	public function respond( int $event_id, array $input ): Result {
+		// Checked here, not in each controller, so every door (REST, the no-JS
+		// form, anything added later) gets it.
+		if ( ! Event::open_to_visitor( $event_id ) ) {
+			return Result::error( 'disabled', __( 'This event is not taking RSVPs.', 'feriae' ) );
+		}
 		$token  = (string) ( $input['token'] ?? '' );
 		$group  = '' !== $token ? $this->attendees->find_group_by_token( $token ) : null;
 		$people = $group ? $this->attendees->group( $group ) : array();
@@ -187,8 +192,11 @@ final class Service {
 			return $joined->ok ? Result::ok( $joined->code, $joined->message ) : Result::error( 'available' === $joined->code ? 'invalid' : $joined->code, $joined->message );
 		}
 
-		$name   = sanitize_text_field( (string) ( $input['name'] ?? ( $people[0]->name ?? '' ) ) );
-		$email  = sanitize_email( (string) ( $input['email'] ?? ( $people[0]->email ?? '' ) ) );
+		// A change link edits its holder's own response. It keeps the name and
+		// address the link was mailed to (the form shows them read-only), so it
+		// can't be used to send the site's mail to other addresses.
+		$name   = $group ? (string) $people[0]->name : sanitize_text_field( (string) ( $input['name'] ?? '' ) );
+		$email  = $group ? (string) $people[0]->email : sanitize_email( (string) ( $input['email'] ?? '' ) );
 		$status = Attendee::NOT_GOING === ( $input['status'] ?? '' ) ? Attendee::NOT_GOING : Attendee::GOING;
 		$max    = (int) $type->setting( 'max_per_response', 1 );
 		$qty    = Attendee::GOING === $status ? max( 1, (int) ( $input['quantity'] ?? 1 ) ) : 1;
@@ -239,18 +247,28 @@ final class Service {
 		if ( ! $group ) {
 			$existing = $this->attendees->find_group_by_email( $type->id, $email );
 			if ( $existing ) {
-				$token = self::new_token();
-				$this->rotate_token( $existing, $token );
-				$this->mailer->manage_link( $event_id, $this->attendees->group( $existing ), $token );
+				// Creates no row, so the per-IP limit can't see it: resend at
+				// most once per window, keeping the owner's current link otherwise.
+				if ( \Feriae\Attendance\Guard::resend_allowed( 'rsvp:' . $existing ) ) {
+					$token = self::new_token();
+					$this->rotate_token( $existing, $token );
+					$this->mailer->manage_link( $event_id, $this->attendees->group( $existing ), $token );
+				}
 				return Result::ok( 'exists', __( 'You’ve already responded. We’ve emailed you a link to change your RSVP.', 'feriae' ) );
 			}
 		}
 
-		$seats_before = count( array_filter( $people, static fn( Attendee $a ) => Attendee::GOING === $a->status ) );
-		$seats_after  = Attendee::GOING === $status ? $qty : 0;
-		$delta        = $seats_after - $seats_before;
+		// Take this response's seats back in one conditional UPDATE: of two
+		// concurrent changes or cancels with the same link, only one moves the
+		// rows, so seats are released once.
+		$moved       = $group ? $this->attendees->move_group_status( $group, Attendee::GOING, Attendee::CANCELLED ) : 0;
+		$seats_after = Attendee::GOING === $status ? $qty : 0;
+		$delta       = $seats_after - $moved;
 
 		if ( $delta > 0 && ! $this->types->reserve( $type->id, $delta ) ) {
+			if ( $moved > 0 ) {
+				$this->attendees->move_group_status( $group, Attendee::CANCELLED, Attendee::GOING );
+			}
 			$remaining = $this->types->get( $type->id )?->remaining() ?? 0;
 			return Result::error(
 				'full',
@@ -318,8 +336,11 @@ final class Service {
 			return Result::error( 'invalid', __( 'That link is no longer valid.', 'feriae' ) );
 		}
 		$people = $this->attendees->group( $group );
-		$seats  = count( array_filter( $people, static fn( Attendee $a ) => Attendee::GOING === $a->status ) );
-		$this->types->release( $people[0]->ticket_type_id, $seats );
+		// Release only the seats this call moved out of "going" (see respond()).
+		$seats = $this->attendees->move_group_status( $group, Attendee::GOING, Attendee::CANCELLED );
+		if ( $seats > 0 ) {
+			$this->types->release( $people[0]->ticket_type_id, $seats );
+		}
 		$this->attendees->set_group_status( $group, Attendee::CANCELLED );
 
 		do_action( 'feriae/rsvp/cancelled', $people, $people[0]->event_id );

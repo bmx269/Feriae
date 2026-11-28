@@ -56,6 +56,7 @@ final class Module extends AbstractModule {
 		add_action( 'deleted_post_meta', array( $this, 'on_meta_change' ), 10, 3 );
 
 		add_filter( 'feriae/event_details/sections', array( $this, 'section' ), 20, 3 );
+		add_filter( 'feriae/calendar_entry/links', array( self::class, 'calendar_link' ), 20, 3 );
 		add_filter( 'feriae/series/sections', array( $this, 'series_section' ), 20, 2 );
 		add_action( 'init', array( $this, 'register_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_on_event_pages' ) );
@@ -273,6 +274,24 @@ final class Module extends AbstractModule {
 	 * @param string[] $sections Sections.
 	 * @return string[]
 	 */
+	/**
+	 * "Get tickets" in the popup and calendar feeds, when this date has
+	 * tickets (the same check as the event page's tickets section).
+	 *
+	 * @param array<int, array{key: string, label: string, url: string}> $links Links.
+	 * @return array<int, array{key: string, label: string, url: string}>
+	 */
+	public static function calendar_link( array $links, Occurrence $occurrence, Event $event ): array {
+		if ( ( new Checkout() )->ticket_types( $event->id(), false, $occurrence->sequence ) ) {
+			$links[] = array(
+				'key'   => 'tickets',
+				'label' => __( 'Get tickets', 'feriae' ),
+				'url'   => feriae_occurrence_url( $occurrence ) . '#tickets',
+			);
+		}
+		return $links;
+	}
+
 	public function section( array $sections, Event $event, Occurrence $occurrence ): array {
 		$checkout = new Checkout();
 		$types    = $checkout->ticket_types( $event->id(), false, $this->sequence_for_page( $event->id(), $occurrence ) );

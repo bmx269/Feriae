@@ -148,6 +148,61 @@ export default function SetupScreen() {
 					<Card.Content>
 						{ current === 'content' && (
 							<Stack direction="column" gap="lg">
+								{ /* Another events plugin's data: offer the import first. */ }
+								{ ( config.importSources || [] )
+									.filter( ( source ) => source.detected )
+									.map( ( source ) => (
+										<Notice.Root
+											key={ source.id }
+											intent="info"
+										>
+											<Notice.Title>
+												{ sprintf(
+													/* translators: %s: plugin name, e.g. "Event Espresso" */
+													__(
+														'Moving from %s?',
+														'feriae'
+													),
+													source.label
+												) }
+											</Notice.Title>
+											<Notice.Description>
+												{ sprintf(
+													/* translators: 1: number of events, 2: plugin name */
+													_n(
+														'This site has %1$d event from %2$s. The importer converts it, with its venue, tickets, and registrations, keeping its link.',
+														'This site has %1$d events from %2$s. The importer converts them, with their venues, tickets, and registrations, keeping their links.',
+														source.remaining,
+														'feriae'
+													),
+													source.remaining,
+													source.label
+												) }
+											</Notice.Description>
+											<Notice.Actions>
+												<Notice.ActionLink
+													href={ `${
+														config.importUrl
+													}${
+														config.importUrl.includes(
+															'?'
+														)
+															? '&'
+															: '?'
+													}source=${ source.id }` }
+												>
+													{ sprintf(
+														/* translators: %s: plugin name */
+														__(
+															'Import from %s',
+															'feriae'
+														),
+														source.label
+													) }
+												</Notice.ActionLink>
+											</Notice.Actions>
+										</Notice.Root>
+									) ) }
 								<Text>
 									{ __(
 										'Create a dedicated Events post type, add event dates to post types you already use, or both.',
@@ -158,22 +213,6 @@ export default function SetupScreen() {
 									settings={ settings }
 									update={ update }
 								/>
-								{ config.tecCount > 0 && (
-									<Notice.Root intent="info">
-										<Notice.Description>
-											{ sprintf(
-												/* translators: %d: number of events */
-												_n(
-													'We found %d event from The Events Calendar. It is left untouched; an importer is planned for an upcoming release.',
-													'We found %d events from The Events Calendar. They are left untouched; an importer is planned for an upcoming release.',
-													config.tecCount,
-													'feriae'
-												),
-												config.tecCount
-											) }
-										</Notice.Description>
-									</Notice.Root>
-								) }
 							</Stack>
 						) }
 						{ current === 'calendar' && (

@@ -8,7 +8,6 @@ import {
 } from '@wordpress/components';
 import apiFetch from '@wordpress/api-fetch';
 import { useSelect } from '@wordpress/data';
-import { store as editorStore } from '@wordpress/editor';
 import { useEffect, useState } from '@wordpress/element';
 import { DateField } from './event-panel';
 import AttendeeFields from './attendee-fields';
@@ -50,11 +49,15 @@ export const repeats = ( meta ) =>
 function Summary( { postId, config, repeats: perDate } ) {
 	const [ summary, setSummary ] = useState( null );
 	const status = useSelect(
-		( select ) => select( editorStore ).getEditedPostAttribute( 'status' ),
+		( select ) =>
+			// The classic editor has no editor store post: its status comes with the page.
+			// By name: the classic editor has no editor store (nor loads it).
+			select( 'core/editor' )?.getEditedPostAttribute( 'status' ) ??
+			window.feriae?.postStatus,
 		[]
 	);
 	const isSaving = useSelect(
-		( select ) => select( editorStore ).isSavingPost(),
+		( select ) => !! select( 'core/editor' )?.isSavingPost(),
 		[]
 	);
 

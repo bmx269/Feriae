@@ -185,8 +185,21 @@ final class Installer {
 			delete_option( $option );
 		}
 
+		// Bundled module data, removed directly: uninstall.php runs after
+		// plugins_loaded with the plugin inactive, so Plugin::boot() never ran and
+		// no module listener is attached. Removed whether or not a module was on.
+		Attendance\Schema::uninstall(); // Attendees, orders, waitlist, ticket types.
+		Modules\Tickets\Module::uninstall(); // Gateway credentials.
+		Modules\Feeds\Module::uninstall();
+		Modules\Recurrence\Module::unschedule_cron();
+		wp_clear_scheduled_hook( Attendance\WaitlistService::CRON_HOOK );
+		delete_option( Attendance\FieldSets::OPTION );
+		foreach ( array( '_feriae_rsvp', '_feriae_tickets' ) as $key ) {
+			delete_post_meta_by_key( $key ); // Also set on posts of existing types.
+		}
+
 		/**
-		 * Lets modules remove their own tables and options.
+		 * Lets extensions remove their own tables and options.
 		 */
 		do_action( 'feriae/uninstall' );
 	}

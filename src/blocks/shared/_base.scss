@@ -10,6 +10,12 @@
 	--feriae-surface: color-mix(in srgb, currentColor 4%, transparent);
 	--feriae-radius: 4px;
 	--feriae-gap: var(--wp--preset--spacing--30, 1rem);
+
+	// Text and background from Settings → Appearance; the theme's otherwise.
+	// Zero specificity, so a block's own color settings still win.
+	// Unset when not chosen: color inherits, the background stays transparent.
+	color: var(--feriae-text);
+	background-color: var(--feriae-bg);
 }
 
 .feriae-visually-hidden {

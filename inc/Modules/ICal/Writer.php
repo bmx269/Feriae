@@ -7,6 +7,7 @@
 
 namespace Feriae\Modules\ICal;
 
+use Feriae\Content\CalendarEntry;
 use Feriae\Content\Event;
 use Feriae\Occurrences\Occurrence;
 
@@ -60,30 +61,38 @@ final class Writer {
 			$lines[] = 'DTEND:' . $occurrence->end_utc()->format( 'Ymd\THis\Z' );
 		}
 
-		$title = get_the_title( $event->post );
-		if ( $occurrence->is_called_off() ) {
+		// The same fields the event popup shows (CalendarEntry).
+		$entry = CalendarEntry::for( $occurrence );
+		$title = $entry['title'];
+		if ( $entry['status'] ) {
 			// STATUS for apps that show it (cancelled dates are struck through); the title for the rest.
-			$lines[] = 'STATUS:' . ( \Feriae\Content\EventStatus::CANCELLED === $occurrence->event_status ? 'CANCELLED' : 'TENTATIVE' );
+			$lines[] = 'STATUS:' . $entry['status'];
 			/* translators: 1: status such as "Cancelled", 2: event title */
 			$title = sprintf( __( '%1$s: %2$s', 'feriae' ), \Feriae\Content\EventStatus::label( $occurrence->event_status ), $title );
 		}
 		$lines[] = 'SUMMARY:' . self::text( $title );
-		$lines[] = 'DESCRIPTION:' . self::text( get_the_excerpt( $event->post ) );
-		$lines[] = 'URL:' . feriae_occurrence_url( $occurrence );
+		if ( '' !== $entry['feed_description'] ) {
+			$lines[] = 'DESCRIPTION:' . self::text( $entry['feed_description'] );
+		}
+		$lines[] = 'URL:' . $entry['url'];
 
-		$venue = $event->venue();
-		if ( $venue ) {
-			$lines[] = 'LOCATION:' . self::text( get_the_title( $venue ) . ', ' . Event::venue_address( $venue ) );
-			$lat     = get_post_meta( $venue->ID, '_feriae_lat', true );
-			$lng     = get_post_meta( $venue->ID, '_feriae_lng', true );
-			if ( is_numeric( $lat ) && is_numeric( $lng ) ) {
-				$lines[] = 'GEO:' . (float) $lat . ';' . (float) $lng;
+		if ( '' !== $entry['location'] ) {
+			$lines[] = 'LOCATION:' . self::text( $entry['location'] );
+		}
+		if ( $entry['geo'] ) {
+			$lines[] = 'GEO:' . $entry['geo'][0] . ';' . $entry['geo'][1];
+		}
+
+		// RFC 5545 allows one ORGANIZER, and it must be an address: the first organizer with an email.
+		foreach ( $entry['organizers'] as $organizer ) {
+			if ( '' !== $organizer['email'] ) {
+				$lines[] = 'ORGANIZER;CN="' . str_replace( array( '"', ';', ':' ), '', $organizer['name'] ) . '":mailto:' . $organizer['email'];
+				break;
 			}
 		}
 
-		$categories = wp_list_pluck( (array) ( get_the_terms( $event->post, \Feriae\Content\PostTypes::CATEGORY ) ?: array() ), 'name' );
-		if ( is_array( $categories ) && $categories ) {
-			$lines[] = 'CATEGORIES:' . implode( ',', array_map( array( self::class, 'text' ), $categories ) );
+		if ( $entry['categories'] ) {
+			$lines[] = 'CATEGORIES:' . implode( ',', array_map( static fn( \WP_Term $t ) => self::text( $t->name ), $entry['categories'] ) );
 		}
 
 		$lines[] = 'END:VEVENT';

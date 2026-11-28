@@ -32,6 +32,24 @@ final class OccurrencesController {
 	}
 
 	public function register_routes(): void {
+		// The calendar popup's details for one date, fetched when it opens
+		// (so calendar pages don't carry every event's description inline).
+		register_rest_route(
+			self::NAMESPACE,
+			'/popup/(?P<event>\d+)/(?P<sequence>\d+)',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'popup' ),
+				'permission_callback' => static function ( \WP_REST_Request $request ): bool {
+					$post = get_post( (int) $request['event'] );
+					return $post && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+				},
+				'args'                => array(
+					'event'    => array( 'type' => 'integer', 'required' => true ),
+					'sequence' => array( 'type' => 'integer', 'required' => true ),
+				),
+			)
+		);
 		register_rest_route(
 			self::NAMESPACE,
 			'/occurrences',
@@ -98,6 +116,23 @@ final class OccurrencesController {
 				),
 			)
 		);
+	}
+
+	/**
+	 * One date's popup details (CalendarView::popup_data()): the same data the
+	 * popup used to carry inline, now loaded when it opens.
+	 */
+	public function popup( WP_REST_Request $request ): WP_REST_Response {
+		$occurrence = $this->repository->by_sequence( (int) $request['event'], (int) $request['sequence'] );
+		if ( ! $occurrence || ! $occurrence->event() ) {
+			return new WP_REST_Response( array( 'message' => __( 'Event date not found.', 'feriae' ) ), 404 );
+		}
+		$response = new WP_REST_Response( \Feriae\Frontend\CalendarView::popup_data( $occurrence ) );
+		// Public details; a short cache keeps repeat opens and prefetches cheap.
+		if ( is_post_publicly_viewable( $occurrence->event_id ) ) {
+			$response->header( 'Cache-Control', 'public, max-age=300' );
+		}
+		return $response;
 	}
 
 	public function list_items( WP_REST_Request $request ): WP_REST_Response {

@@ -75,7 +75,10 @@ final class Plugin {
 		( new Abilities( $rest ) )->register();
 		( new BlockBindings() )->register();
 		( new AdminApp( $this->settings, $this->modules ) )->register();
+		( new \Feriae\Import\ImportAdmin() )->register();
+		( new \Feriae\Import\Redirects() )->register();
 		( new Blocks() )->register();
+		( new \Feriae\Frontend\Appearance() )->register();
 		( new Editor() )->register();
 		( new Templates() )->register();
 

@@ -28,6 +28,16 @@ final class Event {
 		return ( $post && self::is_event_type( $post->post_type ) ) ? new self( $post ) : null;
 	}
 
+	/**
+	 * Whether the current visitor may see this event's details and book it:
+	 * it is published and, if it has a post password, the visitor entered it.
+	 * Every public booking door and details surface checks this, so a door
+	 * added later can't skip what another one enforces.
+	 */
+	public static function open_to_visitor( int $post_id ): bool {
+		return 'publish' === get_post_status( $post_id ) && ! post_password_required( $post_id );
+	}
+
 	public static function is_event_type( string $post_type ): bool {
 		return in_array( $post_type, feriae()->settings()->event_post_types(), true );
 	}

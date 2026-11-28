@@ -56,8 +56,7 @@ test.describe( 'Event pages', () => {
 		expect( created.status ).toBe( 201 );
 		const id = created.body.id;
 		const occurrences = async () =>
-			( await rest( page, `/feriae/v1/occurrences?event=${ id }` ) )
-				.body;
+			( await rest( page, `/feriae/v1/occurrences?event=${ id }` ) ).body;
 
 		const [ first ] = await occurrences();
 		expect( first.title ).toBe( 'E2E Event' );

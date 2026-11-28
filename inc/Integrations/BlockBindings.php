@@ -44,6 +44,24 @@ final class BlockBindings {
 
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_source' ) );
+		add_filter( 'render_block', array( $this, 'drop_empty' ), 10, 2 );
+	}
+
+	/**
+	 * A paragraph or heading bound to an event field that has no value (an
+	 * event without a venue, say) renders nothing, not an empty element.
+	 *
+	 * @param array<string, mixed> $block Parsed block.
+	 */
+	public function drop_empty( string $content, array $block ): string {
+		if ( ! in_array( $block['blockName'] ?? '', array( 'core/paragraph', 'core/heading' ), true ) ) {
+			return $content;
+		}
+		$binding = $block['attrs']['metadata']['bindings']['content'] ?? null;
+		if ( ! is_array( $binding ) || self::SOURCE !== ( $binding['source'] ?? '' ) ) {
+			return $content;
+		}
+		return '' === trim( wp_strip_all_tags( $content ) ) ? '' : $content;
 	}
 
 	public function register_source(): void {
