@@ -282,7 +282,7 @@ final class Tec implements Source {
 		$sync->resume();
 		$this->step( 'Rebuilding occurrences' );
 		$this->report['occurrences'] = $sync->rebuild_all();
-		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+		\Feriae\Installer::request_flush();
 
 		$this->report['verify'] = $this->verify();
 		return $this->report;
@@ -391,7 +391,7 @@ final class Tec implements Source {
 		}
 		$out['templates'] = count( $templates );
 		ImportMap::forget( 'tec_template' );
-		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+		\Feriae\Installer::request_flush();
 		return $out;
 	}
 

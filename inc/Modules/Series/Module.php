@@ -44,7 +44,7 @@ final class Module extends AbstractModule {
 
 	public function install(): void {
 		// The post type is new: flush rewrite rules on the next request.
-		update_option( Installer::FLUSH_OPTION, 1 );
+		Installer::request_flush();
 	}
 
 	public function boot(): void {

@@ -57,10 +57,26 @@ final class TemplateTest extends TestCase {
 
 	public function test_site_editor_offers_event_templates(): void {
 		self::factory()->term->create( array( 'taxonomy' => PostTypes::CATEGORY, 'name' => 'Workshops', 'slug' => 'workshops' ) );
+		set_current_screen( 'site-editor' );
 		$types = get_default_block_template_types();
+		set_current_screen( 'front' );
 
 		$this->assertArrayHasKey( 'single-event', $types );
 		$this->assertSame( 'Single Event: Workshops', $types['single-event-category-workshops']['title'] );
+	}
+
+	public function test_front_end_template_types_skip_the_category_query(): void {
+		self::factory()->term->create( array( 'taxonomy' => PostTypes::CATEGORY, 'slug' => 'workshops' ) );
+		$types   = array();
+		$queries = $this->count_queries(
+			static function () use ( &$types ): void {
+				$types = get_default_block_template_types();
+			}
+		);
+
+		$this->assertArrayHasKey( 'single-event', $types );
+		$this->assertArrayNotHasKey( 'single-event-category-workshops', $types );
+		$this->assertSame( 0, $queries );
 	}
 
 	public function test_classic_themes_dont_get_plugin_block_templates(): void {

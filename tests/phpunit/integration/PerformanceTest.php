@@ -238,6 +238,83 @@ final class PerformanceTest extends TestCase {
 		$this->assertLessThanOrEqual( 4, $queries, "The import notice ran {$queries} queries." );
 	}
 
+	/**
+	 * The upcoming list only asks whether a past event exists, for its
+	 * "Previous events" link; it must not load that event.
+	 */
+	public function test_past_events_cost_the_upcoming_list_nothing(): void {
+		$render = static fn() => ( new CalendarView( array( 'views' => array( 'list' ) ) ) )->render();
+		$this->seed( 3 );
+		$this->cold();
+		$without = $this->count_queries( $render );
+
+		$past = $this->event(
+			array(
+				'_feriae_start'    => '2020-01-01 10:00:00',
+				'_feriae_end'      => '2020-01-01 11:00:00',
+				'_feriae_venue_id' => $this->venue,
+			)
+		);
+		wp_set_object_terms( $past, array( $this->categories[0] ), PostTypes::CATEGORY );
+		feriae()->occurrences()->query( array( 'per_page' => 1 ) );
+		$this->cold();
+		$html = '';
+		$with = $this->count_queries(
+			static function () use ( $render, &$html ): void {
+				$html = $render();
+			}
+		);
+
+		$this->assertStringContainsString( 'feriae_past=1', $html, 'The link to past events is offered.' );
+		$this->assertSame( $without, $with );
+	}
+
+	/**
+	 * The filter and the legend list the same categories: one terms query,
+	 * one term meta query, whatever the number of categories.
+	 */
+	public function test_filter_and_legend_share_one_category_query(): void {
+		$this->seed( 6 );
+		$this->cold();
+		$term_queries = array();
+		$capture      = static function ( string $query ) use ( &$term_queries ): string {
+			// Listing queries only; the events' own categories load separately.
+			if ( str_contains( $query, 'term_taxonomy' ) && str_contains( $query, 'feriae_event_category' ) && ! str_contains( $query, 'term_relationships' ) ) {
+				$term_queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $capture );
+		$html = ( new CalendarView(
+			array(
+				'views'       => array( 'month' ),
+				'showFilters' => true,
+				'showLegend'  => true,
+			)
+		) )->render();
+		remove_filter( 'query', $capture );
+
+		$this->assertStringContainsString( 'feriae-legend', $html );
+		$this->assertStringContainsString( 'feriae-calendar__filters', $html );
+		$this->assertCount( 1, $term_queries, implode( "\n", $term_queries ) );
+	}
+
+	/**
+	 * WordPress queries the database for a missing option on every request,
+	 * so the rewrite flag stays stored and autoloaded.
+	 */
+	public function test_rewrite_flag_costs_no_query(): void {
+		delete_option( \Feriae\Installer::FLUSH_OPTION );
+		\Feriae\Installer::maybe_flush_rewrite_rules();
+		\Feriae\Installer::request_flush();
+		\Feriae\Installer::maybe_flush_rewrite_rules();
+		wp_cache_flush();
+
+		$this->assertArrayHasKey( \Feriae\Installer::FLUSH_OPTION, wp_load_alloptions() );
+		$this->assertSame( 0, $this->count_queries( static fn() => \Feriae\Installer::maybe_flush_rewrite_rules() ) );
+		$this->assertSame( '0', get_option( \Feriae\Installer::FLUSH_OPTION ) );
+	}
+
 	private function reset_instance_counter(): void {
 		$property = new \ReflectionProperty( CalendarView::class, 'instance' );
 		$property->setValue( null, 0 );

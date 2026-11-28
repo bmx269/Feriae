@@ -340,7 +340,7 @@ final class ImportAdmin {
 			}
 			delete_option( self::settings_option( $id ) );
 			$out['settings restored'] = 1;
-			update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+			\Feriae\Installer::request_flush();
 		}
 
 		if ( ! function_exists( 'get_plugins' ) ) {
