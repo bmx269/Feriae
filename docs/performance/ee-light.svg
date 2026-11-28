@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 358" width="960" height="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t">
+<title id="t">Site B: Event Espresso vs Feriae. Lower is better.</title>
+<rect width="100%" height="100%" fill="#ffffff" rx="6"/>
+<text x="25" y="24" fill="#191919" font-size="16" font-weight="600">Site B: Event Espresso vs Feriae<tspan fill="#666666" font-weight="400" font-size="13">  ·  lower is better</tspan></text>
+<line x1="25" x2="47" y1="44" y2="44" stroke="#257de0" stroke-width="2"/><circle cx="36" cy="44" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/><text x="55" y="48" fill="#191919" font-size="13">Feriae</text>
+<line x1="115" x2="137" y1="44" y2="44" stroke="#f47230" stroke-width="2"/><circle cx="126" cy="44" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/><text x="145" y="48" fill="#191919" font-size="13">Event Espresso</text>
+<text x="25" y="74" fill="#191919" font-size="14" font-weight="600">Queries</text>
+<line x1="63" x2="305" y1="286.0" y2="286.0" stroke="#b0b0b0" stroke-width="1"/>
+<text x="57" y="286.0" dy="4" text-anchor="end" fill="#666666" font-size="11">0</text>
+<line x1="63" x2="305" y1="238.5" y2="238.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="57" y="238.5" dy="4" text-anchor="end" fill="#666666" font-size="11">200</text>
+<line x1="63" x2="305" y1="191.0" y2="191.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="57" y="191.0" dy="4" text-anchor="end" fill="#666666" font-size="11">400</text>
+<line x1="63" x2="305" y1="143.5" y2="143.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="57" y="143.5" dy="4" text-anchor="end" fill="#666666" font-size="11">600</text>
+<line x1="63" x2="305" y1="96.0" y2="96.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="57" y="96.0" dy="4" text-anchor="end" fill="#666666" font-size="11">800</text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="93.3" dy="0">Event</tspan><tspan x="93.3" dy="13">page</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="153.8" dy="0">Events</tspan><tspan x="153.8" dy="13">list</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="214.3" dy="0">Attendees</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="274.8" dy="0">Orders</tspan></text>
+<polyline points="93.3,176.0 153.8,164.4 214.3,134.2 274.8,188.4" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="93.3" cy="176.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Event page: 463</title></circle>
+<circle cx="153.8" cy="164.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Events list: 512</title></circle>
+<circle cx="214.3" cy="134.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Attendees: 639</title></circle>
+<circle cx="274.8" cy="188.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Orders: 411</title></circle>
+<polyline points="93.3,197.4 153.8,207.4 214.3,177.0 274.8,181.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="93.3" cy="197.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Event page: 373</title></circle>
+<circle cx="153.8" cy="207.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Events list: 331</title></circle>
+<circle cx="214.3" cy="177.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Attendees: 459</title></circle>
+<circle cx="274.8" cy="181.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Orders: 442</title></circle>
+<text x="184" y="342" text-anchor="middle" fill="#191919" font-size="12">Feriae: 21% less across these pages</text>
+<text x="340" y="74" fill="#191919" font-size="14" font-weight="600">DB time<tspan fill="#666666" font-weight="400"> (ms)</tspan></text>
+<line x1="378" x2="620" y1="286.0" y2="286.0" stroke="#b0b0b0" stroke-width="1"/>
+<text x="372" y="286.0" dy="4" text-anchor="end" fill="#666666" font-size="11">0</text>
+<line x1="378" x2="620" y1="238.5" y2="238.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="372" y="238.5" dy="4" text-anchor="end" fill="#666666" font-size="11">50</text>
+<line x1="378" x2="620" y1="191.0" y2="191.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="372" y="191.0" dy="4" text-anchor="end" fill="#666666" font-size="11">100</text>
+<line x1="378" x2="620" y1="143.5" y2="143.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="372" y="143.5" dy="4" text-anchor="end" fill="#666666" font-size="11">150</text>
+<line x1="378" x2="620" y1="96.0" y2="96.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="372" y="96.0" dy="4" text-anchor="end" fill="#666666" font-size="11">200</text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="408.3" dy="0">Event</tspan><tspan x="408.3" dy="13">page</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="468.8" dy="0">Events</tspan><tspan x="468.8" dy="13">list</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="529.3" dy="0">Attendees</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="589.8" dy="0">Orders</tspan></text>
+<polyline points="408.3,183.5 468.8,178.1 529.3,124.9 589.8,149.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="408.3" cy="183.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Event page: 107.9 ms</title></circle>
+<circle cx="468.8" cy="178.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Events list: 113.6 ms</title></circle>
+<circle cx="529.3" cy="124.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Attendees: 169.6 ms</title></circle>
+<circle cx="589.8" cy="149.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Orders: 144.2 ms</title></circle>
+<polyline points="408.3,208.3 468.8,235.7 529.3,217.1 589.8,220.6" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="408.3" cy="208.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Event page: 81.8 ms</title></circle>
+<circle cx="468.8" cy="235.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Events list: 52.9 ms</title></circle>
+<circle cx="529.3" cy="217.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Attendees: 72.5 ms</title></circle>
+<circle cx="589.8" cy="220.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Orders: 68.8 ms</title></circle>
+<text x="499" y="342" text-anchor="middle" fill="#191919" font-size="12">Feriae: 48% less across these pages</text>
+<text x="655" y="74" fill="#191919" font-size="14" font-weight="600">Peak memory<tspan fill="#666666" font-weight="400"> (MB)</tspan></text>
+<line x1="693" x2="935" y1="286.0" y2="286.0" stroke="#b0b0b0" stroke-width="1"/>
+<text x="687" y="286.0" dy="4" text-anchor="end" fill="#666666" font-size="11">0</text>
+<line x1="693" x2="935" y1="222.7" y2="222.7" stroke="#e4e4e4" stroke-width="1"/>
+<text x="687" y="222.7" dy="4" text-anchor="end" fill="#666666" font-size="11">20</text>
+<line x1="693" x2="935" y1="159.3" y2="159.3" stroke="#e4e4e4" stroke-width="1"/>
+<text x="687" y="159.3" dy="4" text-anchor="end" fill="#666666" font-size="11">40</text>
+<line x1="693" x2="935" y1="96.0" y2="96.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="687" y="96.0" dy="4" text-anchor="end" fill="#666666" font-size="11">60</text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="723.3" dy="0">Event</tspan><tspan x="723.3" dy="13">page</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="783.8" dy="0">Events</tspan><tspan x="783.8" dy="13">list</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="844.3" dy="0">Attendees</tspan></text>
+<text y="304" text-anchor="middle" fill="#666666" font-size="11"><tspan x="904.8" dy="0">Orders</tspan></text>
+<polyline points="723.3,137.8 783.8,143.8 844.3,141.9 904.8,150.2" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="723.3" cy="137.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Event page: 46.8 MB</title></circle>
+<circle cx="783.8" cy="143.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Events list: 44.9 MB</title></circle>
+<circle cx="844.3" cy="141.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Attendees: 45.5 MB</title></circle>
+<circle cx="904.8" cy="150.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Orders: 42.9 MB</title></circle>
+<polyline points="723.3,153.6 783.8,159.3 844.3,161.9 904.8,161.9" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="723.3" cy="153.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Event page: 41.8 MB</title></circle>
+<circle cx="783.8" cy="159.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Events list: 40 MB</title></circle>
+<circle cx="844.3" cy="161.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Attendees: 39.2 MB</title></circle>
+<circle cx="904.8" cy="161.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Orders: 39.2 MB</title></circle>
+<text x="814" y="342" text-anchor="middle" fill="#191919" font-size="12">Feriae: 11% less across these pages</text>
+</svg>

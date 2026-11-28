@@ -18,3 +18,8 @@ ddev exec "BENCH_HOST=example.ddev.site php run.php urls.json 15 2 > results.jso
 ```
 
 Turn off page caching for the runs, or both sides will measure the cache.
+
+- `charts.mjs`: draws the charts in the main README's Performance section
+  (`docs/performance/*.svg`, light and dark). The medians are typed into the
+  script; after a new run, update them there and the tables in the README, then
+  run `node dev/bench/charts.mjs`.

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 358" width="960" height="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t">
+<title id="t">Site A: The Events Calendar Pro vs Feriae. Lower is better.</title>
+<rect width="100%" height="100%" fill="#0d1117" rx="6"/>
+<text x="25" y="24" fill="#efefef" font-size="16" font-weight="600">Site A: The Events Calendar Pro vs Feriae<tspan fill="#9c9c9c" font-weight="400" font-size="13">  ·  lower is better</tspan></text>
+<line x1="25" x2="47" y1="44" y2="44" stroke="#338ced" stroke-width="2"/><circle cx="36" cy="44" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"/><text x="55" y="48" fill="#efefef" font-size="13">Feriae</text>
+<line x1="115" x2="137" y1="44" y2="44" stroke="#e76624" stroke-width="2"/><circle cx="126" cy="44" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"/><text x="145" y="48" fill="#efefef" font-size="13">The Events Calendar Pro</text>
+<text x="25" y="74" fill="#efefef" font-size="14" font-weight="600">Queries</text>
+<line x1="63" x2="305" y1="286.0" y2="286.0" stroke="#4a5058" stroke-width="1"/>
+<text x="57" y="286.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">0</text>
+<line x1="63" x2="305" y1="222.7" y2="222.7" stroke="#2a2f36" stroke-width="1"/>
+<text x="57" y="222.7" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">100</text>
+<line x1="63" x2="305" y1="159.3" y2="159.3" stroke="#2a2f36" stroke-width="1"/>
+<text x="57" y="159.3" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">200</text>
+<line x1="63" x2="305" y1="96.0" y2="96.0" stroke="#2a2f36" stroke-width="1"/>
+<text x="57" y="96.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">300</text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="83.2" dy="0">Month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="123.5" dy="0">Next</tspan><tspan x="123.5" dy="13">month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="163.8" dy="0">List</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="204.2" dy="0">Filter</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="244.5" dy="0">Single</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="284.8" dy="0">iCal</tspan></text>
+<polyline points="83.2,142.9 123.5,150.5 163.8,141.6 204.2,132.7 244.5,163.1 284.8,244.2" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="83.2" cy="142.9" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Month: 226</title></circle>
+<circle cx="123.5" cy="150.5" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Next month: 214</title></circle>
+<circle cx="163.8" cy="141.6" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>List: 228</title></circle>
+<circle cx="204.2" cy="132.7" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Filter: 242</title></circle>
+<circle cx="244.5" cy="163.1" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Single: 194</title></circle>
+<circle cx="284.8" cy="244.2" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>iCal: 66</title></circle>
+<polyline points="83.2,177.7 123.5,180.2 163.8,173.3 204.2,179.0 244.5,180.9 284.8,251.2" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="83.2" cy="177.7" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Month: 171</title></circle>
+<circle cx="123.5" cy="180.2" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Next month: 167</title></circle>
+<circle cx="163.8" cy="173.3" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>List: 178</title></circle>
+<circle cx="204.2" cy="179.0" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Filter: 169</title></circle>
+<circle cx="244.5" cy="180.9" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Single: 166</title></circle>
+<circle cx="284.8" cy="251.2" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>iCal: 55</title></circle>
+<text x="184" y="342" text-anchor="middle" fill="#efefef" font-size="12">Feriae: 23% less across these pages</text>
+<text x="340" y="74" fill="#efefef" font-size="14" font-weight="600">DB time<tspan fill="#9c9c9c" font-weight="400"> (ms)</tspan></text>
+<line x1="378" x2="620" y1="286.0" y2="286.0" stroke="#4a5058" stroke-width="1"/>
+<text x="372" y="286.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">0</text>
+<line x1="378" x2="620" y1="238.5" y2="238.5" stroke="#2a2f36" stroke-width="1"/>
+<text x="372" y="238.5" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">10</text>
+<line x1="378" x2="620" y1="191.0" y2="191.0" stroke="#2a2f36" stroke-width="1"/>
+<text x="372" y="191.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">20</text>
+<line x1="378" x2="620" y1="143.5" y2="143.5" stroke="#2a2f36" stroke-width="1"/>
+<text x="372" y="143.5" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">30</text>
+<line x1="378" x2="620" y1="96.0" y2="96.0" stroke="#2a2f36" stroke-width="1"/>
+<text x="372" y="96.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">40</text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="398.2" dy="0">Month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="438.5" dy="0">Next</tspan><tspan x="438.5" dy="13">month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="478.8" dy="0">List</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="519.2" dy="0">Filter</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="559.5" dy="0">Single</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="599.8" dy="0">iCal</tspan></text>
+<polyline points="398.2,131.6 438.5,144.4 478.8,135.9 519.2,134.0 559.5,169.6 599.8,241.8" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="398.2" cy="131.6" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Month: 32.5 ms</title></circle>
+<circle cx="438.5" cy="144.4" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Next month: 29.8 ms</title></circle>
+<circle cx="478.8" cy="135.9" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>List: 31.6 ms</title></circle>
+<circle cx="519.2" cy="134.0" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Filter: 32 ms</title></circle>
+<circle cx="559.5" cy="169.6" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Single: 24.5 ms</title></circle>
+<circle cx="599.8" cy="241.8" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>iCal: 9.3 ms</title></circle>
+<polyline points="398.2,177.2 438.5,172.5 478.8,161.1 519.2,171.1 559.5,173.4 599.8,248.0" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="398.2" cy="177.2" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Month: 22.9 ms</title></circle>
+<circle cx="438.5" cy="172.5" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Next month: 23.9 ms</title></circle>
+<circle cx="478.8" cy="161.1" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>List: 26.3 ms</title></circle>
+<circle cx="519.2" cy="171.1" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Filter: 24.2 ms</title></circle>
+<circle cx="559.5" cy="173.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Single: 23.7 ms</title></circle>
+<circle cx="599.8" cy="248.0" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>iCal: 8 ms</title></circle>
+<text x="499" y="342" text-anchor="middle" fill="#efefef" font-size="12">Feriae: 19% less across these pages</text>
+<text x="655" y="74" fill="#efefef" font-size="14" font-weight="600">Peak memory<tspan fill="#9c9c9c" font-weight="400"> (MB)</tspan></text>
+<line x1="693" x2="935" y1="286.0" y2="286.0" stroke="#4a5058" stroke-width="1"/>
+<text x="687" y="286.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">0</text>
+<line x1="693" x2="935" y1="222.7" y2="222.7" stroke="#2a2f36" stroke-width="1"/>
+<text x="687" y="222.7" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">10</text>
+<line x1="693" x2="935" y1="159.3" y2="159.3" stroke="#2a2f36" stroke-width="1"/>
+<text x="687" y="159.3" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">20</text>
+<line x1="693" x2="935" y1="96.0" y2="96.0" stroke="#2a2f36" stroke-width="1"/>
+<text x="687" y="96.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">30</text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="713.2" dy="0">Month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="753.5" dy="0">Next</tspan><tspan x="753.5" dy="13">month</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="793.8" dy="0">List</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="834.2" dy="0">Filter</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="874.5" dy="0">Single</tspan></text>
+<text y="304" text-anchor="middle" fill="#9c9c9c" font-size="11"><tspan x="914.8" dy="0">iCal</tspan></text>
+<polyline points="713.2,130.2 753.5,133.4 793.8,128.3 834.2,131.5 874.5,145.4 914.8,165.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="713.2" cy="130.2" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Month: 24.6 MB</title></circle>
+<circle cx="753.5" cy="133.4" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Next month: 24.1 MB</title></circle>
+<circle cx="793.8" cy="128.3" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>List: 24.9 MB</title></circle>
+<circle cx="834.2" cy="131.5" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Filter: 24.4 MB</title></circle>
+<circle cx="874.5" cy="145.4" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>Single: 22.2 MB</title></circle>
+<circle cx="914.8" cy="165.0" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"><title>iCal: 19.1 MB</title></circle>
+<polyline points="713.2,179.6 753.5,179.6 793.8,178.3 834.2,179.6 874.5,179.6 914.8,195.4" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="713.2" cy="179.6" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Month: 16.8 MB</title></circle>
+<circle cx="753.5" cy="179.6" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Next month: 16.8 MB</title></circle>
+<circle cx="793.8" cy="178.3" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>List: 17 MB</title></circle>
+<circle cx="834.2" cy="179.6" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Filter: 16.8 MB</title></circle>
+<circle cx="874.5" cy="179.6" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>Single: 16.8 MB</title></circle>
+<circle cx="914.8" cy="195.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"><title>iCal: 14.3 MB</title></circle>
+<text x="814" y="342" text-anchor="middle" fill="#efefef" font-size="12">Feriae: 29% less across these pages</text>
+</svg>
