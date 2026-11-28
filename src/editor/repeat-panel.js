@@ -13,7 +13,6 @@ import {
 } from '@wordpress/components';
 import apiFetch from '@wordpress/api-fetch';
 import { useSelect } from '@wordpress/data';
-import { store as editorStore } from '@wordpress/editor';
 import { getSettings } from '@wordpress/date';
 import { useEffect, useState } from '@wordpress/element';
 import { DateField, display } from './event-panel';
@@ -190,9 +189,13 @@ function Preview( { meta, recurrence, onSkip, dateStatus, onStatus, postId } ) {
 	const [ busy, setBusy ] = useState( false );
 	const { status, isDirty, isSaving } = useSelect(
 		( select ) => ( {
-			status: select( editorStore ).getEditedPostAttribute( 'status' ),
-			isDirty: select( editorStore ).isEditedPostDirty(),
-			isSaving: select( editorStore ).isSavingPost(),
+			// The classic editor has no editor store post: its status comes with the page.
+			status:
+				// By name: the classic editor has no editor store (nor loads it).
+				select( 'core/editor' )?.getEditedPostAttribute( 'status' ) ??
+				window.feriae?.postStatus,
+			isDirty: !! select( 'core/editor' )?.isEditedPostDirty(),
+			isSaving: !! select( 'core/editor' )?.isSavingPost(),
 		} ),
 		[]
 	);

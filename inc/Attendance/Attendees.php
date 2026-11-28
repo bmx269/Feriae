@@ -93,6 +93,19 @@ final class Attendees {
 		return $group ?: null;
 	}
 
+	/**
+	 * Moves a group's rows from one status to another in one conditional
+	 * UPDATE, so of two concurrent requests only one sees the rows move.
+	 *
+	 * @return int How many rows this call moved.
+	 */
+	public function move_group_status( string $group_uuid, string $from, string $to ): int {
+		global $wpdb;
+		$table = Schema::attendees();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, updated_utc = %s WHERE group_uuid = %s AND status = %s", $to, gmdate( 'Y-m-d H:i:s' ), $group_uuid, $from ) );
+	}
+
 	public function set_group_status( string $group_uuid, string $status ): void {
 		global $wpdb;
 		$wpdb->update( Schema::attendees(), array( 'status' => $status, 'updated_utc' => gmdate( 'Y-m-d H:i:s' ) ), array( 'group_uuid' => $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

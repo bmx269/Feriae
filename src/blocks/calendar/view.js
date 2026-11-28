@@ -26,6 +26,23 @@ const focusTitle = ( regionId ) =>
 // The element that opened the popup, so focus can return to it on close.
 let opener = null;
 
+// Popup details by URL: one request per event date, shared by prefetch and open.
+const details = new Map();
+const loadDetails = ( src ) => {
+	if ( ! details.has( src ) ) {
+		details.set(
+			src,
+			window
+				.fetch( src, { credentials: 'same-origin' } )
+				.then( ( response ) =>
+					response.ok ? response.json() : null
+				)
+				.catch( () => null )
+		);
+	}
+	return details.get( src );
+};
+
 store( 'feriae/calendar', {
 	callbacks: {
 		/** Opens or closes the native modal dialog to match context. */
@@ -41,16 +58,37 @@ store( 'feriae/calendar', {
 	},
 	actions: {
 		/** Shows an event's summary popup instead of following the link. */
-		openEvent: withSyncEvent( function ( event ) {
+		openEvent: withSyncEvent( function* ( event ) {
 			if ( isModifiedClick( event ) ) {
 				return;
 			}
 			event.preventDefault();
 			const context = getContext();
 			opener = getElement().ref;
+			// Open at once with what the link carries; the details follow.
 			context.popup = context.event;
 			context.popupOpen = true;
+			const { src } = context.event;
+			if ( ! src ) {
+				return; // Everything inline (the settings preview).
+			}
+			const data = yield loadDetails( src );
+			// Still the same event (another may have been opened meanwhile).
+			if ( context.popup.src === src ) {
+				context.popup = {
+					...context.popup,
+					...( data || {} ),
+					loading: false,
+				};
+			}
 		} ),
+		/** Fetches an event's details ahead of a click (hover, keyboard focus). */
+		prefetchEvent() {
+			const { src } = getContext().event || {};
+			if ( src ) {
+				loadDetails( src );
+			}
+		},
 		closePopup() {
 			getContext().popupOpen = false;
 		},

@@ -17,6 +17,8 @@ use Feriae\Attendance\TicketTypes;
 use Feriae\Content\EventStatus;
 use Feriae\Content\Meta;
 use Feriae\Content\PostTypes;
+use Feriae\Frontend\CategoryColors;
+use Feriae\Integrations\BlockBindings;
 use Feriae\Modules\Recurrence\Recurrence;
 use Feriae\Modules\Recurrence\Rule;
 use Feriae\Modules\Series\Module as Series;
@@ -38,7 +40,9 @@ use Feriae\Settings;
  * Every step can run again: posts are matched by id and table rows through
  * ImportMap.
  */
-final class Tec {
+final class Tec implements Source {
+
+	public const ID = 'tec';
 
 	/** TEC post type => Feriae post type. */
 	public const TYPES = array(
@@ -81,11 +85,128 @@ final class Tec {
 	/** @var array<string, mixed> */
 	private array $report = array();
 
+	/** @var array<string, mixed> This site's TEC (profile()), during run(). */
+	private array $profile = array();
+
 	/** @var array<int, array{fields: array, keys: array<string, string>, details: string}> Questions per TEC ticket. */
 	private array $questions = array();
 
 	public function __construct( ?callable $log = null ) {
 		$this->log = $log ?? static function ( string $message ): void {};
+	}
+
+	public static function id(): string {
+		return self::ID;
+	}
+
+	public static function name(): string {
+		return 'The Events Calendar';
+	}
+
+	public static function label(): string {
+		return self::profile()['edition'];
+	}
+
+	/**
+	 * Any TEC events left to import, whatever the version.
+	 */
+	public static function detected(): bool {
+		global $wpdb;
+		return (bool) $wpdb->get_var( "SELECT 1 FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_status NOT IN ('auto-draft', 'trash') LIMIT 1" ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * What this site's TEC is, read from its data rather than which plugins
+	 * are active (they may be off by the time of an import): the edition,
+	 * the version, where dates are kept (TEC 6's tables, or post meta before
+	 * 6), and which parts have something to import. The import runs only the
+	 * steps that apply, and never queries a table or column the site lacks
+	 * (series and repeat rules exist only with Pro).
+	 *
+	 * @return array{edition: string, version: string, custom_tables: bool, series_table: bool, rset: bool, features: array<string, bool>}
+	 */
+	public static function profile(): array {
+		global $wpdb;
+		$options = (array) get_option( 'tribe_events_calendar_options', array() );
+		// phpcs:disable WordPress.DB
+		$custom_tables = self::table_exists( 'tec_events' );
+		$series_table  = self::table_exists( 'tec_series_relationships' );
+		$rset          = $custom_tables && (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$wpdb->prefix}tec_events LIKE %s", 'rset' ) );
+		$count         = static fn( string $sql ): int => (int) $wpdb->get_var( $sql );
+		$features      = array(
+			'repeating events'   => ( $rset && $count( "SELECT COUNT(*) FROM {$wpdb->prefix}tec_events WHERE rset IS NOT NULL AND rset <> ''" ) > 0 )
+				|| ( ! $custom_tables && $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_parent > 0" ) > 0 ),
+			'series'             => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_event_series' AND post_status <> 'auto-draft'" ) > 0,
+			'additional fields'  => ! empty( $options['custom-fields'] ),
+			'tickets'            => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tec_tc_ticket'" ) > 0,
+			'RSVP'               => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_rsvp_tickets'" ) > 0,
+			'attendee questions' => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'ticket-meta-fieldset'" ) > 0
+				|| $count( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_tribe_tickets_meta' LIMIT 1" ) > 0,
+			'category colors'    => $count( "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key LIKE 'tec-events-cat-colors-%' AND meta_value <> '' LIMIT 1" ) > 0
+				|| (bool) get_option( 'teccc_options' ),
+			'waitlists'          => self::table_exists( 'tec_waitlist_subscribers' ),
+		);
+		// phpcs:enable
+		$pro = $series_table || $rset || $features['series'] || $features['additional fields']
+			|| ( ! $custom_tables && $features['repeating events'] )
+			|| self::plugin_installed( 'events-calendar-pro' );
+		$version = (string) ( $options['schema-version'] ?? '' ) ?: self::plugin_version( 'the-events-calendar' );
+		return array(
+			'edition'       => $pro ? 'The Events Calendar Pro' : 'The Events Calendar',
+			'version'       => $version,
+			'custom_tables' => $custom_tables,
+			'series_table'  => $series_table,
+			'rset'          => $rset,
+			'features'      => $features,
+		);
+	}
+
+	private static function table_exists( string $name ): bool {
+		global $wpdb;
+		return $wpdb->prefix . $name === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . $name ) ); // phpcs:ignore WordPress.DB
+	}
+
+	private static function plugin_installed( string $dir ): bool {
+		return is_dir( WP_PLUGIN_DIR . '/' . $dir );
+	}
+
+	private static function plugin_version( string $dir ): string {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		foreach ( get_plugins( '/' . $dir ) as $data ) {
+			return (string) ( $data['Version'] ?? '' );
+		}
+		return '';
+	}
+
+	/**
+	 * The profile as the preview and report show it.
+	 *
+	 * @param array<string, mixed> $profile profile().
+	 * @return array<string, mixed>
+	 */
+	private static function describe( array $profile ): array {
+		return array(
+			'plugin'         => trim( $profile['edition'] . ' ' . $profile['version'] ),
+			'dates kept in'  => $profile['custom_tables'] ? 'TEC 6 tables' : 'post meta (TEC before 6)',
+			'has data for'   => array_keys( array_filter( $profile['features'] ) ) ?: array( 'events only' ),
+		);
+	}
+
+	public static function remaining(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_status NOT IN ('auto-draft', 'trash')" ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * The Events Calendar, Event Tickets, and their add-ons and extensions.
+	 */
+	public static function owns_plugin( string $dir ): bool {
+		return in_array( $dir, array( 'the-events-calendar', 'events-calendar-pro', 'event-tickets', 'event-tickets-plus', 'event-automator', 'events-virtual', 'events-community', 'events-community-tickets' ), true )
+			|| str_starts_with( $dir, 'the-events-calendar-' )
+			|| str_starts_with( $dir, 'tribe-ext-' )
+			|| str_starts_with( $dir, 'tec-' );
 	}
 
 	/**
@@ -95,49 +216,67 @@ final class Tec {
 	 */
 	public function preview(): array {
 		global $wpdb;
-		if ( ! $this->has_tec_tables() ) {
-			return array( 'error' => 'TEC tables (wp_tec_events) not found: is this a TEC 6 site?' );
-		}
-		$out = array();
+		$profile  = self::profile();
+		$features = $profile['features'];
+		$out      = array( 'detected' => self::describe( $profile ) );
 		foreach ( self::TYPES as $from => $to ) {
-			$out[ $from ] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> 'auto-draft'", $from ) ); // phpcs:ignore WordPress.DB
+			if ( 'tribe_event_series' !== $from || $features['series'] ) {
+				$out[ $from ] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> 'auto-draft'", $from ) ); // phpcs:ignore WordPress.DB
+			}
 		}
-		$out['legacy per-date posts (skipped)'] = count( $this->legacy_children() );
-		$out['categories']                      = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" ); // phpcs:ignore WordPress.DB
-		$out['repeating (rset)']                = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}tec_events WHERE rset IS NOT NULL AND rset <> ''" ); // phpcs:ignore WordPress.DB
-		$out['tickets (on existing events)']    = count( $this->source_tickets() );
-		$out['attendees (on existing events)']  = (int) $wpdb->get_var( $this->attendee_sql( 'COUNT(*)' ) ); // phpcs:ignore WordPress.DB
-		$all = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tec_tc_attendee','tribe_rsvp_attendees')" ); // phpcs:ignore WordPress.DB
-		$out['attendees (deleted events, left behind)'] = $all - $out['attendees (on existing events)'];
+		$out['categories'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" ); // phpcs:ignore WordPress.DB
+		if ( $features['repeating events'] ) {
+			$out['repeating events'] = $profile['custom_tables']
+				? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}tec_events WHERE rset IS NOT NULL AND rset <> ''" ) // phpcs:ignore WordPress.DB
+				: (int) $wpdb->get_var( "SELECT COUNT(DISTINCT post_parent) FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_parent > 0" ); // phpcs:ignore WordPress.DB
+		}
+		if ( $profile['custom_tables'] && $legacy = count( $this->legacy_children() ) ) {
+			$out['legacy per-date posts (skipped)'] = $legacy;
+		}
+		if ( $features['tickets'] || $features['RSVP'] ) {
+			$out['tickets (on existing events)']   = count( $this->source_tickets() );
+			$out['attendees (on existing events)'] = (int) $wpdb->get_var( $this->attendee_sql( 'COUNT(*)' ) ); // phpcs:ignore WordPress.DB
+			$all                                   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tec_tc_attendee','tribe_rsvp_attendees')" ); // phpcs:ignore WordPress.DB
+			$out['attendees (deleted events, left behind)'] = $all - $out['attendees (on existing events)'];
+		}
 		return $out;
 	}
 
 	/**
-	 * Runs every step and returns the report.
+	 * Runs the steps that apply to this site's TEC (see profile()) and
+	 * returns the report.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public function run(): array {
-		if ( ! $this->has_tec_tables() ) {
-			return array( 'error' => 'TEC tables (wp_tec_events) not found: is this a TEC 6 site?' );
-		}
+		$this->profile = self::profile();
+		$features      = $this->profile['features'];
 		ImportMap::install();
 		Schema::maybe_install();
 		$sync = Sync::instance();
 		$sync->suspend();
 		wp_defer_term_counting( true );
 
-		$this->settings();
-		$this->categories();
-		$this->convert_posts();
-		$this->venues_and_organizers();
-		$this->events();
-		$this->additional_fields();
-		$this->field_sets();
-		$this->tickets();
-		$this->orders_and_attendees();
-		$this->waitlists();
-		$this->menus();
+		$this->report['source'] = self::describe( $this->profile );
+		$steps                  = array(
+			'settings'              => true,
+			'categories'            => true,
+			'convert_posts'         => true,
+			'venues_and_organizers' => true,
+			'events'                => true,
+			'additional_fields'     => $features['additional fields'],
+			'field_sets'            => $features['attendee questions'],
+			'tickets'               => $features['tickets'] || $features['RSVP'],
+			'orders_and_attendees'  => $features['tickets'] || $features['RSVP'],
+			'waitlists'             => $features['waitlists'],
+			'menus'                 => true,
+			'templates'             => true,
+		);
+		foreach ( $steps as $step => $applies ) {
+			if ( $applies ) {
+				$this->{$step}();
+			}
+		}
 
 		wp_defer_term_counting( false );
 		$sync->resume();
@@ -188,7 +327,10 @@ final class Tec {
 		$horizon  = gmdate( 'Y-m-d H:i:s', strtotime( '+2 years' ) );
 		$missing  = array();
 		$checked  = 0;
-		$rows     = $wpdb->get_results( "SELECT o.post_id, o.start_date FROM {$wpdb->prefix}tec_occurrences o JOIN {$wpdb->posts} p ON p.ID = o.post_id WHERE p.post_status = 'publish' AND p.post_type = '" . PostTypes::EVENT . "' AND o.start_date_utc <= '{$horizon}'" );
+		$rows     = self::table_exists( 'tec_occurrences' )
+			? $wpdb->get_results( "SELECT o.post_id, o.start_date FROM {$wpdb->prefix}tec_occurrences o JOIN {$wpdb->posts} p ON p.ID = o.post_id WHERE p.post_status = 'publish' AND p.post_type = '" . PostTypes::EVENT . "' AND o.start_date_utc <= '{$horizon}'" )
+			// TEC before 6: each event's date (and its per-date posts' dates) from post meta.
+			: $wpdb->get_results( "SELECT COALESCE(NULLIF(c.post_parent, 0), c.ID) AS post_id, m.meta_value AS start_date FROM {$wpdb->posts} c JOIN {$wpdb->postmeta} m ON m.post_id = c.ID AND m.meta_key = '_EventStartDate' JOIN {$wpdb->posts} p ON p.ID = COALESCE(NULLIF(c.post_parent, 0), c.ID) WHERE p.post_status = 'publish' AND p.post_type = '" . PostTypes::EVENT . "' AND c.post_status NOT IN ('auto-draft', 'trash') AND m.meta_value <= '{$horizon}'" );
 		$have_raw = $wpdb->get_results( 'SELECT event_id, start_local FROM ' . \Feriae\Installer::occurrences_table() );
 		$have     = array();
 		foreach ( $have_raw as $row ) {
@@ -243,6 +385,12 @@ final class Tec {
 		}
 		$wpdb->query( 'DELETE FROM ' . \Feriae\Installer::occurrences_table() );
 		// phpcs:enable
+		$templates = ImportMap::all( 'tec_template' );
+		foreach ( $templates as $post_id ) {
+			wp_delete_post( $post_id, true );
+		}
+		$out['templates'] = count( $templates );
+		ImportMap::forget( 'tec_template' );
 		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
 		return $out;
 	}
@@ -270,7 +418,18 @@ final class Tec {
 				)
 			)
 		);
-		$modules = array_values( array_unique( array_merge( $settings->enabled_modules(), array( 'ical', 'recurrence', 'series', 'rsvp', 'tickets' ) ) ) );
+		// Only the modules this site's TEC data needs.
+		global $wpdb;
+		$needed = array( 'ical', 'recurrence' );
+		// phpcs:disable WordPress.DB
+		if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tribe_event_series', '" . Series::POST_TYPE . "') AND post_status <> 'auto-draft'" ) ) {
+			$needed[] = 'series';
+		}
+		if ( $this->source_tickets() || (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ('tec_tc_attendee', 'tribe_rsvp_attendees')" ) ) {
+			array_push( $needed, 'rsvp', 'tickets' );
+		}
+		// phpcs:enable
+		$modules = array_values( array_unique( array_merge( $settings->enabled_modules(), $needed ) ) );
 		update_option( Settings::MODULES_OPTION, $modules );
 		update_option( 'feriae_setup_complete', 1 );
 		$this->report['settings'] = array(
@@ -282,20 +441,60 @@ final class Tec {
 
 	private function categories(): void {
 		global $wpdb;
-		$this->step( 'Categories' );
+		$this->step( 'Categories and colors' );
 		// phpcs:disable WordPress.DB
-		$terms = $wpdb->get_col( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" );
+		$terms = array_map( 'intval', $wpdb->get_col( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'tribe_events_cat'" ) );
 		foreach ( $terms as $term_id ) {
-			update_term_meta( (int) $term_id, '_feriae_source_tec', 'tribe_events_cat' );
-			$color = (string) get_term_meta( (int) $term_id, 'tec-events-cat-colors-primary', true );
-			if ( $color && ! get_term_meta( (int) $term_id, 'feriae_color', true ) ) {
-				update_term_meta( (int) $term_id, 'feriae_color', sanitize_hex_color( $color ) );
-			}
+			update_term_meta( $term_id, '_feriae_source_tec', 'tribe_events_cat' );
 		}
 		$wpdb->query( "UPDATE {$wpdb->term_taxonomy} SET taxonomy = '" . PostTypes::CATEGORY . "' WHERE taxonomy = 'tribe_events_cat'" );
+		// Categories converted by an earlier run still get colors added since.
+		$converted = array_map( 'intval', $wpdb->get_col( "SELECT term_id FROM {$wpdb->termmeta} WHERE meta_key = '_feriae_source_tec' AND meta_value = 'tribe_events_cat'" ) );
 		// phpcs:enable
-		clean_term_cache( array_map( 'intval', $terms ), '', false );
-		$this->report['categories'] = count( $terms );
+		if ( $terms ) {
+			// An empty list would make WordPress query "IN ()".
+			clean_term_cache( $terms, '', false );
+		}
+
+		$addon  = (array) get_option( 'teccc_options', array() );
+		$colors = 0;
+		foreach ( array_unique( array_merge( $terms, $converted ) ) as $term_id ) {
+			if ( CategoryColors::color( $term_id ) ) {
+				++$colors;
+				continue;
+			}
+			$color = self::category_color( $term_id, (string) get_term_field( 'slug', $term_id ), $addon );
+			if ( $color ) {
+				update_term_meta( $term_id, CategoryColors::META_KEY, $color );
+				++$colors;
+			}
+		}
+		$this->report['categories'] = array(
+			'converted'   => count( $terms ),
+			'with colors' => $colors,
+		);
+	}
+
+	/**
+	 * A category's background color from TEC: its built-in category colors
+	 * (TEC 6.x: "secondary" is the background, "primary" the border), else the
+	 * Category Colors add-on's ("{slug}-background" in teccc_options).
+	 *
+	 * @param array<string, mixed> $addon teccc_options.
+	 */
+	public static function category_color( int $term_id, string $slug, array $addon ): string {
+		$candidates = array(
+			get_term_meta( $term_id, 'tec-events-cat-colors-secondary', true ),
+			get_term_meta( $term_id, 'tec-events-cat-colors-primary', true ),
+			$addon[ $slug . '-background' ] ?? '',
+		);
+		foreach ( $candidates as $candidate ) {
+			$color = sanitize_hex_color( trim( (string) $candidate ) );
+			if ( $color ) {
+				return $color;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -361,13 +560,23 @@ final class Tec {
 		global $wpdb;
 		$this->step( 'Event dates, places, and repeats' );
 		// phpcs:disable WordPress.DB
+		$profile = $this->profile ?: self::profile();
+		// Series and repeat rules are Pro's: only there when the site has them.
 		$series = array();
-		foreach ( (array) $wpdb->get_results( "SELECT event_post_id, series_post_id FROM {$wpdb->prefix}tec_series_relationships" ) as $row ) {
+		foreach ( $profile['series_table'] ? (array) $wpdb->get_results( "SELECT event_post_id, series_post_id FROM {$wpdb->prefix}tec_series_relationships" ) : array() as $row ) {
 			$series[ (int) $row->event_post_id ] = (int) $row->series_post_id;
 		}
 		$rsets = array();
-		foreach ( (array) $wpdb->get_results( "SELECT post_id, rset FROM {$wpdb->prefix}tec_events WHERE rset IS NOT NULL AND rset <> ''" ) as $row ) {
+		foreach ( $profile['rset'] ? (array) $wpdb->get_results( "SELECT post_id, rset FROM {$wpdb->prefix}tec_events WHERE rset IS NOT NULL AND rset <> ''" ) : array() as $row ) {
 			$rsets[ (int) $row->post_id ] = (string) $row->rset;
+		}
+		// Before TEC 6, Pro kept each date of a repeating event as a child post:
+		// those dates become the parent's extra dates.
+		$child_dates = array();
+		if ( ! $profile['custom_tables'] ) {
+			foreach ( (array) $wpdb->get_results( "SELECT p.post_parent, m.meta_value FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_EventStartDate' WHERE p.post_type = 'tribe_events' AND p.post_parent > 0 AND p.post_status NOT IN ('auto-draft', 'trash') ORDER BY m.meta_value" ) as $row ) {
+				$child_dates[ (int) $row->post_parent ][] = Meta::sanitize_datetime( (string) $row->meta_value );
+			}
 		}
 		// phpcs:enable
 
@@ -412,6 +621,13 @@ final class Tec {
 					$values[ Recurrence::META_KEY ] = $recurrence;
 					++$repeating;
 				}
+			} elseif ( ! empty( $child_dates[ $id ] ) ) {
+				$values[ Recurrence::META_KEY ] = array(
+					'rrule'   => '',
+					'rdates'  => array_values( array_unique( array_filter( $child_dates[ $id ] ) ) ),
+					'exdates' => array(),
+				);
+				++$repeating;
 			}
 			foreach ( $values as $key => $value ) {
 				update_post_meta( $id, $key, $value );
@@ -869,14 +1085,14 @@ final class Tec {
 				$group = $this->rsvp_group( (string) $meta( '_tribe_rsvp_order' ) );
 			}
 
-			$answers = (array) maybe_unserialize( $meta( $is_tc ? '_tec_tickets_commerce_attendee_fields' : '_tribe_tickets_meta' ) );
+			$answers = (array) $meta( $is_tc ? '_tec_tickets_commerce_attendee_fields' : '_tribe_tickets_meta' ); // Already unserialized by get_post_meta; a second pass could turn stored text into objects.
 			$name    = trim( (string) ( $answers['tribe-tickets-plus-iac-name'] ?? '' ) ) ?: (string) $meta( $is_tc ? '_tec_tickets_commerce_full_name' : '_tribe_rsvp_full_name' );
 			$email   = trim( (string) ( $answers['tribe-tickets-plus-iac-email'] ?? '' ) ) ?: (string) $meta( $is_tc ? '_tec_tickets_commerce_email' : '_tribe_rsvp_email' );
 			$fields  = self::answers( $answers, $this->questions[ $ticket ]['keys'] ?? array() );
 
 			$checked = null;
 			if ( '1' === (string) $meta( $is_tc ? '_tec_tickets_commerce_checked_in' : '_tribe_rsvp_checkedin' ) ) {
-				$details = (array) maybe_unserialize( $meta( $is_tc ? '_tec_tickets_commerce_checked_in_details' : '_tribe_rsvp_checkedin_details' ) );
+				$details = (array) $meta( $is_tc ? '_tec_tickets_commerce_checked_in_details' : '_tribe_rsvp_checkedin_details' );
 				$when    = ! empty( $details['date'] ) ? DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $details['date'], $site_tz ) : false;
 				$checked = $when ? $when->setTimezone( $utc )->format( 'Y-m-d H:i:s' ) : (string) $row->post_modified_gmt;
 			}
@@ -1046,6 +1262,213 @@ final class Tec {
 	}
 
 	/**
+	 * Block themes: the theme's TEC templates (as the site has them, Site
+	 * Editor changes included) are copied to Feriae's template names with
+	 * TEC's blocks swapped for Feriae's, so events keep the site's design.
+	 * The theme's own templates are left alone; a Feriae template the site
+	 * already has is never overwritten.
+	 */
+	private function templates(): void {
+		$this->step( 'Theme templates' );
+		if ( ! wp_is_block_theme() ) {
+			return;
+		}
+		$theme   = get_stylesheet();
+		$targets = array(
+			'single-event'              => 'single-' . PostTypes::EVENT,
+			'single-tribe_events'       => 'single-' . PostTypes::EVENT,
+			'archive-events'            => 'archive-' . PostTypes::EVENT,
+			'archive-tribe_events'      => 'archive-' . PostTypes::EVENT,
+			'taxonomy-tribe_events_cat' => 'taxonomy-' . PostTypes::CATEGORY,
+		);
+		$done    = ImportMap::all( 'tec_template' );
+		$created = array();
+		$removed = array();
+		foreach ( $targets as $source => $target ) {
+			if ( isset( $created[ $target ] ) ) {
+				continue;
+			}
+			$key = (int) crc32( $theme . '//' . $target );
+			$template = get_block_template( $theme . '//' . $source );
+			if ( ! $template || $template->theme !== $theme || ! preg_match( '#wp:(tribe|tec)/|"tribe_events_cat"#', (string) $template->content ) ) {
+				continue;
+			}
+
+			// A template an earlier run made is refreshed, unless someone has edited it since.
+			$mine = isset( $done[ $key ] ) ? get_post( $done[ $key ] ) : null;
+			if ( $mine && ! self::template_untouched( $mine ) ) {
+				$this->report['notes'][] = sprintf( 'Template %s was edited after the import, so it was left as it is.', $target );
+				continue;
+			}
+			if ( ! $mine ) {
+				$existing = get_block_template( $theme . '//' . $target );
+				if ( $existing && 'plugin' !== $existing->source && $existing->theme === $theme ) {
+					$this->report['notes'][] = sprintf( 'The theme has its own %s template, so that one is used.', $target );
+					continue;
+				}
+			}
+
+			$converted = self::convert_blocks( (string) $template->content );
+			$post      = array(
+				'post_type'    => 'wp_template',
+				'post_status'  => 'publish',
+				'post_name'    => $target,
+				'post_title'   => (string) ( $template->title ?: $target ),
+				'post_excerpt' => (string) $template->description,
+				'post_content' => wp_slash( $converted['content'] ),
+			);
+			$post_id   = $mine ? wp_update_post( array( 'ID' => $mine->ID ) + $post, true ) : wp_insert_post( $post, true );
+			if ( is_wp_error( $post_id ) ) {
+				$this->report['notes'][] = sprintf( 'Template %s could not be saved: %s', $target, $post_id->get_error_message() );
+				continue;
+			}
+			wp_set_object_terms( $post_id, $theme, 'wp_theme' );
+			update_post_meta( $post_id, '_feriae_tec_saved', (string) get_post_field( 'post_modified_gmt', $post_id ) );
+			ImportMap::set( 'tec_template', $key, $post_id );
+			$created[ $target ] = $source;
+			$removed            = array_merge( $removed, $converted['removed'] );
+		}
+		$this->report['templates'] = array_map( static fn( $target, $source ) => "{$source} → {$target}", array_keys( $created ), $created );
+		if ( $removed ) {
+			$this->report['notes'][] = 'Template blocks with no Feriae equivalent were removed: ' . implode( ', ', array_unique( $removed ) ) . '.';
+		}
+	}
+
+	/**
+	 * Whether a template the import saved is still as the import left it.
+	 */
+	private static function template_untouched( \WP_Post $post ): bool {
+		$saved = (string) get_post_meta( $post->ID, '_feriae_tec_saved', true );
+		// Saved before this was recorded: untouched if never modified after creation.
+		return '' === $saved ? $post->post_modified_gmt === $post->post_date_gmt : $post->post_modified_gmt === $saved;
+	}
+
+	/**
+	 * Swaps TEC blocks in template markup for Feriae's: the calendar, event
+	 * fields as core blocks bound to the event, and the category taxonomy.
+	 * Everything around them (groups, colors, spacing) stays as it was.
+	 *
+	 * @return array{content: string, removed: string[]}
+	 */
+	public static function convert_blocks( string $content ): array {
+		$removed = array();
+		$bound   = static fn( string $key ): array => array(
+			'blockName'    => 'core/paragraph',
+			'attrs'        => array(
+				'metadata' => array(
+					'bindings' => array(
+						'content' => array(
+							'source' => BlockBindings::SOURCE,
+							'args'   => array( 'key' => $key ),
+						),
+					),
+				),
+			),
+			'innerBlocks'  => array(),
+			'innerHTML'    => '<p></p>',
+			'innerContent' => array( '<p></p>' ),
+		);
+		$block   = static fn( string $name, array $attrs = array() ): array => array(
+			'blockName'    => $name,
+			'attrs'        => $attrs,
+			'innerBlocks'  => array(),
+			'innerHTML'    => '',
+			'innerContent' => array(),
+		);
+
+		$convert = static function ( array $item ) use ( &$convert, &$removed, $bound, $block ): array {
+			$name = (string) ( $item['blockName'] ?? '' );
+			switch ( $name ) {
+				case 'tec/archive-events':
+				case 'tribe/archive-events':
+					// TEC's archive block brings its own page-width container; give the calendar one.
+					$group = array(
+						'blockName'    => 'core/group',
+						'attrs'        => array(
+							'tagName' => 'section',
+							'style'   => array(
+								'spacing' => array(
+									'padding' => array(
+										'top'    => 'var:preset|spacing|50',
+										'bottom' => 'var:preset|spacing|50',
+										'left'   => 'var:preset|spacing|30',
+										'right'  => 'var:preset|spacing|30',
+									),
+								),
+							),
+							'layout'  => array( 'type' => 'constrained' ),
+						),
+						'innerBlocks'  => array( $block( 'feriae/calendar', array( 'align' => 'wide' ) ) ),
+						'innerHTML'    => '<section class="wp-block-group" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--30)"></section>',
+						'innerContent' => array( '<section class="wp-block-group" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--30)">', null, '</section>' ),
+					);
+					return array( $group );
+				case 'tec/single-event':
+					return array( $block( 'core/post-title', array( 'level' => 1 ) ), $block( 'feriae/event-details' ), $block( 'core/post-content', array( 'layout' => array( 'type' => 'constrained' ) ) ) );
+				case 'tribe/event-datetime':
+					return array( $bound( 'date' ) );
+				case 'tribe/event-venue':
+					return array( $bound( 'venue' ), $bound( 'venue_address' ) );
+				case 'tribe/event-price':
+					return array( $bound( 'cost' ) );
+				case 'tribe/event-organizer':
+				case 'tribe/event-links':
+					return array( $block( 'feriae/event-details', array( 'showVenue' => false, 'showCost' => false, 'showCategories' => false, 'showLinks' => 'tribe/event-links' === $name, 'showOrganizers' => 'tribe/event-organizer' === $name ) ) );
+				case 'core/post-terms':
+					if ( in_array( $item['attrs']['term'] ?? '', array( 'tribe_events_cat', 'tribe_events_tag' ), true ) ) {
+						$item['attrs']['term'] = 'tribe_events_cat' === $item['attrs']['term'] ? PostTypes::CATEGORY : 'post_tag';
+					}
+					break;
+			}
+			if ( str_starts_with( $name, 'tribe/' ) || str_starts_with( $name, 'tec/' ) ) {
+				$removed[] = $name;
+				return array();
+			}
+			if ( ! empty( $item['innerBlocks'] ) ) {
+				$children     = $item['innerBlocks'];
+				$item['innerBlocks']  = array();
+				$content_out  = array();
+				$child        = 0;
+				foreach ( $item['innerContent'] as $piece ) {
+					if ( null !== $piece ) {
+						$content_out[] = $piece;
+						continue;
+					}
+					foreach ( $convert( $children[ $child++ ] ) as $n => $replacement ) {
+						if ( $n > 0 ) {
+							$content_out[] = "\n\n";
+						}
+						$content_out[]         = null;
+						$item['innerBlocks'][] = $replacement;
+					}
+				}
+				$item['innerContent'] = $content_out;
+			}
+			return array( $item );
+		};
+
+		$out = array();
+		foreach ( parse_blocks( $content ) as $item ) {
+			foreach ( $convert( $item ) as $n => $replacement ) {
+				if ( $n > 0 ) {
+					$out[] = array(
+						'blockName'    => null,
+						'attrs'        => array(),
+						'innerBlocks'  => array(),
+						'innerHTML'    => "\n\n",
+						'innerContent' => array( "\n\n" ),
+					);
+				}
+				$out[] = $replacement;
+			}
+		}
+		return array(
+			'content' => serialize_blocks( $out ),
+			'removed' => array_values( array_unique( $removed ) ),
+		);
+	}
+
+	/**
 	 * TC tickets (and RSVP v1 tickets) whose event or series was converted.
 	 *
 	 * @return object[] ID, post_title, post_excerpt, post_status, owner.
@@ -1088,6 +1511,10 @@ final class Tec {
 	 */
 	private function legacy_children(): array {
 		global $wpdb;
+		if ( ! self::table_exists( 'tec_events' ) ) {
+			// TEC before 6: every child of a repeating event is a per-date post (its date joins the parent).
+			return array_map( 'intval', $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ('tribe_events', '" . PostTypes::EVENT . "') AND post_parent > 0" ) ); // phpcs:ignore WordPress.DB
+		}
 		return array_map(
 			'intval',
 			$wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->prefix}tec_events e ON e.post_id = p.ID WHERE p.post_type IN ('tribe_events', '" . PostTypes::EVENT . "') AND p.post_parent > 0 AND e.post_id IS NULL" ) // phpcs:ignore WordPress.DB
@@ -1102,10 +1529,7 @@ final class Tec {
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_feriae_source_tec' WHERE p.post_type = %s", $type ) ) ); // phpcs:ignore WordPress.DB
 	}
 
-	private function has_tec_tables(): bool {
-		global $wpdb;
-		return $wpdb->prefix . 'tec_events' === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . 'tec_events' ) ); // phpcs:ignore WordPress.DB
-	}
+
 
 	private function step( string $name ): void {
 		( $this->log )( $name . '…' );

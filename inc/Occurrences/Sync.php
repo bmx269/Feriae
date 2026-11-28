@@ -28,6 +28,9 @@ final class Sync {
 	/** Longest occurrence seen, in seconds. Bounds range scans (see Repository). */
 	public const MAX_DURATION_OPTION = 'feriae_max_duration';
 
+	/** Longest occurrence the range bound allows for: five years, in seconds. */
+	public const MAX_DURATION_CAP = 5 * 366 * DAY_IN_SECONDS;
+
 	private static ?Sync $instance = null;
 
 	/** @var array<int, true> Event ids awaiting sync. */
@@ -164,7 +167,16 @@ final class Sync {
 			$row['sequence']  = (int) $sequence;
 			$row['post_type'] = $event->post->post_type;
 			$row['status']    = $event->post->post_status;
-			$max_duration     = max( $max_duration, strtotime( $row['end_utc'] . ' UTC' ) - strtotime( $row['start_utc'] . ' UTC' ) );
+			// The bound is for public listings, so only published rows count: a
+			// draft can't widen every visitor's query. Unparseable dates (years past
+			// 9999) are skipped, and no event counts as longer than MAX_DURATION_CAP.
+			if ( 'publish' === $row['status'] ) {
+				$start = strtotime( $row['start_utc'] . ' UTC' );
+				$end   = strtotime( $row['end_utc'] . ' UTC' );
+				if ( false !== $start && false !== $end && $end > $start ) {
+					$max_duration = max( $max_duration, min( $end - $start, self::MAX_DURATION_CAP ) );
+				}
+			}
 
 			if ( isset( $by_sequence[ $sequence ] ) ) {
 				$current = $by_sequence[ $sequence ];

@@ -34,6 +34,14 @@ final class AdminApp {
 	public function register(): void {
 		// Settings must be registered for REST requests too, not only in wp-admin.
 		add_action( 'init', array( $this, 'register_settings' ) );
+		// The screens get settings as the plugin reads them: options added in later
+		// versions arrive with their defaults rather than missing.
+		add_filter(
+			'rest_pre_get_setting',
+			static fn( $value, string $name ) => Settings::OPTION === $name ? Settings::sanitize( feriae()->settings()->all() ) : $value,
+			10,
+			2
+		);
 
 		if ( ! is_admin() ) {
 			return;
@@ -69,6 +77,10 @@ final class AdminApp {
 						'type'       => 'object',
 						'properties' => array(
 							'register_event_type'      => array( 'type' => 'boolean' ),
+							'event_editor'             => array(
+								'type' => 'string',
+								'enum' => array( 'block', 'classic' ),
+							),
 							'event_post_types'         => array(
 								'type'  => 'array',
 								'items' => array( 'type' => 'string' ),
@@ -102,6 +114,9 @@ final class AdminApp {
 							'date_format'              => array( 'type' => 'string' ),
 							'time_format'              => array( 'type' => 'string' ),
 							'remove_data_on_uninstall' => array( 'type' => 'boolean' ),
+							'appearance'               => \Feriae\Frontend\Appearance::schema(),
+							'filters'                  => \Feriae\Frontend\Appearance::filters_schema(),
+							'popup'                    => \Feriae\Frontend\Appearance::popup_schema(),
 						),
 					),
 				),
@@ -199,6 +214,7 @@ final class AdminApp {
 		$asset = require $asset_file;
 
 		wp_enqueue_script( 'feriae-admin', plugins_url( 'build/admin/index.js', PLUGIN_FILE ), $asset['dependencies'], $asset['version'], true );
+		wp_enqueue_style( 'wp-components' ); // Color pickers.
 		wp_set_script_translations( 'feriae-admin', 'feriae' );
 		if ( is_readable( PLUGIN_DIR . '/build/admin/index.css' ) ) {
 			wp_enqueue_style( 'feriae-admin', plugins_url( 'build/admin/index.css', PLUGIN_FILE ), array(), $asset['version'] );
@@ -240,14 +256,22 @@ final class AdminApp {
 			);
 		}
 
-		global $wpdb;
-		$tec_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'tribe_events' AND post_status NOT IN ('auto-draft','trash')" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-
 		return array(
 			'postTypes'    => $post_types,
 			'modules'      => $modules,
 			'pages'        => $pages,
-			'tecCount'     => $tec_count,
+			'importUrl'     => \Feriae\Import\ImportAdmin::url(),
+			// Other events plugins with data to move over (setup wizard, import screen).
+			'importSources' => \Feriae\Import\ImportAdmin::relevant(),
+			'palette'      => self::palette(),
+			'attributeTaxonomies' => array_map(
+				static fn( $taxonomy, $label ) => array(
+					'value' => $taxonomy,
+					'label' => $label,
+				),
+				array_keys( \Feriae\Content\Attributes::all() ),
+				\Feriae\Content\Attributes::all()
+			),
 			'homeUrl'      => home_url( '/' ),
 			'adminUrl'     => admin_url( '/' ),
 			'settingsUrl'  => self::settings_url(),
@@ -257,6 +281,31 @@ final class AdminApp {
 				'time' => (string) get_option( 'time_format' ),
 			),
 		);
+	}
+
+	/**
+	 * The theme's color palette (then core's), for the appearance color pickers.
+	 *
+	 * @return array<int, array{name: string, color: string}>
+	 */
+	private static function palette(): array {
+		$palette = (array) wp_get_global_settings( array( 'color', 'palette' ) );
+		$out     = array();
+		foreach ( array( 'custom', 'theme', 'default' ) as $origin ) {
+			foreach ( (array) ( $palette[ $origin ] ?? array() ) as $entry ) {
+				$color = sanitize_hex_color( (string) ( $entry['color'] ?? '' ) );
+				if ( $color && ! in_array( $color, array_column( $out, 'color' ), true ) ) {
+					$out[] = array(
+						'name'  => (string) ( $entry['name'] ?? $color ),
+						'color' => $color,
+					);
+				}
+			}
+			if ( $out ) {
+				break; // The theme's palette alone, when it has one.
+			}
+		}
+		return $out;
 	}
 
 	/**

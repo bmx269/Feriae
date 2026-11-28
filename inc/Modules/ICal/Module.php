@@ -131,15 +131,21 @@ final class Module extends AbstractModule {
 		} else {
 			$dates = $occurrence->start_utc()->format( 'Ymd\THis\Z' ) . '/' . $occurrence->end_utc()->format( 'Ymd\THis\Z' );
 		}
-		$venue = $event->venue();
+		// The same title, description, and location as the feed and the popup.
+		$entry   = \Feriae\Content\CalendarEntry::for( $occurrence );
+		$details = $entry['feed_description'];
+		if ( mb_strlen( $details ) > 1500 ) {
+			// Keep the link a length browsers and Google accept; the event page has the rest.
+			$details = rtrim( mb_substr( $details, 0, 1450 ) ) . "…\n\n" . $entry['url'];
+		}
 		return add_query_arg(
 			rawurlencode_deep(
 				array(
 					'action'   => 'TEMPLATE',
-					'text'     => wp_strip_all_tags( get_the_title( $event->post ) ),
+					'text'     => $entry['title'],
 					'dates'    => $dates,
-					'details'  => wp_trim_words( wp_strip_all_tags( get_the_excerpt( $event->post ) ), 50 ),
-					'location' => $venue ? get_the_title( $venue ) . ', ' . Event::venue_address( $venue ) : '',
+					'details'  => $details,
+					'location' => $entry['location'],
 				)
 			),
 			'https://calendar.google.com/calendar/render'

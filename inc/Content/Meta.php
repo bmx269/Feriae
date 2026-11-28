@@ -69,6 +69,32 @@ final class Meta {
 				'type'              => 'string',
 				'sanitize_callback' => 'esc_url_raw',
 			),
+			// Sign-up elsewhere (Zoom, Eventbrite, a form): a link in the popup and calendar feeds.
+			'_feriae_registration_url'   => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'esc_url_raw',
+			),
+			'_feriae_registration_label' => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			// The event's description for calendar apps and the popup (plain text); see CalendarEntry.
+			'_feriae_description'        => array(
+				'type'              => 'string',
+				'sanitize_callback' => static fn( $value ) => mb_substr( sanitize_textarea_field( (string) $value ), 0, 6000 ),
+			),
+			// What calendar feeds and the popup give as the description; see CalendarEntry.
+			'_feriae_calendar_description' => array(
+				'type'              => 'string',
+				'default'           => CalendarEntry::SHORT,
+				'sanitize_callback' => static fn( $value ) => CalendarEntry::FULL === $value ? CalendarEntry::FULL : CalendarEntry::SHORT,
+				'show_in_rest'      => array(
+					'schema' => array(
+						'type' => 'string',
+						'enum' => array( CalendarEntry::SHORT, CalendarEntry::FULL ),
+					),
+				),
+			),
 			'_feriae_featured'           => array( 'type' => 'boolean' ),
 			'_feriae_hide_from_listings' => array( 'type' => 'boolean' ),
 			// Scheduled, cancelled, or postponed, with an optional note; see EventStatus.

@@ -9,11 +9,11 @@ import {
 	InputControl,
 	InputLayout,
 	RadioGroupControl,
-	SelectControl,
 	Stack,
 	SwitchControl,
 	Text,
 } from '@wordpress/ui';
+import SelectControl from './select-control';
 
 const config = window.feriaeAdmin || {};
 
@@ -46,6 +46,33 @@ export function EventContentFields( { settings, update } ) {
 					update( { register_event_type: checked } )
 				}
 			/>
+			{ settings.register_event_type && (
+				<RadioGroupControl
+					label={ __( 'Edit events with', 'feriae' ) }
+					items={ [
+						{
+							value: 'block',
+							label: __( 'The block editor', 'feriae' ),
+							description: __(
+								'Event details in the editor sidebar; content built from blocks.',
+								'feriae'
+							),
+						},
+						{
+							value: 'classic',
+							label: __( 'The classic editor', 'feriae' ),
+							description: __(
+								'A plain text editor with event details in a box below it. Suits events moved from The Events Calendar, whose content was written this way.',
+								'feriae'
+							),
+						},
+					] }
+					value={ settings.event_editor || 'block' }
+					onValueChange={ ( value ) =>
+						update( { event_editor: value } )
+					}
+				/>
+			) }
 			{ settings.register_event_type && (
 				<InputControl
 					label={ __( 'Events URL slug', 'feriae' ) }

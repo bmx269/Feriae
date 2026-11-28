@@ -87,7 +87,9 @@ test.describe( 'Calendar import', () => {
 		const club = body.find(
 			( e ) => e.title.rendered === `Imported chess club ${ run }`
 		);
-		expect( club.meta._feriae_recurrence.rrule ).toBe( 'FREQ=WEEKLY;COUNT=4' );
+		expect( club.meta._feriae_recurrence.rrule ).toBe(
+			'FREQ=WEEKLY;COUNT=4'
+		);
 		const dates = await rest(
 			page,
 			`/feriae/v1/occurrences?event=${ club.id }&per_page=10`

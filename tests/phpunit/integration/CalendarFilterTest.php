@@ -119,7 +119,7 @@ final class CalendarFilterTest extends TestCase {
 
 		$html = $this->render( array( 'clickAction' => 'popup' ) );
 		$this->assertStringContainsString( '<dialog class="feriae-popup" aria-labelledby="', $html );
-		$this->assertMatchesRegularExpression( '/<a class="feriae-month__event" href="http[^"]+" aria-haspopup="dialog" data-wp-on--click="actions.openEvent" data-wp-context="[^"]*Big Band Night/', $html, 'Links keep their href for no-JS and modifier clicks.' );
+		$this->assertMatchesRegularExpression( '/<a class="feriae-month__event" href="http[^"]+" aria-haspopup="dialog" data-wp-on--click="actions.openEvent"[^>]* data-wp-context="[^"]*Big Band Night/', $html, 'Links keep their href for no-JS and modifier clicks.' );
 		$this->assertStringContainsString( '<span class="feriae-visually-hidden">Close</span>', $html );
 	}
 

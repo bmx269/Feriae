@@ -23,7 +23,9 @@ test.describe( 'Per-date places', () => {
 			.first()
 			.click();
 		await expect( page ).toHaveURL( /\d{4}-\d{2}-\d{2}\/?$/ );
-		const date = await rsvp.locator( '.feriae-rsvp__date time' ).innerText();
+		const date = await rsvp
+			.locator( '.feriae-rsvp__date time' )
+			.innerText();
 		await expect( rsvp.locator( '.feriae-rsvp__count' ) ).toHaveText(
 			'1 going · 2 spots left'
 		);

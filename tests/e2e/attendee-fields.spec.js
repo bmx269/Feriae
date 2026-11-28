@@ -9,7 +9,9 @@ test.describe( 'Attendee questions', () => {
 		page,
 	} ) => {
 		await page.goto( '/events/puppet-show-registration/' );
-		const form = page.locator( '.feriae-tickets__form:not(.feriae-waitlist)' );
+		const form = page.locator(
+			'.feriae-tickets__form:not(.feriae-waitlist)'
+		);
 		const holders = form.locator( '.feriae-tickets__holders' );
 
 		// No tickets chosen: no holder questions.
@@ -61,9 +63,9 @@ test.describe( 'Attendee questions', () => {
 		await humanPause( page );
 		await form.getByRole( 'button', { name: 'Get tickets' } ).click();
 		await expect( page ).toHaveURL( /feriae_order_token=/ );
-		await expect( page.locator( '.feriae-tickets__order code' ) ).toHaveCount(
-			2
-		);
+		await expect(
+			page.locator( '.feriae-tickets__order code' )
+		).toHaveCount( 2 );
 
 		const id = await page
 			.locator( '.feriae-tickets__form input[name="event_id"]' )
@@ -88,7 +90,9 @@ test.describe( 'Attendee questions', () => {
 		page,
 	} ) => {
 		await page.goto( '/events/puppet-show-registration/' );
-		const form = page.locator( '.feriae-tickets__form:not(.feriae-waitlist)' );
+		const form = page.locator(
+			'.feriae-tickets__form:not(.feriae-waitlist)'
+		);
 		await form.getByLabel( 'Child', { exact: true } ).selectOption( '1' );
 		const group = form.locator( 'fieldset.feriae-person:visible' ).first();
 

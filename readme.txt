@@ -2,7 +2,7 @@
 Contributors: affinitybridge
 Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 0.1.0
 License: GPLv2 or later
@@ -15,13 +15,18 @@ Fast, open-source events: Calendar, with RSVP and Tickets as modules. Add events
 Feriae adds events, venues, organizers, and calendar views to WordPress. Calendar is the core; RSVP, Tickets, and more are modules you switch on.
 
 * Use a dedicated Events post type, add event dates to existing post types, or both.
-* Month and list views that work without JavaScript and become an agenda list on phones.
-* Category colours with a legend.
+* Month, week, day, and list views that work without JavaScript and become an agenda list on phones. Multi-day events show as one bar across their days.
+* An event popup like a calendar app's: choose what it shows and in what order (date, place, organizer, cost, description, registration, RSVP, and ticket links), with text or icon labels. It shows the same details calendar apps get from the iCal feed.
+* Appearance settings with a live preview: colors, borders and grid lines, corner shapes, text sizes, the popup's look, and the filter bar's contents and style. Anything left alone follows your theme.
+* Category colours with a legend, in the grid and the list.
 * Recurring events: daily, weekly, monthly, or yearly, with skipped and extra dates.
 * Free RSVP and tickets: capacity limits, guests, waitlists, pay at the door, Stripe, or PayPal, with no platform fees.
-* iCal feeds and "Add to Google Calendar" links.
+* Edit events in the block editor or the classic editor, with the same event fields in both.
+* iCal feeds and "Add to Google Calendar" links, with each event's description, organizer, and sign-up links.
 * Calendar import: keep events in sync with Google Calendar, Outlook, Apple Calendar, or any iCal feed, or import an .ics file once.
+* Move from The Events Calendar (with or without Pro, including versions before 6) or Event Espresso: events, venues, tickets, orders, and attendees, keeping their links. Run it from the admin or WP-CLI, check it, and undo it.
 * Site Editor templates for block themes and fallbacks for classic themes.
+* Tested for WCAG 2.2 AA (automated checks on every view, the popup, and the settings).
 * REST API, Abilities API, Block Bindings, and hooks for developers.
 
 Built for sites with thousands of events: listings run indexed queries against a dedicated table and load everything they show in a fixed number of queries.
@@ -50,6 +55,13 @@ The Calendar import module (off until you switch it on) downloads the iCal addre
 7. RSVP form on an event page.
 8. Ticket types on an event page.
 9. A full event offering its waitlist.
+10. The event popup with text labels, like a calendar app's event view.
+11. The event popup with icon labels and a Get tickets button.
+12. The month calendar themed under Settings → Appearance, with the filters shown as buttons.
+13. The list view with each event in its category colour.
+14. Settings → Appearance, beside a live preview of the calendar.
+15. Choosing what the popup shows, and in what order.
+16. Events in the classic editor: the same event fields, in a box under the content.
 
 == Changelog ==
 

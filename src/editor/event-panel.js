@@ -9,6 +9,7 @@ import {
 	SelectControl,
 	Slot,
 	TextControl,
+	TextareaControl,
 	ToggleControl,
 	Flex,
 } from '@wordpress/components';
@@ -232,7 +233,6 @@ function OrganizersField( { value, onChange } ) {
 			suggestions={ options.map( ( o ) => o.label ) }
 			onChange={ handleChange }
 			__experimentalExpandOnFocus
-			__experimentalShowHowTo={ false }
 			help={ __( 'Type a new name to create an organizer.', 'feriae' ) }
 		/>
 	);
@@ -424,6 +424,68 @@ export default function EventPanel( {
 				label={ __( 'Event website', 'feriae' ) }
 				value={ meta._feriae_url || '' }
 				onChange={ ( value ) => setMeta( { _feriae_url: value } ) }
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				type="url"
+				label={ __( 'Registration link', 'feriae' ) }
+				help={ __(
+					'Where people sign up, if not on this site (Zoom, Eventbrite, a form). Shown as a button in the calendar popup and listed in calendar feeds.',
+					'feriae'
+				) }
+				value={ meta._feriae_registration_url || '' }
+				onChange={ ( value ) =>
+					setMeta( { _feriae_registration_url: value } )
+				}
+			/>
+			{ !! meta._feriae_registration_url && (
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Registration button label', 'feriae' ) }
+					placeholder={ __( 'Register', 'feriae' ) }
+					value={ meta._feriae_registration_label || '' }
+					onChange={ ( value ) =>
+						setMeta( { _feriae_registration_label: value } )
+					}
+				/>
+			) }
+			<TextareaControl
+				__nextHasNoMarginBottom
+				label={ __( 'Description', 'feriae' ) }
+				help={ __(
+					'Plain text that calendar apps (Google, Outlook, Apple) show when people add or subscribe to this event, and the calendar popup shows. Left empty, the excerpt is used.',
+					'feriae'
+				) }
+				rows={ 4 }
+				value={ meta._feriae_description || '' }
+				onChange={ ( value ) =>
+					setMeta( { _feriae_description: value } )
+				}
+			/>
+			<SelectControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				label={ __( 'Calendar description', 'feriae' ) }
+				help={ __(
+					'Which text calendar apps and the popup get.',
+					'feriae'
+				) }
+				value={ meta._feriae_calendar_description || 'summary' }
+				options={ [
+					{
+						value: 'summary',
+						label: __( 'The Description above', 'feriae' ),
+					},
+					{
+						value: 'full',
+						label: __( 'The full event content', 'feriae' ),
+					},
+				] }
+				onChange={ ( value ) =>
+					setMeta( { _feriae_calendar_description: value } )
+				}
 			/>
 			<SelectControl
 				__next40pxDefaultSize

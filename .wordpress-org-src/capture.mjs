@@ -36,6 +36,40 @@ async function shot( name, path, { viewport = { width: 1280, height: 800 }, prep
 	console.log( name );
 }
 
+/**
+ * Runs shots with some Feriae settings changed, then puts the settings back.
+ * $changes merge into feriae_settings (one level deep for appearance, popup,
+ * and filters).
+ */
+async function withSettings( changes, run ) {
+	const { ctx, page } = await context( { width: 1280, height: 800 } );
+	const nonce = await ( await page.request.get( base + '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
+	const api = ( method, data ) =>
+		page.request.fetch( base + '/wp-json/wp/v2/settings', { method, headers: { 'X-WP-Nonce': nonce }, data } );
+	const before = ( await ( await api( 'GET' ) ).json() ).feriae_settings;
+	const next = { ...before };
+	for ( const [ key, value ] of Object.entries( changes ) ) {
+		next[ key ] = value && typeof value === 'object' && ! Array.isArray( value ) ? { ...( before[ key ] || {} ), ...value } : value;
+	}
+	await api( 'POST', { feriae_settings: next } );
+	try {
+		await run();
+	} finally {
+		await api( 'POST', { feriae_settings: before } );
+		await ctx.close();
+	}
+}
+
+/** Every popup element on, in a calendar-app order. */
+const ALL_POPUP = [ 'categories', 'status', 'date', 'venue', 'address', 'organizers', 'cost', 'excerpt', 'links', 'ics', 'google', 'link' ].map( ( key ) => ( { key, show: true } ) );
+
+const openPopup = ( title ) => async ( page ) => {
+	await page.locator( '.feriae-calendar [aria-haspopup="dialog"]', { hasText: title } ).first().click();
+	await page.locator( 'dialog.feriae-popup[open]' ).waitFor();
+	await page.locator( '.feriae-popup__loading' ).waitFor( { state: 'hidden' } );
+	await page.waitForTimeout( 400 );
+};
+
 const scrollTo = ( selector ) => async ( page ) => {
 	await page.locator( selector ).first().evaluate( ( el ) => window.scrollTo( 0, el.getBoundingClientRect().top + window.scrollY - 24 ) );
 };
@@ -74,5 +108,75 @@ await shot( 'settings', '/wp-admin/edit.php?post_type=feriae_event&page=feriae-s
 await shot( 'rsvp', '/events/intro-to-bookbinding-3-places/', { hideAdminBar: true, prepare: scrollTo( '.feriae-rsvp' ) } );
 await shot( 'tickets', '/events/spring-concert/', { hideAdminBar: true, prepare: scrollTo( '.feriae-tickets' ) } );
 await shot( 'waitlist', '/events/author-talk-full/', { hideAdminBar: true, prepare: scrollTo( '.feriae-rsvp' ) } );
+
+// The popup, as calendar apps show an event: text labels, then icons.
+await withSettings( { click_action: 'popup', popup: { labels: 'text', elements: ALL_POPUP, button_label: 'Event details' } }, async () => {
+	await shot( 'popup-labels', '/events/?feriae_view=month', { hideAdminBar: true, prepare: async ( page ) => {
+		await scrollTo( '.feriae-calendar' )( page );
+		await openPopup( 'Jazz Night' )( page );
+	} } );
+} );
+await withSettings( { click_action: 'popup', popup: { labels: 'icons', elements: ALL_POPUP } }, async () => {
+	// From the list view: the concert may fall in next month.
+	await shot( 'popup-icons', '/events/?feriae_view=list', { hideAdminBar: true, prepare: async ( page ) => {
+		await scrollTo( '.feriae-calendar' )( page );
+		await openPopup( 'Spring Concert' )( page );
+	} } );
+} );
+
+// The same calendar themed under Settings → Appearance (the default is the month shot).
+await withSettings(
+	{
+		appearance: { accent: '#2f6b4f', today: '#a63a2b', grid: '#e4dccd', border: '#d6cbb6', surface: '#f7f1e6', filters_background: '#f7f1e6', radius: 10, event_shape: 'square', timed_style: 'filled', choice_style: 'pills', title_size: 34 },
+		filters: { more_mode: 'inline' },
+	},
+	async () => {
+		await shot( 'themed', '/events/?feriae_view=month', { hideAdminBar: true, prepare: scrollTo( '.feriae-calendar' ) } );
+	}
+);
+await withSettings( { appearance: { list_style: 'card' } }, async () => {
+	await shot( 'list-cards', '/events/?feriae_view=list', { hideAdminBar: true, prepare: scrollTo( '.feriae-list' ) } );
+} );
+
+// Settings → Appearance: options beside a live preview of the calendar.
+await withSettings( { click_action: 'popup' }, async () => {
+	await shot( 'appearance', '/wp-admin/edit.php?post_type=feriae_event&page=feriae-settings&tab=appearance', {
+		viewport: { width: 1600, height: 1000 },
+		prepare: async ( page ) => {
+			const frame = page.frameLocator( 'iframe[title="Calendar preview"]' );
+			await frame.locator( '.feriae-calendar' ).waitFor();
+			await page.getByRole( 'button', { name: 'Show a popup' } ).click();
+			await frame.locator( 'dialog.feriae-popup[open]' ).waitFor();
+			await page.waitForTimeout( 800 );
+		},
+	} );
+	await shot( 'popup-settings', '/wp-admin/edit.php?post_type=feriae_event&page=feriae-settings&tab=appearance', {
+		viewport: { width: 1600, height: 1000 },
+		prepare: async ( page ) => {
+			await page.locator( '.feriae-popup-elements' ).waitFor();
+			await page.locator( '.feriae-appearance__controls' ).getByText( 'Popup contents', { exact: true } ).evaluate( ( title ) => {
+				const column = title.closest( '.feriae-appearance__controls' );
+				column.scrollTo( 0, title.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop - 24 );
+			} );
+			await page.waitForTimeout( 600 );
+		},
+	} );
+} );
+
+// Block editor off: events in the classic editor, with the same panels in a box.
+await withSettings( { event_editor: 'classic' }, async () => {
+	await shot( 'classic-editor', '/wp-admin/edit.php?post_type=feriae_event', {
+		prepare: async ( page ) => {
+			await page.locator( 'a.row-title', { hasText: 'Jazz Night' } ).click();
+			await page.locator( '#feriae-event-details' ).getByLabel( 'Description', { exact: true } ).waitFor();
+			// Venue and organizer names arrive from the REST API after the box renders.
+			const venue = page.locator( '#feriae-event-details' ).getByRole( 'combobox', { name: 'Venue' } );
+			await page.waitForFunction( ( el ) => el.value, await venue.elementHandle() );
+			await page.locator( '#feriae-event-details .components-form-token-field__token' ).first().waitFor();
+			await page.locator( '#feriae-event-details' ).evaluate( ( el ) => window.scrollTo( 0, el.getBoundingClientRect().top + window.scrollY - 60 ) );
+			await page.waitForTimeout( 500 );
+		},
+	} );
+} );
 
 await browser.close();

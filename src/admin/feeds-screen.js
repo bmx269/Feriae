@@ -8,15 +8,8 @@ import { __, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { Page } from '@wordpress/admin-ui';
-import {
-	Button,
-	Card,
-	InputControl,
-	Notice,
-	SelectControl,
-	Stack,
-	Text,
-} from '@wordpress/ui';
+import { Button, Card, InputControl, Notice, Stack, Text } from '@wordpress/ui';
+import SelectControl from './select-control';
 import {
 	useCallback,
 	useEffect,

@@ -75,9 +75,12 @@ final class CalendarView {
 					$this->attributes,
 					$params,
 					self::$instance,
-					strtok( (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), '?' ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+					// The base every link and the filter form are built from (path plus
+					// any non-calendar query args), so cached links match the request.
+					remove_query_arg( self::params() ),
 					get_locale(),
 					Repository::now(), // "Upcoming" and the today marker move with time.
+					feriae()->settings()->all(), // Default view, filters, default event color.
 				)
 			)
 		) . ':' . Repository::last_changed();
@@ -89,7 +92,8 @@ final class CalendarView {
 		 * @param bool  $cache      Whether to cache.
 		 * @param array $attributes Block attributes.
 		 */
-		$use_cache = apply_filters( 'feriae/calendar/cache', true, $this->attributes );
+		// Never share a settings preview: it carries the admin's preview nonce.
+		$use_cache = ! Appearance::previewing() && apply_filters( 'feriae/calendar/cache', true, $this->attributes );
 		if ( $use_cache ) {
 			$html = wp_cache_get( $key, Repository::CACHE_GROUP );
 			if ( is_string( $html ) ) {
@@ -177,7 +181,7 @@ final class CalendarView {
 			$body,
 			! empty( $this->attributes['showLegend'] ) ? self::legend( array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) ), ! empty( $this->attributes['showFilters'] ) ) : '',
 			$footer,
-			$state['popup'] ? ' data-wp-context="' . esc_attr( (string) wp_json_encode( array( 'popup' => array(), 'popupOpen' => false ) ) ) . '"' : '',
+			$state['popup'] ? ' data-wp-context="' . esc_attr( (string) wp_json_encode( array( 'popup' => array( 'categories' => array(), 'hasCategories' => false, 'links' => array(), 'hasLinks' => false, 'hasCalendarLinks' => false ), 'popupOpen' => false ) ) ) . '"' : '',
 			$state['popup'] ? self::dialog( $region ) : ''
 		);
 	}
@@ -245,55 +249,64 @@ final class CalendarView {
 		$html .= '</tr></thead><tbody>';
 
 		$max_per_day = 3;
-		for ( $day = $grid_start; $day <= $grid_end; $day = $day->modify( '+1 day' ) ) {
-			$key = $day->format( 'Y-m-d' );
-			if ( (int) $day->format( 'w' ) === $sow ) {
-				$html .= '<tr>';
+		for ( $week = $grid_start; $week <= $grid_end; $week = $week->modify( '+7 days' ) ) {
+			$keys  = array();
+			for ( $i = 0; $i < 7; $i++ ) {
+				$keys[] = $week->modify( "+{$i} days" )->format( 'Y-m-d' );
 			}
-			$classes = array( 'feriae-month__day' );
-			if ( $day->format( 'm' ) !== $month->format( 'm' ) ) {
-				$classes[] = 'is-other-month';
-			}
-			if ( $key === $today ) {
-				$classes[] = 'is-today';
-			}
-			$events = $days[ $key ] ?? array();
-			if ( ! $events ) {
-				$classes[] = 'is-empty';
-			}
+			$cells = self::week_slots( $keys, $days, $max_per_day );
+			$html .= '<tr>';
+			foreach ( $keys as $i => $key ) {
+				$day     = $week->modify( "+{$i} days" );
+				$classes = array( 'feriae-month__day' );
+				if ( $day->format( 'm' ) !== $month->format( 'm' ) ) {
+					$classes[] = 'is-other-month';
+				}
+				if ( $key === $today ) {
+					$classes[] = 'is-today';
+				}
+				$events = $days[ $key ] ?? array();
+				if ( ! $events ) {
+					$classes[] = 'is-empty';
+				}
 
-			$html .= sprintf(
-				'<td class="%s"><span class="feriae-month__date"><time datetime="%s">%s</time></span>',
-				esc_attr( implode( ' ', $classes ) ),
-				esc_attr( $key ),
-				esc_html( wp_date( 'j', $day->getTimestamp(), wp_timezone() ) )
-			);
-			if ( $events ) {
-				$html .= '<ul class="feriae-month__events">';
-				foreach ( array_slice( $events, 0, $max_per_day ) as $occurrence ) {
-					$html .= '<li>' . self::month_item( $occurrence, $key, $state['popup'] ) . '</li>';
-				}
-				$html .= '</ul>';
-				if ( count( $events ) > $max_per_day ) {
-					$html .= sprintf(
-						'<a class="feriae-month__more" href="%s" rel="nofollow" data-wp-on--click="actions.navigate">%s</a>',
-						esc_url(
-							self::url(
-								array(
-									'feriae_view' => in_array( 'day', $state['enabled'], true ) ? 'day' : 'list',
-									'feriae_date' => $key,
+				$html .= sprintf(
+					'<td class="%s"><span class="feriae-month__date"><time datetime="%s">%s</time></span>',
+					esc_attr( implode( ' ', $classes ) ),
+					esc_attr( $key ),
+					esc_html( wp_date( 'j', $day->getTimestamp(), wp_timezone() ) )
+				);
+				if ( $events ) {
+					$html .= '<ul class="feriae-month__events">';
+					foreach ( $cells[ $i ]['slots'] as $slot ) {
+						$html .= match ( $slot['kind'] ) {
+							'spacer' => '<li class="feriae-month__spacer" aria-hidden="true"></li>',
+							'span'   => '<li>' . self::month_item( $slot['occurrence'], $key, $state['popup'], $slot ) . '</li>',
+							'rest'   => '<li class="feriae-month__rest">' . self::month_item( $slot['occurrence'], $key, $state['popup'] ) . '</li>',
+							default  => '<li>' . self::month_item( $slot['occurrence'], $key, $state['popup'] ) . '</li>',
+						};
+					}
+					$html .= '</ul>';
+					$hidden = $cells[ $i ]['hidden'];
+					if ( $hidden ) {
+						$html .= sprintf(
+							'<a class="feriae-month__more" href="%s" rel="nofollow" data-wp-on--click="actions.navigate">%s</a>',
+							esc_url(
+								self::url(
+									array(
+										'feriae_view' => in_array( 'day', $state['enabled'], true ) ? 'day' : 'list',
+										'feriae_date' => $key,
+									)
 								)
-							)
-						),
-						/* translators: %d: number of additional events */
-						esc_html( sprintf( _n( '+%d more', '+%d more', count( $events ) - $max_per_day, 'feriae' ), count( $events ) - $max_per_day ) )
-					);
+							),
+							/* translators: %d: number of additional events */
+							esc_html( sprintf( _n( '+%d more', '+%d more', $hidden, 'feriae' ), $hidden ) )
+						);
+					}
 				}
+				$html .= '</td>';
 			}
-			$html .= '</td>';
-			if ( (int) $day->modify( '+1 day' )->format( 'w' ) === $sow ) {
-				$html .= '</tr>';
-			}
+			$html .= '</tr>';
 		}
 		$html .= '</tbody></table>';
 
@@ -451,20 +464,136 @@ final class CalendarView {
 		return max( self::range_start(), min( self::range_end(), $date ) );
 	}
 
-	private static function month_item( Occurrence $occurrence, string $day, bool $popup = false ): string {
+	/**
+	 * Lays out one week row of the month grid. Multi-day events become bars:
+	 * each gets a lane (row slot) for the week, is drawn once where its
+	 * segment starts, spanning its days, and keeps its lane free in the other
+	 * days it covers. Single-day events fill the slots below.
+	 *
+	 * Each day's slots, top to bottom:
+	 *   span    the bar, starting in this cell (days: cells it covers here)
+	 *   rest    the same event on a later day of the bar: hidden behind the
+	 *           bar on wide screens, listed on phones where days stack
+	 *   spacer  an empty lane, so bars further down stay level
+	 *   single  a one-day event
+	 *
+	 * @param string[]                    $keys        The week's days, "Y-m-d".
+	 * @param array<string, Occurrence[]> $days        Occurrences touching each day.
+	 * @param int                         $max_per_day Slots shown per day.
+	 * @return array<int, array{slots: array<int, array<string, mixed>>, hidden: int}>
+	 */
+	public static function week_slots( array $keys, array $days, int $max_per_day ): array {
+		$index = array_flip( $keys );
+		$spans = array();
+		foreach ( $keys as $key ) {
+			foreach ( $days[ $key ] ?? array() as $occurrence ) {
+				if ( $occurrence->is_multi_day() && ! isset( $spans[ spl_object_id( $occurrence ) ] ) ) {
+					$from = max( $occurrence->start->format( 'Y-m-d' ), $keys[0] );
+					$to   = min( $occurrence->end->format( 'Y-m-d' ), $keys[6] );
+					$spans[ spl_object_id( $occurrence ) ] = array(
+						'occurrence' => $occurrence,
+						'from'       => $index[ $from ],
+						'to'         => $index[ $to ],
+						'continued'  => $occurrence->start->format( 'Y-m-d' ) < $keys[0],
+						'continues'  => $occurrence->end->format( 'Y-m-d' ) > $keys[6],
+					);
+				}
+			}
+		}
+		// Earliest first, then longest, so bars stack the way they read.
+		uasort( $spans, static fn( $a, $b ) => array( $a['from'], $b['to'], $a['occurrence']->start ) <=> array( $b['from'], $a['to'], $b['occurrence']->start ) );
+
+		$lanes = array(); // Lane => day index => span key.
+		foreach ( $spans as $id => $span ) {
+			for ( $lane = 0; ; $lane++ ) {
+				$free = true;
+				for ( $d = $span['from']; $d <= $span['to']; $d++ ) {
+					if ( isset( $lanes[ $lane ][ $d ] ) ) {
+						$free = false;
+						break;
+					}
+				}
+				if ( $free ) {
+					break;
+				}
+			}
+			for ( $d = $span['from']; $d <= $span['to']; $d++ ) {
+				$lanes[ $lane ][ $d ] = $id;
+			}
+		}
+
+		$out = array();
+		foreach ( $keys as $d => $key ) {
+			$slots = array();
+			$shown = 0;
+			// Bars in lanes past the visible slots stay hidden all week, so lanes line up.
+			$used = 0;
+			for ( $lane = 0; $lane < min( count( $lanes ), $max_per_day ); $lane++ ) {
+				if ( isset( $lanes[ $lane ][ $d ] ) ) {
+					$used = $lane + 1;
+				}
+			}
+			for ( $lane = 0; $lane < $used; $lane++ ) {
+				$id = $lanes[ $lane ][ $d ] ?? null;
+				if ( null === $id ) {
+					$slots[] = array( 'kind' => 'spacer' );
+					continue;
+				}
+				$span = $spans[ $id ];
+				++$shown;
+				$slots[] = $span['from'] === $d
+					? array(
+						'kind'       => 'span',
+						'occurrence' => $span['occurrence'],
+						'days'       => $span['to'] - $span['from'] + 1,
+						'continued'  => $span['continued'],
+						'continues'  => $span['continues'],
+					)
+					: array(
+						'kind'       => 'rest',
+						'occurrence' => $span['occurrence'],
+					);
+			}
+			$singles = array_values( array_filter( $days[ $key ] ?? array(), static fn( Occurrence $o ) => ! $o->is_multi_day() ) );
+			foreach ( array_slice( $singles, 0, max( 0, $max_per_day - count( $slots ) ) ) as $occurrence ) {
+				$slots[] = array(
+					'kind'       => 'single',
+					'occurrence' => $occurrence,
+				);
+				++$shown;
+			}
+			$out[ $d ] = array(
+				'slots'  => $slots,
+				'hidden' => count( $days[ $key ] ?? array() ) - $shown,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string, mixed>|null $span Bar layout from week_slots(), when drawn as a bar.
+	 */
+	private static function month_item( Occurrence $occurrence, string $day, bool $popup = false, ?array $span = null ): string {
 		$event = $occurrence->event();
 		if ( ! $event ) {
 			return '';
 		}
 		$starts_today = $occurrence->start->format( 'Y-m-d' ) === $day;
 		$time         = ( ! $occurrence->all_day && $starts_today ) ? Formatter::time( $occurrence->start ) . ' ' : '';
+		$style        = CategoryColors::style_for( $event->id() );
+		$classes      = '';
+		if ( $span ) {
+			$classes .= ' is-span' . ( $span['continued'] ? ' is-continued' : '' ) . ( $span['continues'] ? ' continues' : '' );
+			$style    = trim( $style . ';--feriae-span:' . (int) $span['days'], ';' );
+		}
 		return sprintf(
-			'<a class="feriae-month__event%s%s" href="%s"%s style="%s">%s%s<span class="feriae-month__event-title">%s</span></a>',
+			'<a class="feriae-month__event%s%s%s" href="%s"%s style="%s">%s%s<span class="feriae-month__event-title">%s</span></a>',
 			$occurrence->all_day || $occurrence->is_multi_day() ? ' is-all-day' : '',
 			$occurrence->is_called_off() ? ' is-called-off' : '',
+			$classes,
 			esc_url( feriae_occurrence_url( $occurrence ) ),
 			$popup ? self::popup_attributes( $occurrence ) : '',
-			esc_attr( CategoryColors::style_for( $event->id() ) ),
+			esc_attr( $style ),
 			EventStatus::badge( $occurrence, 'feriae-status' ),
 			$time ? '<span class="feriae-month__event-time">' . esc_html( $time ) . '</span>' : '',
 			esc_html( get_the_title( $event->post ) )
@@ -498,24 +627,33 @@ final class CalendarView {
 
 		$result = feriae()->occurrences()->query( $args );
 		$tag    = $view->heading_tag();
+		$items  = $result['items'];
+		if ( $state['past'] ) {
+			// Fetched newest first, so each page holds the events just before the next; shown in date order.
+			$items = array_reverse( $items );
+		}
+
+		// One timeline, paged both ways: past pages count back from now, upcoming pages forward.
+		list( $prev, $next ) = self::list_steps( $state, $result['pages'], $args );
+		$at_now             = ! $state['past'] && ! $state['date'] && 1 === $state['page'];
 
 		$html  = '<div class="feriae-calendar__header">';
 		$html .= sprintf( '<%1$s class="feriae-calendar__title" tabindex="-1">%2$s</%1$s>', $tag, esc_html( $title ) );
 		$html .= '<div class="feriae-calendar__tools">' . $state['switcher'];
 		$html .= '<nav class="feriae-calendar__nav" aria-label="' . esc_attr__( 'Event list', 'feriae' ) . '">';
-		$html .= $state['past']
-			? self::nav_link( array( 'feriae_past' => null, 'feriae_page' => null ), __( 'Upcoming events', 'feriae' ), __( 'Upcoming', 'feriae' ), false )
-			: self::nav_link( array( 'feriae_past' => 1, 'feriae_page' => null, 'feriae_date' => null ), __( 'Past events', 'feriae' ), __( 'Past', 'feriae' ), false );
+		$html .= $prev ? self::nav_link( $prev, __( 'Previous events', 'feriae' ), '‹' ) : '';
+		$html .= $at_now ? '' : self::nav_link( self::list_params( false, 1 ), __( 'Upcoming events', 'feriae' ), __( 'Today', 'feriae' ), false );
+		$html .= $next ? self::nav_link( $next, __( 'Next events', 'feriae' ), '›' ) : '';
 		$html .= '</nav></div></div>' . $state['filters'] . self::summary( $state );
 
-		if ( ! $result['items'] ) {
-			return $html . '<p class="feriae-calendar__empty">' . esc_html( self::is_filtered( $state ) ? __( 'No events match these filters.', 'feriae' ) : __( 'There are no events to show.', 'feriae' ) ) . '</p>';
+		if ( ! $items ) {
+			return $html . '<p class="feriae-calendar__empty">' . esc_html( self::is_filtered( $state ) ? __( 'No events match these filters.', 'feriae' ) : __( 'There are no events to show.', 'feriae' ) ) . '</p>' . self::list_pager( $prev, $next );
 		}
 
 		$current_group = '';
 		$sub_tag       = 'h' . min( 6, (int) substr( $tag, 1 ) + 1 );
 		$html         .= '<div class="feriae-list">';
-		foreach ( $result['items'] as $occurrence ) {
+		foreach ( $items as $occurrence ) {
 			$group = wp_date( 'F Y', $occurrence->start->getTimestamp(), $occurrence->start->getTimezone() );
 			if ( $group !== $current_group ) {
 				$html         .= ( $current_group ? '</ol>' : '' ) . sprintf( '<%1$s class="feriae-list__group">%2$s</%1$s><ol class="feriae-list__items">', $sub_tag, esc_html( $group ) );
@@ -525,20 +663,78 @@ final class CalendarView {
 		}
 		$html .= '</ol></div>';
 
-		if ( $result['pages'] > 1 ) {
-			$html .= '<nav class="feriae-pagination" aria-label="' . esc_attr__( 'Event pages', 'feriae' ) . '">';
-			if ( $state['page'] > 1 ) {
-				$html .= self::nav_link( array( 'feriae_page' => $state['page'] - 1 ), __( 'Previous page', 'feriae' ), __( 'Previous', 'feriae' ), false );
-			}
-			/* translators: 1: current page, 2: total pages */
-			$html .= '<span class="feriae-pagination__status">' . esc_html( sprintf( __( 'Page %1$d of %2$d', 'feriae' ), $state['page'], $result['pages'] ) ) . '</span>';
-			if ( $state['page'] < $result['pages'] ) {
-				$html .= self::nav_link( array( 'feriae_page' => $state['page'] + 1 ), __( 'Next page', 'feriae' ), __( 'Next', 'feriae' ), false );
-			}
-			$html .= '</nav>';
-		}
+		return $html . self::list_pager( $prev, $next );
+	}
 
-		return $html;
+	/**
+	 * Where "Previous events" and "Next events" lead from this list page, or
+	 * null where the timeline ends.
+	 *
+	 *   past page 2 ← past page 1 ← upcoming page 1 → upcoming page 2
+	 *
+	 * Lists from a date ("Events from …") page forward and back within it.
+	 *
+	 * @param array<string, mixed> $state View state.
+	 * @param array<string, mixed> $args  The page's query.
+	 * @return array{0: array<string, mixed>|null, 1: array<string, mixed>|null}
+	 */
+	private static function list_steps( array $state, int $pages, array $args ): array {
+		$page = $state['page'];
+		if ( $state['date'] ) {
+			return array(
+				$page > 1 ? array( 'feriae_page' => $page - 1 ) : null,
+				$page < $pages ? array( 'feriae_page' => $page + 1 ) : null,
+			);
+		}
+		if ( $state['past'] ) {
+			return array(
+				$page < $pages ? self::list_params( true, $page + 1 ) : null,
+				$page > 1 ? self::list_params( true, $page - 1 ) : self::list_params( false, 1 ),
+			);
+		}
+		$prev = null;
+		if ( $page > 1 ) {
+			$prev = self::list_params( false, $page - 1 );
+		} else {
+			// Only offer the past when there is one (with the same filters).
+			$probe = array_diff_key( $args, array_flip( array( 'ends_after', 'page', 'prime_images' ) ) );
+			$past  = feriae()->occurrences()->query(
+				array(
+					'ends_before' => Repository::now(),
+					'per_page'    => 1,
+					'count'       => false,
+				) + $probe
+			);
+			$prev  = $past['items'] ? self::list_params( true, 1 ) : null;
+		}
+		return array( $prev, $page < $pages ? self::list_params( false, $page + 1 ) : null );
+	}
+
+	/**
+	 * @return array<string, mixed> URL params for a list page.
+	 */
+	private static function list_params( bool $past, int $page ): array {
+		return array(
+			'feriae_past' => $past ? 1 : null,
+			'feriae_page' => $page > 1 ? $page : null,
+			'feriae_date' => null,
+		);
+	}
+
+	/**
+	 * "Previous events" / "Next events" under the list.
+	 *
+	 * @param array<string, mixed>|null $prev Params, or null.
+	 * @param array<string, mixed>|null $next Params, or null.
+	 */
+	private static function list_pager( ?array $prev, ?array $next ): string {
+		if ( ! $prev && ! $next ) {
+			return '';
+		}
+		$html  = '<nav class="feriae-pagination" aria-label="' . esc_attr__( 'More events', 'feriae' ) . '">';
+		$html .= $prev ? self::nav_link( $prev, __( 'Previous events', 'feriae' ), __( '‹ Previous events', 'feriae' ), false ) : '<span></span>';
+		$html .= $next ? self::nav_link( $next, __( 'Next events', 'feriae' ), __( 'Next events ›', 'feriae' ), false ) : '<span></span>';
+		return $html . '</nav>';
 	}
 
 	/**
@@ -587,49 +783,230 @@ final class CalendarView {
 	 * href, so without JavaScript (or with a modifier key) it opens the page.
 	 */
 	private static function popup_attributes( Occurrence $occurrence ): string {
-		$event = $occurrence->event();
-		$venue = $event?->venue();
-		$data  = array(
-			'event' => array(
-				'title'   => html_entity_decode( get_the_title( $event->post ), ENT_QUOTES ),
-				'when'    => Formatter::range( $occurrence ),
-				'venue'   => $venue ? html_entity_decode( get_the_title( $venue ), ENT_QUOTES ) : '',
-				'excerpt' => wp_trim_words( wp_strip_all_tags( get_the_excerpt( $event->post ) ), 30 ),
-				'status'  => self::status_text( $occurrence ),
-				'url'     => feriae_occurrence_url( $occurrence ),
-			),
-		);
-		return ' aria-haspopup="dialog" data-wp-on--click="actions.openEvent" data-wp-context="' . esc_attr( (string) wp_json_encode( $data ) ) . '"';
+		return ' aria-haspopup="dialog" data-wp-on--click="actions.openEvent" data-wp-on--mouseenter="actions.prefetchEvent" data-wp-on--focus="actions.prefetchEvent" data-wp-context="' . esc_attr( (string) wp_json_encode( array( 'event' => self::popup_summary( $occurrence ) ) ) ) . '"';
 	}
 
 	/**
-	 * "Cancelled: reason" for a called-off date, else empty.
+	 * What each event link carries: enough to open the popup at once (title,
+	 * date, status), and where to fetch the rest. Descriptions and the other
+	 * details load when the popup opens (or on hover and focus, ahead of the
+	 * click), so a busy month doesn't carry every event's text in its HTML.
+	 * The settings preview shows unsaved settings, which only its own request
+	 * can see: it keeps everything inline.
+	 *
+	 * @return array<string, mixed>
 	 */
-	private static function status_text( Occurrence $occurrence ): string {
-		if ( ! $occurrence->is_called_off() ) {
-			return '';
+	public static function popup_summary( Occurrence $occurrence ): array {
+		if ( Appearance::previewing() ) {
+			return self::popup_data( $occurrence );
 		}
-		$reason = EventStatus::reason( $occurrence );
-		$label  = EventStatus::label( $occurrence->event_status );
-		/* translators: 1: status such as "Cancelled", 2: the organiser's note */
-		return '' !== $reason ? sprintf( __( '%1$s: %2$s', 'feriae' ), $label, $reason ) : $label;
+		$event = $occurrence->event();
+		$shown = array_flip( Appearance::popup_shown() );
+		$data  = array(
+			'title'   => html_entity_decode( get_the_title( $event->post ), ENT_QUOTES ),
+			'url'     => feriae_occurrence_url( $occurrence ),
+			'src'     => rest_url( sprintf( 'feriae/v1/popup/%d/%d', $occurrence->event_id, $occurrence->sequence ) ),
+			'loading' => true,
+		);
+		if ( isset( $shown['date'] ) ) {
+			$data['when'] = Formatter::range( $occurrence );
+		}
+		if ( isset( $shown['status'] ) && $occurrence->is_called_off() ) {
+			$data['status'] = \Feriae\Content\CalendarEntry::for( $occurrence )['status_text'];
+		}
+		return $data;
+	}
+
+	/**
+	 * What the popup shows for one event: only the elements turned on under
+	 * Settings → Appearance → Popup contents, so the page carries no more
+	 * than it displays. Missing values are '' (the popup hides those rows).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function popup_data( Occurrence $occurrence ): array {
+		$event = $occurrence->event();
+		$shown = array_flip( Appearance::popup_shown() );
+		$ical  = feriae()->modules()->is_enabled( 'ical' );
+		// What calendar apps get for this date: the popup shows the same (RFC 5545 fields).
+		$entry = \Feriae\Content\CalendarEntry::for( $occurrence );
+		$data  = array(
+			'title' => $entry['title'],
+			'url'   => $entry['url'],
+		);
+
+		foreach ( array_keys( $shown ) as $key ) {
+			switch ( $key ) {
+				case 'image':
+					$data['image'] = (string) get_the_post_thumbnail_url( $event->post, 'medium_large' );
+					break;
+				case 'categories':
+					$data['categories']    = array_map(
+						static fn( \WP_Term $term ) => array(
+							'name'  => html_entity_decode( $term->name, ENT_QUOTES ),
+							'style' => CategoryColors::style_for_term( $term->term_id ),
+						),
+						$entry['categories']
+					);
+					$data['hasCategories'] = (bool) $data['categories'];
+					break;
+				case 'status':
+					$data['status'] = $entry['status_text'];
+					break;
+				case 'date':
+					$data['when'] = $entry['when'];
+					break;
+				case 'venue':
+					$data['venue'] = $entry['venue'];
+					break;
+				case 'address':
+					$data['address'] = $entry['address'];
+					break;
+				case 'organizers':
+					$data['organizers'] = implode(
+						', ',
+						array_map(
+							static fn( array $o ) => '' !== $o['email'] ? sprintf( '%s (%s)', $o['name'], $o['email'] ) : $o['name'],
+							$entry['organizers']
+						)
+					);
+					break;
+				case 'cost':
+					$data['cost'] = $event->cost();
+					break;
+				case 'excerpt':
+					$data['excerpt'] = $entry['description'];
+					break;
+				case 'links':
+					$data['links']    = array_map( static fn( array $l ) => array( 'label' => $l['label'], 'url' => $l['url'] ), $entry['links'] );
+					$data['hasLinks'] = (bool) $data['links'];
+					break;
+				case 'website':
+					$data['website'] = $event->url();
+					break;
+				case 'ics':
+					$data['ics'] = $ical ? add_query_arg( 'ical', '1', feriae_occurrence_url( $occurrence ) ) : '';
+					break;
+				case 'google':
+					$data['google'] = $ical ? \Feriae\Modules\ICal\Module::google_url( $occurrence, $event ) : '';
+					break;
+			}
+		}
+
+		// The website, .ics, and Google links share a row: shown while any has an address.
+		$data['hasCalendarLinks'] = ! empty( $data['website'] ) || ! empty( $data['ics'] ) || ! empty( $data['google'] );
+
+		/**
+		 * Filters the data behind an event's summary popup.
+		 *
+		 * @param array<string, mixed> $data       Popup data.
+		 * @param Occurrence           $occurrence Occurrence.
+		 */
+		return apply_filters( 'feriae/popup/data', $data, $occurrence );
 	}
 
 	/**
 	 * The summary popup: a native modal <dialog> (focus containment, Escape to
 	 * close) filled from the clicked event's context.
 	 */
+	/**
+	 * Labels for the popup's rows (Settings → Appearance → Popup contents):
+	 * the text, and an icon for the icon style, as calendar apps show details.
+	 *
+	 * @return array<string, array{0: string, 1: string}> Element => [label, SVG path data].
+	 */
+	private static function popup_labels(): array {
+		return array(
+			'date'       => array( __( 'When', 'feriae' ), 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' ),
+			'venue'      => array( __( 'Where', 'feriae' ), 'M12 21s-7-6.2-7-11.5a7 7 0 1 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z' ),
+			'address'    => array( __( 'Address', 'feriae' ), 'M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4v-9.5Z' ),
+			'organizers' => array( __( 'Organizer', 'feriae' ), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0' ),
+			'cost'       => array( __( 'Cost', 'feriae' ), 'M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V8Zm9 0v10' ),
+			'excerpt'    => array( __( 'Description', 'feriae' ), 'M4 6h16M4 10h16M4 14h16M4 18h10' ),
+			'categories' => array( __( 'Categories', 'feriae' ), 'M3 12V4h8l10 10-8 8L3 12Zm5-4.5v.01' ),
+			'calendar'   => array( __( 'Calendar', 'feriae' ), 'M4 6h16v14H4V6Zm0 4h16M8 3v4m8-4v4' ),
+		);
+	}
+
+	/**
+	 * A labelled row (or, with labels off, the bare element). The row hides
+	 * when its value is empty.
+	 *
+	 * @param string $style "none", "text", or "icons".
+	 */
+	private static function popup_row( string $style, string $element, string $hidden_when, string $inner ): string {
+		$labels = self::popup_labels();
+		if ( 'none' === $style || ! isset( $labels[ $element ] ) ) {
+			return $inner;
+		}
+		list( $text, $path ) = $labels[ $element ];
+		$label = 'icons' === $style
+			? '<span class="feriae-popup__label is-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' . esc_attr( $path ) . '"/></svg><span class="feriae-visually-hidden">' . esc_html( $text ) . '</span></span>'
+			: '<span class="feriae-popup__label">' . esc_html( $text ) . '</span>';
+		return sprintf(
+			'<div class="feriae-popup__row feriae-popup__row--%1$s" data-wp-bind--hidden="!context.popup.%2$s">%3$s<div class="feriae-popup__value">%4$s</div></div>',
+			esc_attr( $element ),
+			esc_attr( $hidden_when ),
+			$label,
+			$inner
+		);
+	}
+
 	private static function dialog( string $region ): string {
-		$title = $region . '-popup-title';
+		$title   = $region . '-popup-title';
+		$options = Appearance::popup();
+		$style   = $options['labels'];
+		$text    = static fn( string $key, string $class ) => sprintf( '<p class="feriae-popup__%1$s" data-wp-text="context.popup.%2$s" data-wp-bind--hidden="!context.popup.%2$s"></p>', $class, $key );
+		$row     = static fn( string $element, string $key, string $class ) => self::popup_row( $style, $element, $key, $text( $key, $class ) );
+		$link    = static fn( string $key, string $label, bool $external = false ) => sprintf(
+			'<a class="feriae-popup__%1$s" data-wp-bind--href="context.popup.%1$s" data-wp-bind--hidden="!context.popup.%1$s"%3$s>%2$s</a>',
+			$key,
+			esc_html( $label ),
+			$external ? ' rel="noopener" target="_blank"' : ' rel="nofollow"'
+		);
+		$parts   = array(
+			'image'      => '<img class="feriae-popup__image" alt="" data-wp-bind--src="context.popup.image" data-wp-bind--hidden="!context.popup.image">',
+			'categories' => self::popup_row( $style, 'categories', 'hasCategories', '<ul class="feriae-popup__categories" data-wp-bind--hidden="!context.popup.hasCategories"><template data-wp-each--category="context.popup.categories"><li><span class="feriae-badge has-color" data-wp-bind--style="context.category.style" data-wp-text="context.category.name"></span></li></template></ul>' ),
+			'status'     => $text( 'status', 'status' ),
+			'date'       => $row( 'date', 'when', 'when' ),
+			'venue'      => $row( 'venue', 'venue', 'venue' ),
+			'address'    => $row( 'address', 'address', 'address' ),
+			'organizers' => $row( 'organizers', 'organizers', 'organizers' ),
+			'cost'       => $row( 'cost', 'cost', 'cost' ),
+			'excerpt'    => $row( 'excerpt', 'excerpt', 'excerpt' ),
+			'links'      => '<p class="feriae-popup__signup" data-wp-bind--hidden="!context.popup.hasLinks"><template data-wp-each--signup="context.popup.links"><a class="feriae-popup__signup-link" data-wp-bind--href="context.signup.url" data-wp-text="context.signup.label"></a></template></p>',
+			'website'    => $link( 'website', __( 'Event website', 'feriae' ), true ),
+			'ics'        => $link( 'ics', __( 'Download .ics', 'feriae' ) ),
+			'google'     => $link( 'google', __( 'Add to Google Calendar', 'feriae' ), true ),
+			'link'       => '<p class="feriae-popup__actions"><a class="feriae-popup__link" data-wp-bind--href="context.popup.url">' . esc_html( $options['button_label'] ?: __( 'View event', 'feriae' ) ) . '</a></p>',
+		);
+
+		$body       = '';
+		$links      = '';
+		$link_group = static fn( string $links ) => self::popup_row( $style, 'calendar', 'hasCalendarLinks', '<p class="feriae-popup__links">' . $links . '</p>' );
+		foreach ( Appearance::popup_shown() as $key ) {
+			// Neighbouring links share a row.
+			if ( in_array( $key, array( 'website', 'ics', 'google' ), true ) ) {
+				$links .= $parts[ $key ];
+				continue;
+			}
+			if ( $links ) {
+				$body .= $link_group( $links );
+				$links = '';
+			}
+			$body .= $parts[ $key ] ?? '';
+		}
+		if ( $links ) {
+			$body .= $link_group( $links );
+		}
+
 		return '<dialog class="feriae-popup" aria-labelledby="' . esc_attr( $title ) . '" data-wp-watch="callbacks.syncDialog" data-wp-on--close="actions.dialogClosed" data-wp-on--click="actions.dialogBackdrop">'
-			. '<div class="feriae-popup__inner">'
+			. '<div class="feriae-popup__inner' . ( 'none' !== $style ? ' has-labels is-' . esc_attr( $style ) : '' ) . '">'
 			. '<button type="button" class="feriae-popup__close" data-wp-on--click="actions.closePopup"><span aria-hidden="true">×</span><span class="feriae-visually-hidden">' . esc_html__( 'Close', 'feriae' ) . '</span></button>'
 			. '<h2 class="feriae-popup__title" id="' . esc_attr( $title ) . '" data-wp-text="context.popup.title"></h2>'
-			. '<p class="feriae-popup__status" data-wp-text="context.popup.status" data-wp-bind--hidden="!context.popup.status"></p>'
-			. '<p class="feriae-popup__when" data-wp-text="context.popup.when"></p>'
-			. '<p class="feriae-popup__venue" data-wp-text="context.popup.venue" data-wp-bind--hidden="!context.popup.venue"></p>'
-			. '<p class="feriae-popup__excerpt" data-wp-text="context.popup.excerpt" data-wp-bind--hidden="!context.popup.excerpt"></p>'
-			. '<p class="feriae-popup__actions"><a class="feriae-popup__link" data-wp-bind--href="context.popup.url">' . esc_html__( 'View event', 'feriae' ) . '</a></p>'
+			// Announced while the details load (usually already there from hover or focus).
+			. '<p class="feriae-popup__loading" role="status" data-wp-bind--hidden="!context.popup.loading">' . esc_html__( 'Loading details…', 'feriae' ) . '</p>'
+			. $body
 			. '</div></dialog>';
 	}
 
@@ -733,24 +1110,36 @@ final class CalendarView {
 	 *
 	 * @param array<string, mixed> $state View state.
 	 */
-	private static function more_filters( string $id, array $state ): string {
+	/**
+	 * Day of the week and event attributes, as chosen under Settings →
+	 * Appearance → Filters, in a disclosure ("More filters") or inline.
+	 *
+	 * @param array<string, mixed> $state   View state.
+	 * @param array<string, mixed> $options Filter options (Appearance::filters()).
+	 */
+	private static function more_filters( string $id, array $state, array $options ): string {
 		global $wp_locale;
 		$sow    = (int) get_option( 'start_of_week', 1 );
 		$groups = '';
 
-		$days = '';
-		for ( $i = 0; $i < 7; $i++ ) {
-			$day   = ( $sow + $i ) % 7;
-			$days .= sprintf(
-				'<label class="feriae-calendar__choice"><input type="checkbox" name="feriae_dow[]" value="%1$d"%2$s> %3$s</label>',
-				$day,
-				checked( in_array( $day, $state['weekdays'], true ), true, false ),
-				esc_html( $wp_locale->get_weekday( $day ) )
-			);
+		if ( $options['weekdays'] ) {
+			$days = '';
+			for ( $i = 0; $i < 7; $i++ ) {
+				$day   = ( $sow + $i ) % 7;
+				$days .= sprintf(
+					'<label class="feriae-calendar__choice"><input type="checkbox" name="feriae_dow[]" value="%1$d"%2$s> %3$s</label>',
+					$day,
+					checked( in_array( $day, $state['weekdays'], true ), true, false ),
+					esc_html( $wp_locale->get_weekday( $day ) )
+				);
+			}
+			$groups .= '<fieldset class="feriae-calendar__choices"><legend>' . esc_html__( 'Day of the week', 'feriae' ) . '</legend>' . $days . '</fieldset>';
 		}
-		$groups .= '<fieldset class="feriae-calendar__choices"><legend>' . esc_html__( 'Day of the week', 'feriae' ) . '</legend>' . $days . '</fieldset>';
 
 		foreach ( \Feriae\Content\Attributes::all() as $taxonomy => $label ) {
+			if ( in_array( $taxonomy, $options['hidden_attributes'], true ) ) {
+				continue;
+			}
 			$terms = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,
@@ -776,11 +1165,22 @@ final class CalendarView {
 			$groups .= '<fieldset class="feriae-calendar__choices"><legend>' . esc_html( $label ) . '</legend>' . $items . '</fieldset>';
 		}
 
+		if ( '' === $groups ) {
+			return '';
+		}
+		if ( 'inline' === $options['more_mode'] ) {
+			return '<div class="feriae-calendar__more is-inline" id="' . esc_attr( $id ) . '-more"><div class="feriae-calendar__more-groups">' . $groups . '</div></div>';
+		}
+		$open = match ( $options['more_mode'] ) {
+			'open'   => true,
+			'closed' => false,
+			default  => $state['weekdays'] || $state['terms'], // Open while in use.
+		};
 		return sprintf(
 			'<details class="feriae-calendar__more" id="%1$s-more"%2$s><summary>%3$s</summary><div class="feriae-calendar__more-groups">%4$s</div></details>',
 			esc_attr( $id ),
-			$state['weekdays'] || $state['terms'] ? ' open' : '',
-			esc_html__( 'More filters', 'feriae' ),
+			$open ? ' open' : '',
+			esc_html( $options['more_label'] ?: __( 'More filters', 'feriae' ) ),
 			$groups
 		);
 	}
@@ -811,8 +1211,14 @@ final class CalendarView {
 			);
 		}
 
+		$options = Appearance::filters();
+		if ( ! $options['category'] ) {
+			$terms = array();
+		}
+
 		$html  = sprintf(
-			'<form class="feriae-calendar__filters" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter">',
+			'<form class="feriae-calendar__filters%s" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter">',
+			'pills' === ( Appearance::values()['choice_style'] ?? '' ) ? ' is-pills' : '',
 			esc_attr__( 'Filter events', 'feriae' ),
 			esc_url( remove_query_arg( self::params() ) )
 		);
@@ -823,6 +1229,10 @@ final class CalendarView {
 			'feriae_date'  => $state['date'] ? $state['date']->format( 'Y-m-d' ) : '',
 			'feriae_past'  => $state['past'] ? '1' : '',
 		);
+		if ( Appearance::previewing() ) {
+			// A GET form replaces the query string: carry the settings preview along.
+			$keep[ Appearance::PREVIEW_PARAM ] = sanitize_text_field( wp_unslash( $_GET[ Appearance::PREVIEW_PARAM ] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
 		foreach ( $keep as $name => $value ) {
 			if ( '' !== $value ) {
 				$html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
@@ -842,9 +1252,15 @@ final class CalendarView {
 			}
 			$html .= '</select></p>';
 		}
-		$html .= '<p class="feriae-calendar__filter"><label for="' . esc_attr( $id ) . '-s">' . esc_html__( 'Search events', 'feriae' ) . '</label>';
-		$html .= '<input id="' . esc_attr( $id ) . '-s" type="search" name="feriae_s" maxlength="100" value="' . esc_attr( $state['search'] ) . '"></p>';
-		$html .= self::more_filters( $id, $state );
+		if ( $options['search'] ) {
+			$html .= '<p class="feriae-calendar__filter"><label for="' . esc_attr( $id ) . '-s">' . esc_html__( 'Search events', 'feriae' ) . '</label>';
+			$html .= '<input id="' . esc_attr( $id ) . '-s" type="search" name="feriae_s" maxlength="100" value="' . esc_attr( $state['search'] ) . '"></p>';
+		}
+		$more = self::more_filters( $id, $state, $options );
+		if ( ! $terms && ! $options['search'] && '' === $more ) {
+			return ''; // Every filter is turned off.
+		}
+		$html .= $more;
 		$html .= '<p class="feriae-calendar__filter-actions"><button type="submit" class="feriae-calendar__filter-submit">' . esc_html__( 'Filter', 'feriae' ) . '</button>';
 		if ( self::is_filtered( $state ) ) {
 			$clear = array(

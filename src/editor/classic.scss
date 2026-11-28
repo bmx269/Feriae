@@ -1,0 +1,27 @@
+// The sidebar panels laid out in the classic editor's "Event details" box:
+// sections in a two-column grid where there is room.
+.feriae-classic-event {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+	gap: 1rem 2rem;
+	align-items: start;
+
+	&__hint {
+		grid-column: 1 / -1;
+		margin: 0;
+		color: #50575e; // 7:1 on white.
+	}
+
+	&__section {
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	&__title {
+		margin: 0;
+		padding-block-end: 0.5rem;
+		border-bottom: 1px solid #dcdcde;
+		font-size: 14px;
+	}
+}

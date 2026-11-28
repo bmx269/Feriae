@@ -10,6 +10,9 @@
 		grid-template-columns: 3.5rem 1fr minmax(0, 10rem);
 	}
 
+	// The date tile carries the category color (contrast-checked text from
+	// CategoryColors); events without one keep a shaded tile with a stripe.
+	// Settings → Appearance → Events can switch to a stripe or a filled card.
 	&__date {
 		display: flex;
 		flex-direction: column;
@@ -17,7 +20,8 @@
 		padding-block: 0.35em;
 		border-radius: var(--feriae-radius);
 		border-top: 4px solid base.$event-line;
-		background: var(--feriae-surface);
+		background: var(--feriae-event-bg, var(--feriae-surface));
+		color: var(--feriae-event-fg, inherit);
 		line-height: 1.1;
 	}
 

@@ -134,7 +134,7 @@ final class Rest {
 
 	public function place( WP_REST_Request $request ): WP_REST_Response {
 		$event_id = (int) $request['id'];
-		if ( 'publish' !== get_post_status( $event_id ) ) {
+		if ( ! \Feriae\Content\Event::open_to_visitor( $event_id ) ) {
 			return new WP_REST_Response( CheckoutResult::error( 'closed', __( 'This event isn’t selling tickets.', 'feriae' ) )->to_array(), 404 );
 		}
 		$result = ( new Checkout() )->place(

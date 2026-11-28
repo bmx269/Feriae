@@ -54,6 +54,7 @@ final class Module extends AbstractModule {
 		add_action( 'deleted_post_meta', array( $this, 'on_meta_change' ), 10, 3 );
 
 		add_filter( 'feriae/event_details/sections', array( $this, 'section' ), 10, 3 );
+		add_filter( 'feriae/calendar_entry/links', array( self::class, 'calendar_link' ), 10, 3 );
 		add_action( 'init', array( $this, 'register_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_on_event_pages' ) );
 		add_action( 'admin_post_feriae_rsvp', array( $this, 'handle_form' ) );
@@ -168,6 +169,23 @@ final class Module extends AbstractModule {
 	 * @param string[] $sections Sections.
 	 * @return string[]
 	 */
+	/**
+	 * "RSVP" in the popup and calendar feeds, to the form on the event page.
+	 *
+	 * @param array<int, array{key: string, label: string, url: string}> $links Links.
+	 * @return array<int, array{key: string, label: string, url: string}>
+	 */
+	public static function calendar_link( array $links, Occurrence $occurrence, Event $event ): array {
+		if ( ! empty( Service::config( $event->id() )['enabled'] ) ) {
+			$links[] = array(
+				'key'   => 'rsvp',
+				'label' => __( 'RSVP', 'feriae' ),
+				'url'   => feriae_occurrence_url( $occurrence ) . '#rsvp',
+			);
+		}
+		return $links;
+	}
+
 	public function section( array $sections, Event $event, Occurrence $occurrence ): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display state.
 		$token = sanitize_text_field( wp_unslash( $_GET['feriae_rsvp_token'] ?? '' ) );

@@ -7,7 +7,9 @@ test.describe( 'Week and day views', () => {
 	} ) => {
 		await page.goto( '/events/?feriae_view=week' );
 		const calendar = page.locator( '.feriae-calendar' );
-		await expect( calendar.locator( '.feriae-week__day' ) ).toHaveCount( 7 );
+		await expect( calendar.locator( '.feriae-week__day' ) ).toHaveCount(
+			7
+		);
 		await expect(
 			calendar.getByRole( 'link', { name: 'Week', exact: true } )
 		).toHaveAttribute( 'aria-current', 'page' );
@@ -33,7 +35,9 @@ test.describe( 'Week and day views', () => {
 			calendar.locator( '.feriae-calendar__title' )
 		).not.toHaveText( title );
 		// Updated in place, and focus moves to the new heading.
-		await expect( calendar.locator( '.feriae-calendar__title' ) ).toBeFocused();
+		await expect(
+			calendar.locator( '.feriae-calendar__title' )
+		).toBeFocused();
 		expect( page.url() ).not.toBe( url );
 
 		const firstDay = calendar.locator( '.feriae-week__date a' ).first();

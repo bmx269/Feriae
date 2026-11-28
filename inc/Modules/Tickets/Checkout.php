@@ -113,6 +113,10 @@ final class Checkout {
 	public function place( int $event_id, array $input ): CheckoutResult {
 		$this->expire_due( 20 );
 
+		// Checked here, not in each controller, so the no-JS form and REST agree.
+		if ( ! \Feriae\Content\Event::open_to_visitor( $event_id ) ) {
+			return CheckoutResult::error( 'closed', __( 'This event isn’t selling tickets.', 'feriae' ) );
+		}
 		if ( Guard::is_bot( $input ) ) {
 			return CheckoutResult::error( 'invalid', __( 'Please try again.', 'feriae' ) );
 		}
@@ -215,6 +219,14 @@ final class Checkout {
 			}
 		}
 
+		// A waitlist offer's seats belong to whichever request moves it from
+		// OFFERED to CLAIMED. Do that first: a second claim with the same link,
+		// or one racing "leave" or expiry, gets no order.
+		$waitlist = $offer ? new \Feriae\Attendance\WaitlistService() : null;
+		if ( $offer && ! $waitlist->mark_claimed( $offer, 0 ) ) {
+			return CheckoutResult::error( 'invalid', __( 'This waitlist offer has expired or was already used.', 'feriae' ) );
+		}
+
 		// Hold every line's seats, or none.
 		$held = array();
 		foreach ( $lines as $line ) {
@@ -279,7 +291,7 @@ final class Checkout {
 		}
 
 		if ( $offer ) {
-			( new \Feriae\Attendance\WaitlistService() )->mark_claimed( $offer, $order->id );
+			$waitlist->attach_order( $offer, $order->id );
 		}
 
 		if ( ! $gateway ) {

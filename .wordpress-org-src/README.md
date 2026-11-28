@@ -9,10 +9,12 @@ Sources for the images in `.wordpress-org/`. Not shipped in the plugin.
 node .wordpress-org-src/capture.mjs              # writes .wordpress-org-src/captures/*.png
 ```
 
-Screenshots 2–9 are copies of `single`, `list`, `editor`, `setup`, `settings`, `rsvp`, `tickets`, and `waitlist` (run from this folder):
+For captures from the working copy instead of the published demo, serve the repository's own blueprint (it mounts this checkout): `./node_modules/.bin/wp-playground-cli server --blueprint=blueprint.json --mount=.:/wordpress/wp-content/plugins/feriae --port=9402`. Shots that need other settings (popup labels, theming, the classic editor) set them through the REST API and put them back afterwards.
+
+Screenshots 2–16 are copies of these captures (run from this folder):
 
 ```sh
-i=2; for n in single list editor setup settings rsvp tickets waitlist; do cp captures/$n.png ../.wordpress-org/screenshot-$i.png; i=$((i+1)); done
+i=2; for n in single list editor setup settings rsvp tickets waitlist popup-labels popup-icons themed list-cards appearance popup-settings classic-editor; do cp captures/$n.png ../.wordpress-org/screenshot-$i.png; i=$((i+1)); done
 ```
 
 **Brand.** Feriae were the Roman festival days, so the look borrows from them: Pompeian red `#A63A2B` (deep `#7E2A1F`), parchment `#F7F1E6`, ochre `#E0A33A`, laurel `#2F6B4F`, and warm ink `#1F1A17` (muted `#5E5149`). The wordmark is set in Fraunces; everything else is Inter. The mark (`mark.svg`) is a calendar day tile with a rising sun.

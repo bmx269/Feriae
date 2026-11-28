@@ -46,6 +46,80 @@ final class TecImportTest extends TestCase {
 		);
 	}
 
+	public function test_tec_post_types_cannot_carry_feriae_dates(): void {
+		register_post_type(
+			'tribe_events',
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			)
+		);
+		update_option(
+			\Feriae\Settings::OPTION,
+			array(
+				'register_event_type' => true,
+				'event_post_types'    => array( 'tribe_events', 'post' ),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'tribe_events', \Feriae\Settings::eligible_post_types(), 'Not offered in setup or settings.' );
+		$this->assertSame( array( 'post' ), \Feriae\Settings::sanitize( array( 'event_post_types' => array( 'tribe_events', 'post' ) ) )['event_post_types'], 'Dropped on save.' );
+		$this->assertNotContains( 'tribe_events', feriae()->settings()->event_post_types(), 'Ignored when already stored.' );
+		$this->assertContains( 'post', feriae()->settings()->event_post_types() );
+
+		unregister_post_type( 'tribe_events' );
+	}
+
+	public function test_template_blocks_become_feriae_blocks_in_place(): void {
+		$template = '<!-- wp:template-part {"slug":"header"} /-->
+
+<!-- wp:group {"backgroundColor":"blue"} -->
+<div class="wp-block-group has-blue-background-color"><!-- wp:post-terms {"term":"tribe_events_cat","fontSize":"medium"} /-->
+
+<!-- wp:group {"textColor":"base"} -->
+<div class="wp-block-group has-base-color"><!-- wp:tribe/event-datetime /--></div>
+<!-- /wp:group -->
+
+<!-- wp:tribe/event-venue /-->
+
+<!-- wp:tribe/event-tickets /--></div>
+<!-- /wp:group -->
+
+<!-- wp:tec/archive-events /-->';
+
+		$result = Tec::convert_blocks( $template );
+		$blocks = parse_blocks( $result['content'] );
+		$names  = static function ( array $blocks ) use ( &$names ): array {
+			$out = array();
+			foreach ( $blocks as $block ) {
+				if ( $block['blockName'] ) {
+					$out[] = $block['blockName'] . ( isset( $block['attrs']['metadata']['bindings'] ) ? ':' . $block['attrs']['metadata']['bindings']['content']['args']['key'] : '' );
+				}
+				array_push( $out, ...$names( $block['innerBlocks'] ) );
+			}
+			return $out;
+		};
+
+		$this->assertSame(
+			array( 'core/template-part', 'core/group', 'core/post-terms', 'core/group', 'core/paragraph:date', 'core/paragraph:venue', 'core/paragraph:venue_address', 'core/group', 'feriae/calendar' ),
+			$names( $blocks )
+		);
+		$this->assertStringContainsString( '"term":"feriae_event_category"', $result['content'] );
+		$this->assertStringContainsString( 'has-blue-background-color', $result['content'], 'The design around the blocks stays.' );
+		$this->assertSame( array( 'tribe/event-tickets' ), $result['removed'] );
+	}
+
+	public function test_category_color_from_tec_or_the_category_colors_addon(): void {
+		$tec   = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
+		$addon = self::factory()->term->create( array( 'taxonomy' => 'category', 'slug' => 'agm' ) );
+		update_term_meta( $tec, 'tec-events-cat-colors-primary', '' );
+		update_term_meta( $tec, 'tec-events-cat-colors-secondary', '#045191' );
+
+		$this->assertSame( '#045191', Tec::category_color( $tec, 'x', array() ), 'TEC 6: "secondary" is the background.' );
+		$this->assertSame( '#a81039', Tec::category_color( $addon, 'agm', array( 'agm-background' => '#a81039', 'agm_text' => '#fff' ) ) );
+		$this->assertSame( '', Tec::category_color( $addon, 'agm', array( 'agm-background' => 'no_color' ) ) );
+	}
+
 	public function test_rset_without_a_repeat_is_null(): void {
 		$this->assertNull( Tec::recurrence( "DTSTART;TZID=America/Toronto:20260101T180000\nDTEND;TZID=America/Toronto:20260101T190000" ) );
 	}

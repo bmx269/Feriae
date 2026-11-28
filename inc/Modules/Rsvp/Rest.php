@@ -168,7 +168,7 @@ final class Rest {
 
 	public function summary( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$event_id = (int) $request['id'];
-		if ( 'publish' !== get_post_status( $event_id ) ) {
+		if ( ! \Feriae\Content\Event::open_to_visitor( $event_id ) ) {
 			return new WP_Error( 'feriae_rsvp_disabled', __( 'This event is not taking RSVPs.', 'feriae' ), array( 'status' => 404 ) );
 		}
 		$type = $this->service->ticket_type( $event_id, (int) $request['sequence'] );
@@ -188,7 +188,7 @@ final class Rest {
 
 	public function respond( WP_REST_Request $request ): WP_REST_Response {
 		$event_id = (int) $request['id'];
-		if ( 'publish' !== get_post_status( $event_id ) ) {
+		if ( ! \Feriae\Content\Event::open_to_visitor( $event_id ) ) {
 			return new WP_REST_Response( Result::error( 'disabled', __( 'This event is not taking RSVPs.', 'feriae' ) )->to_array(), 404 );
 		}
 		$input = array(

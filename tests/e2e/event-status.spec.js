@@ -44,7 +44,9 @@ test.describe( 'Event status', () => {
 		await expect( page.locator( '.feriae-rsvp form' ) ).toHaveCount( 0 );
 
 		// The list view labels it, and the other dates aren't (Kids only, to fit one page).
-		await page.goto( '/events/?feriae_view=list&feriae_audiences%5B%5D=kids' );
+		await page.goto(
+			'/events/?feriae_view=list&feriae_audiences%5B%5D=kids'
+		);
 		const cards = page.locator( '.feriae-event-card', {
 			hasText: 'Weekly Storytime',
 		} );

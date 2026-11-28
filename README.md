@@ -6,17 +6,22 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 
 **[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and opens on the calendar. You're logged in as admin, so you can try the setup wizard (**Events → Settings → Run setup wizard**) and the editor too.
 
-- **Requires:** WordPress 7.1+, PHP 8.2+
+- **Requires:** WordPress 7.1+, PHP 8.2+ (tested up to 7.2)
 - **License:** GPLv2 or later
 - **Status:** in development. The demo is rebuilt from `main` on every push.
 
 - **Events on any post type.** Use a dedicated Events post type, add event dates to post types you already have, or both. Existing posts are never changed.
-- **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page.
+- **A calendar app's popup.** Choose what the event popup shows and in what order: date, place, organizer, cost, description, and registration, RSVP, or ticket links, with text or icon labels. It shows exactly what calendar apps get from the iCal feed.
+- **Theming without code.** Settings → Appearance covers colors, borders and grid lines, shapes, text sizes, the popup, the list style, and the filter bar's contents and look, with a live preview of your calendar. Anything left alone follows your theme.
+- **Your choice of editor.** Edit events in the block editor (event fields in the sidebar) or the classic editor (the same fields in a box under the content).
+- **Move from another plugin.** The Events Calendar (with or without Pro, version 6 or older) and Event Espresso convert in place, keeping links, with tickets, orders, attendees, and their answers. The setup wizard detects them; run, check, and undo from the admin or WP-CLI.
+- **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page. On real sites, pages used 14–35% fewer queries and up to 7.8 MB less memory than with TEC Pro or Event Espresso ([measurements](#performance)).
 - **Works without JavaScript.** Calendar views are server-rendered links. The Interactivity API upgrades them to in-place navigation.
 - **Theme-friendly.** Blocks inherit your theme.json, the templates are editable in the Site Editor, and classic themes get fallbacks.
 - **Recurring events.** Daily, weekly, monthly, or yearly rules (standard iCal RRULE), skipped and extra dates, and editing one date or the rest of a series.
 - **Calendar import.** Add a Google Calendar, Outlook, or Apple Calendar by its iCal address and its events stay in sync, repeating events included. No API keys. One-off `.ics` files too.
 - **Free RSVP and tickets.** Capacity limits, guests, waitlists, attendee questions (with consent boxes), pay at the door, Stripe, or PayPal, with no platform fees. See [docs/payments.md](docs/payments.md).
+- **Accessible.** Automated WCAG 2.2 AA checks run on every calendar view, the open popup in each label style, the filters, and the admin screens.
 - **Open APIs.** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills.
 
 Requires WordPress 7.1+ and PHP 8.2+.
@@ -40,6 +45,63 @@ In ancient Rome, *feriae* were the days set aside for festivals and public gathe
 | ![Ticket types on an event page](.wordpress-org/screenshot-8.png) | ![A full event offering its waitlist](.wordpress-org/screenshot-9.png) |
 | Tickets: several types per event with price, capacity, and sale window; pay at the door, Stripe, or PayPal | Waitlist: a full event takes names and confirms them automatically when a place frees up |
 
+### Popup, theming, and editing
+
+The same calendar with and without these options, all set under **Events → Settings**.
+
+| | |
+| --- | --- |
+| ![Event popup with text labels](.wordpress-org/screenshot-10.png) | ![Event popup with icon labels and a Get tickets button](.wordpress-org/screenshot-11.png) |
+| Popup with **text labels**, like a calendar app's event view: date, place, organizer, cost, description, a registration button, and calendar links | Popup with **icon labels**. With the Tickets module on, events with tickets get a Get tickets button (RSVP events get RSVP) |
+| ![The month calendar with theme defaults](.wordpress-org/screenshot-1.png) | ![The month calendar themed under Settings → Appearance](.wordpress-org/screenshot-12.png) |
+| **Theme defaults**: the calendar follows your theme's colours and fonts; multi-day events are one bar | **Themed** under Appearance: accent, grid, shaded days, square events filled in their colour, filters shown inline as buttons |
+| ![List view with filled cards](.wordpress-org/screenshot-13.png) | ![Appearance settings beside a live preview](.wordpress-org/screenshot-14.png) |
+| List view with each event **filled in its category colour** (or a coloured date tile, or a stripe) | **Appearance settings** beside a live preview of your calendar; changes show before you save |
+| ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
+| **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
+
+## Performance
+
+We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that [dev/bench/](dev/bench/) adds.
+
+We report queries, database time, and peak memory because they held steady from run to run. Total PHP time didn't: on both sites the other plugins (40 and 37 of them) take most of each request, and the same page varied by up to 250 ms between runs.
+
+### The Events Calendar Pro
+
+Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colors, and has 97 events.
+
+| Page | Queries (TEC → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Month view | 226 → 171 (−24%) | 32.5 → 22.9 ms | 24.6 → 16.8 MB |
+| Next month | 214 → 167 (−22%) | 29.8 → 23.9 ms | 24.1 → 16.8 MB |
+| List view | 228 → 178 (−22%) | 31.6 → 26.3 ms | 24.9 → 17.0 MB |
+| Category filter | 242 → 169 (−30%) | 32.0 → 24.2 ms | 24.4 → 16.8 MB |
+| Single event | 194 → 166 (−14%) | 24.5 → 23.7 ms | 22.2 → 16.8 MB |
+| iCal feed | 66 → 55 (−17%) | 9.3 → 8.0 ms | 19.1 → 14.3 MB |
+
+TEC also slows pages that show no events. On the home page, against the same site with no events plugin, TEC added 43 queries and 7.4 MB. Feriae added 3 queries and 0.6 MB.
+
+### Event Espresso
+
+Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 registrations, and 5,114 orders. The Events Calendar stays active in both runs because the site also uses it.
+
+| Page | Queries (EE → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Event page with tickets | 463 → 373 (−19%) | 107.9 → 81.8 ms | 46.8 → 41.8 MB |
+| Admin: events list | 512 → 331 (−35%) | 113.6 → 52.9 ms | 44.9 → 40.0 MB |
+| Admin: registrations / attendees | 639 → 302 + 157 | 169.6 → 48.1 + 24.4 ms | 45.5 → 39.2 MB |
+| Admin: transactions / orders | 411 → 302 + 140 | 144.2 → 48.2 + 20.6 ms | 42.9 → 39.2 MB |
+
+Feriae's attendee and order screens load the page, then fetch rows over REST. The table shows the two requests separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50.
+
+On an admin screen unrelated to events (the Posts list), Event Espresso added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
+
+### At scale
+
+Two real sites only show so much. `npm run bench` starts Playground with 5,000 generated events. There a month view costs 2 more queries than a plain page, because listings read one indexed table and batch-load what they render. `PerformanceTest` fails the build if a view's query count grows with the number of events.
+
+*Measured on 2026-11-27 with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow [dev/bench/README.md](dev/bench/README.md) before and after an import.*
+
 ## Status
 
 | Area | Status |
@@ -51,8 +113,13 @@ In ancient Rome, *feriae* were the days set aside for festivals and public gathe
 | **Recurring events**: daily to yearly rules (iCal RRULE), skipped and extra dates, edit one date or the rest of a series | ✅ Done |
 | **Attendee fields**: questions per RSVP or ticket type (ten field types, consent boxes), each person's own name and email, saved question sets, answers in the attendee list and CSV | ✅ Done |
 | **Series**: group events under a series page, with series passes | ✅ Done |
-| **TEC and Event Tickets importer** (`wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
+| **TEC and Event Tickets importer** (Events → Import events, or `wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
+| **Event Espresso importer** (Events → Import events, or `wp feriae import-ee`): events, venues, tickets, orders, registrations and answers, wait lists; verification and rollback | ✅ Done |
 | **Privacy tools**: attendee data in WordPress's personal data export and erase | ✅ Done |
+| **Event popup**: choose its contents and order, text or icon labels, the same details as the iCal feed, sign-up links, details loaded on demand | ✅ Done |
+| **Appearance settings**: colours, borders, shapes, text sizes, popup and list styles, filter bar contents and style, with a live preview | ✅ Done |
+| **Editor choice**: block editor or classic editor for events; a plain-text Description for calendar apps | ✅ Done |
+| **Multi-day bars** in the month view, and a list that pages back into past events | ✅ Done |
 | **Week and day views** | ✅ Done |
 | **Event attributes and calendar filters**: lists such as Audiences, filter by attribute and day of the week | ✅ Done |
 | **Event status**: cancel or postpone an event, or one date of a repeating event, with a note; bookings close and listings say so | ✅ Done |

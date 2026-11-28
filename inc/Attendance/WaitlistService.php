@@ -138,9 +138,12 @@ final class WaitlistService {
 		// Same privacy rule as RSVP: never let someone else change an existing entry.
 		$existing = $this->waitlist->active_for_email( $type->id, $email );
 		if ( $existing ) {
-			$token = Guard::new_token();
-			$this->set_token( $existing->id, $token );
-			$this->mailer->manage( $existing, $token );
+			// Creates no row, so the per-IP limit can't count it: resend at most once per window.
+			if ( Guard::resend_allowed( 'waitlist:' . $existing->id ) ) {
+				$token = Guard::new_token();
+				$this->set_token( $existing->id, $token );
+				$this->mailer->manage( $existing, $token );
+			}
 			return WaitlistResult::ok( 'exists', __( 'You’re already on the waitlist. We’ve emailed you a link to manage your place.', 'feriae' ) );
 		}
 
@@ -182,11 +185,8 @@ final class WaitlistService {
 	 */
 	public function leave( string $token ): WaitlistResult {
 		$entry = $this->waitlist->by_token( $token );
-		if ( ! $entry || ! $this->waitlist->transition( $entry->id, array( WaitlistEntry::WAITING, WaitlistEntry::OFFERED ), WaitlistEntry::LEFT ) ) {
+		if ( ! $entry || ! $this->drop( $entry ) ) {
 			return WaitlistResult::error( 'invalid', __( 'That link is no longer valid.', 'feriae' ) );
-		}
-		if ( WaitlistEntry::OFFERED === $entry->status ) {
-			$this->types->release( $entry->ticket_type_id, $entry->quantity );
 		}
 		return WaitlistResult::ok( 'left', __( 'You’ve left the waitlist.', 'feriae' ) );
 	}
@@ -195,13 +195,20 @@ final class WaitlistService {
 	 * Organiser removed someone from the waitlist.
 	 */
 	public function remove( WaitlistEntry $entry ): bool {
-		if ( ! $this->waitlist->transition( $entry->id, array( WaitlistEntry::WAITING, WaitlistEntry::OFFERED ), WaitlistEntry::LEFT ) ) {
-			return false;
-		}
-		if ( WaitlistEntry::OFFERED === $entry->status ) {
+		return $this->drop( $entry );
+	}
+
+	/**
+	 * Takes an entry off the list. Releases held seats only when this call is
+	 * the one that moved it from OFFERED, so an offer made between reading the
+	 * entry and leaving can't strand its seats.
+	 */
+	private function drop( WaitlistEntry $entry ): bool {
+		if ( $this->waitlist->transition( $entry->id, array( WaitlistEntry::OFFERED ), WaitlistEntry::LEFT ) ) {
 			$this->types->release( $entry->ticket_type_id, $entry->quantity );
+			return true;
 		}
-		return true;
+		return $this->waitlist->transition( $entry->id, array( WaitlistEntry::WAITING ), WaitlistEntry::LEFT );
 	}
 
 	/**
@@ -313,6 +320,14 @@ final class WaitlistService {
 	 */
 	public function mark_claimed( WaitlistEntry $entry, int $order_id ): bool {
 		return $this->waitlist->transition( $entry->id, array( WaitlistEntry::OFFERED ), WaitlistEntry::CLAIMED, array( 'order_id' => $order_id, 'offer_expires_utc' => null ) );
+	}
+
+	/**
+	 * Records the order on an entry already claimed (checkout claims first,
+	 * then creates the order).
+	 */
+	public function attach_order( WaitlistEntry $entry, int $order_id ): void {
+		$this->waitlist->transition( $entry->id, array( WaitlistEntry::CLAIMED ), WaitlistEntry::CLAIMED, array( 'order_id' => $order_id ) );
 	}
 
 	/**

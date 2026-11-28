@@ -3,7 +3,7 @@
 .feriae-details {
 	margin-block-end: var(--wp--preset--spacing--40, 1.5rem);
 	padding: var(--feriae-gap);
-	border: 1px solid var(--feriae-border);
+	border: var(--feriae-border-width, 1px) solid var(--feriae-border);
 	border-radius: var(--feriae-radius);
 
 	// Rows use subgrid so every label shares one column width.
@@ -76,7 +76,7 @@
 .feriae-rsvp {
 	margin-block-start: var(--feriae-gap);
 	padding-block-start: var(--feriae-gap);
-	border-top: 1px solid var(--feriae-border);
+	border-top: var(--feriae-border-width, 1px) solid var(--feriae-border);
 
 	&__title {
 		margin: 0 0 0.25em;
@@ -225,7 +225,7 @@
 .feriae-tickets {
 	margin-block-start: var(--feriae-gap);
 	padding-block-start: var(--feriae-gap);
-	border-top: 1px solid var(--feriae-border);
+	border-top: var(--feriae-border-width, 1px) solid var(--feriae-border);
 
 	&__title {
 		margin: 0 0 0.5em;
@@ -240,7 +240,7 @@
 		th,
 		td {
 			padding: 0.6em 0.5em;
-			border-bottom: 1px solid var(--feriae-border);
+			border-bottom: var(--feriae-border-width, 1px) solid var(--feriae-border);
 			text-align: start;
 			vertical-align: middle;
 		}
@@ -274,7 +274,7 @@
 				grid-template-columns: 1fr auto;
 				gap: 0.25em 1em;
 				padding: 0.6em 0;
-				border-bottom: 1px solid var(--feriae-border);
+				border-bottom: var(--feriae-border-width, 1px) solid var(--feriae-border);
 			}
 
 			th,
@@ -373,7 +373,7 @@
 	&__order {
 		margin: 0 0 1em;
 		padding: 0.8em 1em;
-		border: 1px solid var(--feriae-border);
+		border: var(--feriae-border-width, 1px) solid var(--feriae-border);
 		border-radius: var(--feriae-radius);
 
 		h4 {
@@ -462,7 +462,7 @@
 	gap: 0.75em var(--feriae-gap);
 	margin: 1em 0 0;
 	padding: 0.75em var(--feriae-gap) var(--feriae-gap);
-	border: 1px solid var(--feriae-border);
+	border: var(--feriae-border-width, 1px) solid var(--feriae-border);
 	border-radius: var(--feriae-radius);
 
 	> legend {

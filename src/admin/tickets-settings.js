@@ -10,12 +10,12 @@ import {
 	Card,
 	InputControl,
 	Notice,
-	SelectControl,
 	Spinner,
 	Stack,
 	SwitchControl,
 	Text,
 } from '@wordpress/ui';
+import SelectControl from './select-control';
 import { useEffect, useState } from '@wordpress/element';
 
 const CURRENCIES = [

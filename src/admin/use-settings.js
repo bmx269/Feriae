@@ -14,15 +14,39 @@ export default function useSettings() {
 	const [ settings, setSettings ] = useState( null );
 	const [ modules, setModules ] = useState( [] );
 	const [ status, setStatus ] = useState( { saving: false, error: null } );
+	// What the server has, to tell when the screen differs (unsaved changes).
+	const [ stored, setStored ] = useState( null );
+	const snapshot = ( s, m ) => JSON.stringify( [ s, [ ...m ].sort() ] );
 
 	useEffect( () => {
 		apiFetch( { path: '/wp/v2/settings' } )
 			.then( ( data ) => {
 				setSettings( data[ SETTINGS ] || {} );
 				setModules( data[ MODULES ] || [] );
+				setStored(
+					snapshot( data[ SETTINGS ] || {}, data[ MODULES ] || [] )
+				);
 			} )
 			.catch( ( error ) => setStatus( { saving: false, error } ) );
 	}, [] );
+
+	const dirty =
+		stored !== null &&
+		settings !== null &&
+		snapshot( settings, modules ) !== stored;
+
+	// Leaving with unsaved changes: the browser asks first.
+	useEffect( () => {
+		if ( ! dirty ) {
+			return;
+		}
+		const warn = ( event ) => {
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', warn );
+		return () => window.removeEventListener( 'beforeunload', warn );
+	}, [ dirty ] );
 
 	const update = useCallback(
 		( changes ) =>
@@ -46,6 +70,7 @@ export default function useSettings() {
 				// The server sanitises (e.g. adds module dependencies); show what was stored.
 				setSettings( data[ SETTINGS ] );
 				setModules( data[ MODULES ] );
+				setStored( snapshot( data[ SETTINGS ], data[ MODULES ] ) );
 				setStatus( { saving: false, error: null } );
 				return true;
 			} catch ( error ) {
@@ -68,6 +93,7 @@ export default function useSettings() {
 		setModules,
 		save,
 		completeSetup,
+		dirty,
 		...status,
 	};
 }

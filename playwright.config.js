@@ -14,7 +14,9 @@ module.exports = defineConfig( {
 	fullyParallel: false,
 	retries: process.env.CI ? 1 : 0,
 	timeout: 60_000,
-	reporter: process.env.CI ? [ [ 'github' ], [ 'html', { open: 'never' } ] ] : 'list',
+	reporter: process.env.CI
+		? [ [ 'github' ], [ 'html', { open: 'never' } ] ]
+		: 'list',
 	use: {
 		baseURL,
 		trace: 'retain-on-failure',
@@ -28,14 +30,20 @@ module.exports = defineConfig( {
 		{ name: 'setup', testMatch: /auth\.setup\.js/ },
 		{
 			name: 'chromium',
-			use: { ...devices[ 'Desktop Chrome' ], storageState: 'test-results/.auth/admin.json' },
+			use: {
+				...devices[ 'Desktop Chrome' ],
+				storageState: 'test-results/.auth/admin.json',
+			},
 			dependencies: [ 'setup' ],
 		},
 	],
 	webServer: {
 		// Mount at a fixed folder name: --auto-mount would use the checkout's
 		// folder name (e.g. "Feriae" in CI), breaking the plugin path.
-		command: `./node_modules/.bin/wp-playground-cli server --blueprint=blueprint.json --mount=.:/wordpress/wp-content/plugins/feriae --port=${ PORT }`,
+		// WP_VERSION picks the WordPress release, e.g. WP_VERSION=7.2-RC3 (default: latest).
+		command: `./node_modules/.bin/wp-playground-cli server --blueprint=blueprint.json --wp=${
+			process.env.WP_VERSION || 'latest'
+		} --mount=.:/wordpress/wp-content/plugins/feriae --port=${ PORT }`,
 		// A static file: dynamic pages may redirect through Playground's auto-login.
 		url: `${ baseURL }/readme.html`,
 		timeout: 300_000,
