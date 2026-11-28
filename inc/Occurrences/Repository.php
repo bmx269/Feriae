@@ -30,6 +30,13 @@ final class Repository {
 
 	public const CACHE_GROUP = 'feriae';
 
+	/** Cache version, when there is no persistent object cache. See last_changed(). */
+	public const VERSION_OPTION = 'feriae_cache_version';
+
+	private static ?string $version          = null;
+	private static float $version_saved_at   = 0.0;
+	private static bool $version_unsaved     = false;
+
 	/** @var array<int, Occurrence|null> Per-request memo for for_event(). */
 	private array $event_memo = array();
 
@@ -399,12 +406,77 @@ final class Repository {
 		return gmdate( 'Y-m-d H:i:00' );
 	}
 
+	/**
+	 * Version of everything calendars show; part of every cache key, so a
+	 * change makes old entries unreachable instead of deleting them.
+	 *
+	 * With a persistent object cache that is WordPress's last-changed value.
+	 * Without one, that value is regenerated on every request, so cached
+	 * calendars could never be found again; the version lives in an
+	 * autoloaded option instead.
+	 */
 	public static function last_changed(): string {
-		return wp_cache_get_last_changed( self::CACHE_GROUP );
+		if ( wp_using_ext_object_cache() ) {
+			return wp_cache_get_last_changed( self::CACHE_GROUP );
+		}
+		if ( null === self::$version ) {
+			$stored = get_option( self::VERSION_OPTION, null );
+			if ( null === $stored ) {
+				$stored = microtime();
+				add_option( self::VERSION_OPTION, $stored, '', true );
+			}
+			self::$version = (string) $stored;
+		}
+		return self::$version;
 	}
 
 	public static function bump_cache(): void {
 		wp_cache_set_last_changed( self::CACHE_GROUP );
+		if ( wp_using_ext_object_cache() ) {
+			return;
+		}
+		// Two bumps within the same microsecond must still differ.
+		do {
+			$next = microtime();
+		} while ( $next === self::$version );
+		self::$version = $next;
+		// Imports bump once per event. Write at most once a second while they
+		// run, and the last value when the request ends.
+		$now = microtime( true );
+		if ( $now - self::$version_saved_at >= 1 ) {
+			self::save_version();
+			self::$version_saved_at = $now;
+		} elseif ( ! self::$version_unsaved ) {
+			self::$version_unsaved = true;
+			add_action( 'shutdown', array( self::class, 'save_version' ) );
+		}
+	}
+
+	/**
+	 * Stores the in-memory version. Hooked to shutdown when a bump was held back.
+	 */
+	public static function save_version(): void {
+		if ( null !== self::$version ) {
+			update_option( self::VERSION_OPTION, self::$version, true );
+		}
+		self::$version_unsaved = false;
+	}
+
+	/**
+	 * When the next published occurrence ends, as a timestamp: the moment an
+	 * "upcoming" list next changes without anyone editing anything.
+	 */
+	public static function next_end(): ?int {
+		global $wpdb;
+		$table = Installer::occurrences_table();
+		$end   = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(end_utc) FROM {$table} WHERE status = 'publish' AND end_utc >= %s", self::now() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		if ( ! $end ) {
+			return null;
+		}
+		// "Upcoming" compares with the time floored to the minute (now()), so an
+		// occurrence stays listed until the minute after the one it ends in.
+		$ts = strtotime( $end . ' UTC' );
+		return false === $ts ? null : $ts - ( $ts % MINUTE_IN_SECONDS ) + MINUTE_IN_SECONDS;
 	}
 
 	public static function max_duration(): int {
