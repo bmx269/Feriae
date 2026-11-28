@@ -193,10 +193,13 @@ final class Installer {
 			Occurrences\Sync::MAX_DURATION_OPTION,
 			Admin\AdminApp::REDIRECT_OPTION,
 			'feriae_module_versions',
+			Occurrences\Repository::VERSION_OPTION,
 		);
 		foreach ( $options as $option ) {
 			delete_option( $option );
 		}
+		// Cached calendars (CalendarView, sites without an object cache).
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_feriae\\_cal\\_%' OR option_name LIKE '\\_transient\\_timeout\\_feriae\\_cal\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		// Bundled module data, removed directly: uninstall.php runs after
 		// plugins_loaded with the plugin inactive, so Plugin::boot() never ran and

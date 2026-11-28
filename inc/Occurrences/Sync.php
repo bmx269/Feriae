@@ -64,6 +64,10 @@ final class Sync {
 		add_action( 'set_object_terms', array( Repository::class, 'bump_cache' ) );
 		add_action( 'saved_' . \Feriae\Content\PostTypes::CATEGORY, array( Repository::class, 'bump_cache' ) );
 		add_action( 'delete_' . \Feriae\Content\PostTypes::CATEGORY, array( Repository::class, 'bump_cache' ) );
+		// The colour is term meta, saved on its own by the colour picker (REST).
+		foreach ( array( 'added_term_meta', 'updated_term_meta', 'deleted_term_meta' ) as $hook ) {
+			add_action( $hook, array( $this, 'on_term_meta_change' ), 10, 3 );
+		}
 		add_action( 'save_post_' . \Feriae\Content\PostTypes::VENUE, array( Repository::class, 'bump_cache' ) );
 		add_action( 'save_post_' . \Feriae\Content\PostTypes::ORGANIZER, array( Repository::class, 'bump_cache' ) );
 		add_action( 'update_option_' . \Feriae\Settings::OPTION, array( Repository::class, 'bump_cache' ) );
@@ -71,6 +75,15 @@ final class Sync {
 		add_action( 'update_option_date_format', array( Repository::class, 'bump_cache' ) );
 		add_action( 'update_option_time_format', array( Repository::class, 'bump_cache' ) );
 		add_action( 'update_option_start_of_week', array( Repository::class, 'bump_cache' ) );
+	}
+
+	/**
+	 * @param int|int[] $meta_ids Meta id(s).
+	 */
+	public function on_term_meta_change( $meta_ids, int $term_id, string $key ): void {
+		if ( \Feriae\Frontend\CategoryColors::META_KEY === $key ) {
+			Repository::bump_cache();
+		}
 	}
 
 	public function register_rest_hooks(): void {

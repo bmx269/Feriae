@@ -29,6 +29,9 @@ final class CalendarView {
 
 	private static int $instance = 0;
 
+	/** Whether the calendar being rendered depends on the current time. See expires(). */
+	private static bool $moves_with_time = false;
+
 	/**
 	 * @param array<string, mixed> $attributes Block attributes.
 	 */
@@ -79,33 +82,67 @@ final class CalendarView {
 					// any non-calendar query args), so cached links match the request.
 					remove_query_arg( self::params() ),
 					get_locale(),
-					Repository::now(), // "Upcoming" and the today marker move with time.
+					// The today marker and default month or day. Entries also expire
+					// when an "upcoming" list next changes; see expires().
+					current_datetime()->format( 'Y-m-d' ),
 					feriae()->settings()->all(), // Default view, filters, default event color.
 				)
 			)
 		) . ':' . Repository::last_changed();
 
 		/**
-		 * Filters whether rendered calendar HTML is cached in the object cache.
-		 * Disable if you add per-user output (for example "you're going" badges).
+		 * Filters whether rendered calendar HTML is cached: in the object cache
+		 * when the site has a persistent one, otherwise in transients. Edits to
+		 * events, venues, organizers, categories, or settings make old entries
+		 * unreachable. Disable if you add per-user output (for example "you're
+		 * going" badges).
 		 *
 		 * @param bool  $cache      Whether to cache.
 		 * @param array $attributes Block attributes.
 		 */
 		// Never share a settings preview: it carries the admin's preview nonce.
 		$use_cache = ! Appearance::previewing() && apply_filters( 'feriae/calendar/cache', true, $this->attributes );
+		// Without an object cache, entries are database rows: don't store one per
+		// free-text search, which anyone can vary endlessly.
+		$persistent = wp_using_ext_object_cache();
+		if ( ! $persistent && '' !== trim( (string) ( $params['feriae_s'] ?? '' ) ) ) {
+			$use_cache = false;
+		}
 		if ( $use_cache ) {
-			$html = wp_cache_get( $key, Repository::CACHE_GROUP );
+			$html = $persistent ? wp_cache_get( $key, Repository::CACHE_GROUP ) : get_transient( self::transient( $key ) );
 			if ( is_string( $html ) ) {
 				return $html;
 			}
 		}
 
-		$html = $this->render_uncached();
+		self::$moves_with_time = false;
+		$html                  = $this->render_uncached();
 		if ( $use_cache ) {
-			wp_cache_set( $key, $html, Repository::CACHE_GROUP, HOUR_IN_SECONDS );
+			$ttl = self::expires() - time();
+			if ( $persistent ) {
+				wp_cache_set( $key, $html, Repository::CACHE_GROUP, $ttl );
+			} else {
+				set_transient( self::transient( $key ), $html, $ttl );
+			}
 		}
 		return $html;
+	}
+
+	private static function transient( string $key ): string {
+		return 'feriae_cal_' . md5( $key );
+	}
+
+	/**
+	 * When a rendered calendar goes stale on its own, without an edit: at
+	 * midnight (the today marker), or for lists, when a listed occurrence ends
+	 * and moves from "upcoming" to past.
+	 */
+	private static function expires(): int {
+		$until = current_datetime()->setTime( 0, 0 )->modify( '+1 day' )->getTimestamp();
+		if ( self::$moves_with_time ) {
+			$until = min( $until, Repository::next_end() ?? $until );
+		}
+		return max( time() + 1, $until );
 	}
 
 	private function render_uncached(): string {
@@ -604,6 +641,8 @@ final class CalendarView {
 	 * @param array<string, mixed> $state View state.
 	 */
 	public static function render_list( CalendarView $view, array $state ): string {
+		// Upcoming and past lists change as occurrences end.
+		self::$moves_with_time = true;
 		$per_page = (int) ( $view->attributes['perPage'] ?? 0 ) ?: (int) feriae()->settings()->get( 'per_page' );
 		$args     = self::query_filters( $state ) + array(
 			'per_page'     => $per_page,
