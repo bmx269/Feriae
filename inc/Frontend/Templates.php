@@ -104,6 +104,13 @@ final class Templates {
 			'title'       => __( 'Single Event', 'feriae' ),
 			'description' => __( 'Displays a single event of any event post type.', 'feriae' ),
 		);
+		// Template resolution reads this list on every front-end request, only
+		// for titles nobody sees there. The per-category entries cost a terms
+		// query, so add them where templates are listed: the Site Editor (admin
+		// and REST).
+		if ( ! is_admin() && ! wp_is_serving_rest_request() ) {
+			return $types;
+		}
 		$terms = get_terms(
 			array(
 				'taxonomy'   => PostTypes::CATEGORY,

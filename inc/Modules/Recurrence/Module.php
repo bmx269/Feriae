@@ -46,7 +46,7 @@ final class Module extends AbstractModule {
 	}
 
 	public function install(): void {
-		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+		\Feriae\Installer::request_flush();
 	}
 
 	public function boot(): void {

@@ -63,27 +63,36 @@ final class CategoryColors {
 	}
 
 	/**
+	 * Categories with events, by name, their meta loaded in the same pass.
+	 * The calendar's filter and legend both read this one list: the same
+	 * arguments make the second call a cache hit instead of another query.
+	 *
+	 * @return \WP_Term[]
+	 */
+	public static function terms(): array {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => PostTypes::CATEGORY,
+				'hide_empty' => true,
+				'orderby'    => 'name',
+			)
+		);
+		return is_array( $terms ) ? $terms : array();
+	}
+
+	/**
 	 * Categories that have a colour, for the legend.
 	 *
 	 * @param int[] $limit_to Term ids to restrict to; empty for all.
 	 * @return \WP_Term[]
 	 */
 	public static function legend_terms( array $limit_to = array() ): array {
-		$terms = get_terms(
-			array(
-				'taxonomy'   => PostTypes::CATEGORY,
-				'hide_empty' => true,
-				'include'    => $limit_to,
-				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- small term set.
-					array(
-						'key'     => self::META_KEY,
-						'value'   => '',
-						'compare' => '!=',
-					),
-				),
+		return array_values(
+			array_filter(
+				self::terms(),
+				static fn( \WP_Term $term ) => ( ! $limit_to || in_array( $term->term_id, $limit_to, true ) ) && '' !== self::color( $term->term_id )
 			)
 		);
-		return is_array( $terms ) ? $terms : array();
 	}
 
 	/**

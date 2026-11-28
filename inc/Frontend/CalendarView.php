@@ -703,6 +703,7 @@ final class CalendarView {
 					'ends_before' => Repository::now(),
 					'per_page'    => 1,
 					'count'       => false,
+					'prime'       => false, // Only asks whether one exists; nothing renders it.
 				) + $probe
 			);
 			$prev  = $past['items'] ? self::list_params( true, 1 ) : null;
@@ -1194,26 +1195,15 @@ final class CalendarView {
 	private function filters( array $state ): string {
 		$id      = 'feriae-filters-' . self::$instance;
 		$allowed = array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) );
-		$terms   = get_terms(
-			array(
-				'taxonomy'   => \Feriae\Content\PostTypes::CATEGORY,
-				'hide_empty' => true,
-				'orderby'    => 'name',
-			)
-		);
-		$terms   = is_array( $terms ) ? $terms : array();
-		if ( $allowed ) {
+		$options = Appearance::filters();
+		$terms   = $options['category'] ? CategoryColors::terms() : array();
+		if ( $allowed && $terms ) {
 			$terms = array_values(
 				array_filter(
 					$terms,
 					static fn( \WP_Term $t ) => (bool) array_intersect( array_merge( array( $t->term_id ), get_ancestors( $t->term_id, \Feriae\Content\PostTypes::CATEGORY, 'taxonomy' ) ), $allowed )
 				)
 			);
-		}
-
-		$options = Appearance::filters();
-		if ( ! $options['category'] ) {
-			$terms = array();
 		}
 
 		$html  = sprintf(

@@ -180,7 +180,7 @@ final class PostTypes {
 	public function flush_on_change( mixed $old_value, mixed $value ): void {
 		foreach ( array( 'events_slug', 'single_slug', 'register_event_type' ) as $key ) {
 			if ( ( $old_value[ $key ] ?? null ) !== ( $value[ $key ] ?? null ) ) {
-				update_option( Installer::FLUSH_OPTION, 1 );
+				Installer::request_flush();
 				return;
 			}
 		}

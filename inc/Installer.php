@@ -48,7 +48,7 @@ final class Installer {
 
 	public static function activate(): void {
 		self::install_schema();
-		update_option( self::FLUSH_OPTION, 1 );
+		self::request_flush();
 		update_option( Admin\AdminApp::REDIRECT_OPTION, 1 );
 	}
 
@@ -71,9 +71,22 @@ final class Installer {
 	 * Flushes after post types are registered (priority 99), never during activation,
 	 * because the CPTs do not exist yet when the activation hook runs.
 	 */
+	/**
+	 * Flushes rewrite rules on the next request's init, once rules from every
+	 * module are registered.
+	 */
+	public static function request_flush(): void {
+		update_option( self::FLUSH_OPTION, '1', true );
+	}
+
 	public static function maybe_flush_rewrite_rules(): void {
-		if ( get_option( self::FLUSH_OPTION ) ) {
-			delete_option( self::FLUSH_OPTION );
+		// Kept as an autoloaded '0' rather than deleted: WordPress queries the
+		// database for a missing option on every request.
+		$flag = get_option( self::FLUSH_OPTION, null );
+		if ( null === $flag ) {
+			add_option( self::FLUSH_OPTION, '0', '', true );
+		} elseif ( $flag ) {
+			update_option( self::FLUSH_OPTION, '0', true );
 			flush_rewrite_rules();
 		}
 	}

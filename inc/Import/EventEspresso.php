@@ -257,7 +257,7 @@ final class EventEspresso implements Source {
 		$sync->resume();
 		$this->step( 'Rebuilding occurrences' );
 		$this->report['occurrences'] = $sync->rebuild_all();
-		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+		\Feriae\Installer::request_flush();
 
 		$this->report['not imported'] = array(
 			'taxes, discounts, and surcharges (ticket prices are EE\'s final pre-tax prices)',
@@ -348,7 +348,7 @@ final class EventEspresso implements Source {
 			$wpdb->query( 'DELETE FROM ' . \Feriae\Installer::occurrences_table() . ' WHERE event_id IN (' . implode( ',', $chunk ) . ')' );
 		}
 		// phpcs:enable
-		update_option( \Feriae\Installer::FLUSH_OPTION, 1 );
+		\Feriae\Installer::request_flush();
 		return $out;
 	}
 

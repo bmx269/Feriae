@@ -70,6 +70,14 @@ We report queries, database time, and peak memory because they held steady from 
 
 Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colors, and has 97 events.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/tec-dark.svg">
+  <img alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page: 23% fewer queries, 19% less database time, and 29% less memory in total." src="docs/performance/tec-light.svg">
+</picture>
+
+<details>
+<summary>The numbers</summary>
+
 | Page | Queries (TEC → Feriae) | DB time | Peak memory |
 | --- | --- | --- | --- |
 | Month view | 226 → 171 (−24%) | 32.5 → 22.9 ms | 24.6 → 16.8 MB |
@@ -79,11 +87,23 @@ Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colo
 | Single event | 194 → 166 (−14%) | 24.5 → 23.7 ms | 22.2 → 16.8 MB |
 | iCal feed | 66 → 55 (−17%) | 9.3 → 8.0 ms | 19.1 → 14.3 MB |
 
+</details>
+
 TEC also slows pages that show no events. On the home page, against the same site with no events plugin, TEC added 43 queries and 7.4 MB. Feriae added 3 queries and 0.6 MB.
 
 ### Event Espresso
 
 Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 registrations, and 5,114 orders. The Events Calendar stays active in both runs because the site also uses it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/ee-dark.svg">
+  <img alt="Line charts of queries, database time, and peak memory on four pages. Feriae uses less database time and memory on every page, and fewer queries on all but the orders screen, which loads 50 rows to Event Espresso's 10." src="docs/performance/ee-light.svg">
+</picture>
+
+Feriae's attendee and order screens load the page, then fetch rows over REST. The chart adds the two requests together; the table shows them separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50, which is why its orders screen runs more queries in total.
+
+<details>
+<summary>The numbers</summary>
 
 | Page | Queries (EE → Feriae) | DB time | Peak memory |
 | --- | --- | --- | --- |
@@ -92,7 +112,7 @@ Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 regi
 | Admin: registrations / attendees | 639 → 302 + 157 | 169.6 → 48.1 + 24.4 ms | 45.5 → 39.2 MB |
 | Admin: transactions / orders | 411 → 302 + 140 | 144.2 → 48.2 + 20.6 ms | 42.9 → 39.2 MB |
 
-Feriae's attendee and order screens load the page, then fetch rows over REST. The table shows the two requests separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50.
+</details>
 
 On an admin screen unrelated to events (the Posts list), Event Espresso added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
 
