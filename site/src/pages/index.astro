@@ -1,0 +1,355 @@
+---
+/**
+ * The landing page. Everything it claims is stated in the plugin's README and
+ * readme.txt; keep them in step.
+ */
+import { Image } from 'astro:assets';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/fraunces';
+import '../styles/landing.css';
+import mark from '../assets/mark.svg';
+import month from '../assets/screenshots/screenshot-1.png';
+import single from '../assets/screenshots/screenshot-2.png';
+import editor from '../assets/screenshots/screenshot-4.png';
+import wizard from '../assets/screenshots/screenshot-5.png';
+import rsvp from '../assets/screenshots/screenshot-7.png';
+import tickets from '../assets/screenshots/screenshot-8.png';
+import waitlist from '../assets/screenshots/screenshot-9.png';
+import popup from '../assets/screenshots/screenshot-10.png';
+import themed from '../assets/screenshots/screenshot-12.png';
+import appearance from '../assets/screenshots/screenshot-14.png';
+import tecLight from '../assets/performance/tec-light.svg';
+import tecDark from '../assets/performance/tec-dark.svg';
+
+const base = import.meta.env.BASE_URL;
+const docs = `${ base }docs/getting-started/installation/`;
+const demo =
+	'https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json';
+const github = 'https://github.com/bmx269/Feriae';
+const title = 'Feriae: open-source events for WordPress';
+const description =
+	'Calendar, RSVP, and tickets for WordPress in one free plugin. Move over from The Events Calendar or Event Espresso and keep your links.';
+const social = new URL( `${ base }social.png`, Astro.site ).href;
+
+const included = [
+	[ 'Month, week, day, and list views', 'Server-rendered links that work without JavaScript, and an agenda on phones.' ],
+	[ 'Recurring events', 'Daily to yearly rules, skipped and extra dates, and editing one date or the rest of a series.' ],
+	[ 'Filters and search', 'By category, attribute such as audience, and day of the week, as a menu or inline buttons.' ],
+	[ 'RSVP', 'Capacity, guests, deadlines, and a "not going" option. Works on cached pages.' ],
+	[ 'Tickets', 'Several types per event. Pay at the door, Stripe, or PayPal, with no platform fees.' ],
+	[ 'Waitlists', 'A full event takes names and confirms them when a place frees up.' ],
+	[ 'Attendee questions', 'Ten field types and consent boxes, per RSVP or ticket type, with answers in the CSV.' ],
+	[ 'Passes and check-in', 'A QR pass per person, and a door screen for phones, cameras, and handheld scanners.' ],
+	[ 'Calendar import', 'Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync. No API keys.' ],
+	[ 'Series', 'Group events under a series page, with series passes.' ],
+	[ 'Cancelled and postponed', 'Mark an event or one date, with a note. Bookings close and listings say so.' ],
+	[ 'Privacy tools', "Attendee data in WordPress's personal data export and erase." ],
+];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{ title }</title>
+		<meta name="description" content={ description } />
+		<link rel="icon" href={ `${ base }favicon.svg` } type="image/svg+xml" />
+		<link rel="canonical" href={ new URL( base, Astro.site ).href } />
+		<meta property="og:title" content={ title } />
+		<meta property="og:description" content={ description } />
+		<meta property="og:image" content={ social } />
+		<meta property="og:type" content="website" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<script is:inline>
+			// Same key and values as Starlight's theme picker, so the docs and this page agree.
+			( () => {
+				let stored = '';
+				try {
+					stored = localStorage.getItem( 'starlight-theme' ) || '';
+				} catch {}
+				const dark = matchMedia( '(prefers-color-scheme: dark)' ).matches;
+				document.documentElement.dataset.theme =
+					stored === 'light' || stored === 'dark' ? stored : dark ? 'dark' : 'light';
+			} )();
+		</script>
+	</head>
+	<body>
+		<a class="skip" href="#main">Skip to content</a>
+		<header class="bar">
+			<div class="wrap bar__inner">
+				<a class="brand" href={ base }>
+					<Image src={ mark } alt="" width={ 32 } height={ 32 } />
+					<span>Feriae</span>
+				</a>
+				<nav aria-label="Main">
+					<a href="#features">Features</a>
+					<a href="#performance">Performance</a>
+					<a href={ docs }>Docs</a>
+					<a href={ github }>GitHub</a>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main">
+			<section class="hero">
+				<div class="wrap hero__inner">
+					<div class="hero__copy">
+						<p class="kicker">Calendar <span>·</span> RSVP <span>·</span> Tickets</p>
+						<h1>Events for WordPress, with no Pro version.</h1>
+						<p class="lede">
+							Feriae is a free, open-source events plugin. The calendar is the core; RSVP,
+							tickets, recurring events, and calendar import are modules you switch on.
+						</p>
+						<div class="actions">
+							<a class="button button--light" href={ demo }>Try the live demo</a>
+							<a class="button button--ghost" href={ docs }>Read the docs</a>
+						</div>
+						<p class="fine">
+							The demo runs WordPress in your browser, with sample events. Nothing to install.
+						</p>
+					</div>
+					<figure class="hero__shot">
+						<Image
+							src={ month }
+							alt="A month calendar with coloured events on a desktop, and the same calendar as an agenda list on a phone."
+							widths={ [ 640, 960, 1280 ] }
+							sizes="(min-width: 960px) 620px, 100vw"
+							loading="eager"
+						/>
+					</figure>
+				</div>
+			</section>
+
+			<section class="facts" aria-label="At a glance">
+				<div class="wrap facts__grid">
+					<p><strong>26%</strong> fewer queries than The Events Calendar Pro on a real site</p>
+					<p><strong>0</strong> queries added to a home page with no events (The Events Calendar added 43)</p>
+					<p><strong>0%</strong> platform fees on tickets</p>
+					<p><strong>GPL</strong> licensed, every feature included</p>
+				</div>
+			</section>
+
+			<section id="features" class="feature">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>A calendar people can read</h2>
+						<p>
+							Month, week, day, and list views, with category colours and multi-day events drawn
+							as one bar. On a phone the month becomes an agenda.
+						</p>
+						<p>
+							Click an event and a popup shows what a calendar app would: date, place, organizer,
+							cost, description, and the RSVP or ticket button. You pick the details and their order.
+						</p>
+						<a class="more" href={ `${ base }docs/calendar/views/` }>Calendar views</a>
+					</div>
+					<Image
+						class="shot"
+						src={ popup }
+						alt="An event popup over the month calendar, listing date, place, organizer, cost, description, a registration button, and calendar links."
+						widths={ [ 640, 960 ] }
+						sizes="(min-width: 960px) 560px, 100vw"
+					/>
+				</div>
+			</section>
+
+			<section class="feature feature--flip">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>Match your theme without writing CSS</h2>
+						<p>
+							Events → Settings → Appearance covers colours, borders and grid lines, shapes, text
+							sizes, the popup, the list style, and the filter bar. A live preview shows each change
+							before you save. Anything you leave alone follows your theme.
+						</p>
+						<p>
+							Blocks inherit theme.json, templates are editable in the Site Editor, and classic
+							themes get fallbacks.
+						</p>
+						<a class="more" href={ `${ base }docs/calendar/appearance/` }>Appearance settings</a>
+					</div>
+					<div class="pair">
+						<Image
+							class="shot"
+							src={ appearance }
+							alt="Appearance settings beside a live preview of the calendar."
+							widths={ [ 640, 960 ] }
+							sizes="(min-width: 960px) 560px, 100vw"
+						/>
+						<Image
+							class="shot shot--small"
+							src={ themed }
+							alt="The month calendar themed with an accent colour, shaded days, and filters shown as buttons."
+							widths={ [ 480, 720 ] }
+							sizes="(min-width: 960px) 300px, 60vw"
+						/>
+					</div>
+				</div>
+			</section>
+
+			<section class="feature">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>RSVP and tickets on the same page</h2>
+						<p>
+							Take free RSVPs with capacity limits and guests, or sell several ticket types, each
+							with its own price, capacity, and sales end date. Paying at the door, Stripe, and PayPal are built in,
+							and Feriae takes no cut.
+						</p>
+						<p>
+							When an event fills up it offers a waitlist and confirms people as places free up.
+							Everyone gets a pass with a QR code, and the check-in screen works on a phone.
+						</p>
+						<a class="more" href={ `${ base }docs/registration/tickets-and-payments/` }>Tickets and payments</a>
+					</div>
+					<div class="stack">
+						<Image class="shot" src={ rsvp } alt="An RSVP form showing places left, a guests field, and a not going option." widths={ [ 480, 720 ] } sizes="(min-width: 960px) 360px, 80vw" />
+						<Image class="shot" src={ tickets } alt="Ticket types on an event page with prices and quantities." widths={ [ 480, 720 ] } sizes="(min-width: 960px) 360px, 80vw" />
+						<Image class="shot" src={ waitlist } alt="A full event offering its waitlist." widths={ [ 480, 720 ] } sizes="(min-width: 960px) 360px, 80vw" />
+					</div>
+				</div>
+			</section>
+
+			<section class="feature feature--flip">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>Move over and keep your links</h2>
+						<p>
+							The setup wizard finds The Events Calendar (with or without Pro, version 6 or older)
+							and Event Espresso. Feriae converts their events, venues, tickets, orders, attendees,
+							and answers in place, so existing URLs keep working.
+						</p>
+						<p>
+							Check the result, and undo it if something looks wrong. The same import runs from
+							WP-CLI for large sites.
+						</p>
+						<a class="more" href={ `${ base }docs/migrate/the-events-calendar/` }>Moving from The Events Calendar</a>
+					</div>
+					<Image
+						class="shot"
+						src={ wizard }
+						alt="The setup wizard asking whether events get their own post type, use existing post types, or both."
+						widths={ [ 640, 960 ] }
+						sizes="(min-width: 960px) 560px, 100vw"
+					/>
+				</div>
+			</section>
+
+			<section class="feature">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>Events on the post types you already have</h2>
+						<p>
+							Use a dedicated Events post type, add event dates to your existing posts or pages, or
+							both. Existing posts are never changed.
+						</p>
+						<p>
+							Edit events in the block editor, with the event fields in the sidebar, or in the classic
+							editor with the same fields in a box.
+						</p>
+						<a class="more" href={ `${ base }docs/events/creating-events/` }>Creating events</a>
+					</div>
+					<div class="pair">
+						<Image class="shot" src={ editor } alt="The event panel in the block editor sidebar: dates, timezone, venue, organizers, and cost." widths={ [ 640, 960 ] } sizes="(min-width: 960px) 560px, 100vw" />
+						<Image class="shot shot--small" src={ single } alt="An event page with date, venue, organizer, cost, and add to calendar links." widths={ [ 480, 720 ] } sizes="(min-width: 960px) 300px, 60vw" />
+					</div>
+				</div>
+			</section>
+
+			<section class="included">
+				<div class="wrap">
+					<h2>All of it is in the free plugin</h2>
+					<p class="lede">
+						There is no Pro version. Features that other events plugins sell as add-ons are modules
+						here, and you switch them on under Events → Settings → Modules.
+					</p>
+					<ul class="grid">
+						{ included.map( ( [ name, text ] ) => (
+							<li>
+								<h3>{ name }</h3>
+								<p>{ text }</p>
+							</li>
+						) ) }
+					</ul>
+				</div>
+			</section>
+
+			<section id="performance" class="perf">
+				<div class="wrap perf__inner">
+					<div class="perf__copy">
+						<h2>Fast on a real site, and at 5,000 events</h2>
+						<p>
+							We measured Feriae against The Events Calendar Pro on a real site with 97 events,
+							before and after moving its events over. Across six pages Feriae ran 26% fewer queries,
+							spent 23% less time in the database, and used 30% less memory.
+						</p>
+						<p>
+							Listings read one indexed table and load what they show in a fixed number of queries.
+							With 5,000 events a month view costs 2 more queries than a plain page, and a test fails
+							the build if that number grows with the event count.
+						</p>
+						<a class="more" href={ `${ base }performance/` }>How we measured</a>
+					</div>
+					<figure class="chart">
+						<Image class="chart-light" src={ tecLight } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page." />
+						<Image class="chart-dark" src={ tecDark } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page." />
+					</figure>
+				</div>
+			</section>
+
+			<section class="devs">
+				<div class="wrap devs__inner">
+					<div>
+						<h2>Built to be extended</h2>
+						<p>
+							PHP functions and hooks, a module registry, REST routes, the Abilities API, Block
+							Bindings, editor SlotFills, and WP-CLI commands. The calendar works without
+							JavaScript and upgrades through the Interactivity API.
+						</p>
+						<a class="more" href={ `${ base }docs/developers/overview/` }>Developer docs</a>
+					</div>
+					<pre><code>{ `// The next five events in category 12.
+foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occurrence ) {
+	echo esc_html(
+		get_the_title( $occurrence->event_id ) . ': ' . feriae_format_range( $occurrence )
+	);
+}` }</code></pre>
+				</div>
+			</section>
+
+			<section class="name">
+				<div class="wrap name__inner">
+					<p class="say">FAIR-ee-eye</p>
+					<p>
+						In ancient Rome, <em>feriae</em> were the days set aside for festivals and public
+						gatherings, when ordinary business paused and people came together. The word is the
+						root of the English "fair" and the Spanish <em>feria</em>.
+					</p>
+				</div>
+			</section>
+
+			<section class="cta">
+				<div class="wrap">
+					<h2>See it with your own events</h2>
+					<p>Requires WordPress 7.1 or later and PHP 8.2 or later.</p>
+					<div class="actions">
+						<a class="button button--light" href={ demo }>Try the live demo</a>
+						<a class="button button--ghost" href={ docs }>Install Feriae</a>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer class="foot">
+			<div class="wrap foot__inner">
+				<p>Feriae is free software, licensed GPLv2 or later.</p>
+				<nav aria-label="Footer">
+					<a href={ docs }>Docs</a>
+					<a href={ github }>GitHub</a>
+					<a href={ `${ github }/issues` }>Report an issue</a>
+				</nav>
+			</div>
+		</footer>
+	</body>
+</html>

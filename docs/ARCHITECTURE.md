@@ -121,10 +121,11 @@ How the plugin gets there:
 1. **Indexed single-table reads.** Listings filter on `status`/`post_type` copied into `feriae_occurrences`, so there's no join to `wp_posts` (it's joined only for keyword search).
 2. **Bounded range scans.** "Overlaps the month" would otherwise scan all history. `Sync` tracks the longest occurrence duration, so a month query is `start_local BETWEEN (from − max_duration) AND to`, about a month of index entries.
 3. **Batch priming.** `Repository::prime()` loads event posts, meta, terms, category term meta, venues, organizers, and (optionally) featured images in a fixed number of queries. Rendering N events costs O(1) queries.
-4. **Two cache layers, object cache only.**
+4. **Two cache layers.**
    - Query results, and the rendered calendar HTML, are cached under a last-changed key.
    - The key is bumped on any change that affects output: schedule, title, status, categories, colours, venue or organizer edits, display settings, modules, date/time format, start of week.
-   - There are no transients and nothing autoloaded except small options.
+   - Query results live in the object cache only. Rendered calendars also go to the object cache when it is persistent; without one they are kept in `feriae_cal_*` transients, and the version is a small autoloaded option (`feriae_cache_version`) so later requests can find them. Entries expire at local midnight, and list views at the minute after the next listed event ends. Searches are not stored without an object cache.
+   - Nothing else is autoloaded except small options.
 5. **No wasted work.**
    - The archive's main `WP_Query` is short-circuited, since the calendar block runs its own query.
    - `COUNT(*)` only runs for paginated views.
