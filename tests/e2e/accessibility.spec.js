@@ -10,6 +10,10 @@ const { rest } = require( './helpers' );
 const TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 
 async function scan( page, include ) {
+	// DataViews dims a list while it reloads; scan it once settled.
+	await expect(
+		page.locator( '.dataviews-wrapper .is-refreshing' )
+	).toHaveCount( 0 );
 	const builder = new AxeBuilder( { page } ).withTags( TAGS );
 	for ( const selector of include ) {
 		builder.include( selector );
