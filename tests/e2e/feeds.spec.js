@@ -72,6 +72,10 @@ test.describe( 'Calendar import', () => {
 		await page.getByRole( 'button', { name: 'Import file' } ).click();
 		await expect( status ).toContainText( '2 unchanged' );
 
+		// The list reloads after an import and is dimmed until it has; scan the settled page.
+		await expect(
+			page.locator( '.feriae-feeds .is-refreshing' )
+		).toHaveCount( 0 );
 		const { violations } = await scan( page );
 		expect( violations.map( ( v ) => v.id ) ).toEqual( [] );
 

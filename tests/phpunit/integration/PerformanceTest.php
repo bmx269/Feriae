@@ -69,11 +69,17 @@ final class PerformanceTest extends TestCase {
 
 	/**
 	 * Clears caches so each measurement starts cold, as a real request would.
+	 *
+	 * Autoloaded options are loaded again before measuring, because WordPress
+	 * loads them while booting every request. Without that, whether the
+	 * measurement paid for them depended on timing: bump_cache() saves the
+	 * version at once (which loads them) or holds it to shutdown (which does not).
 	 */
 	private function cold(): void {
 		wp_cache_flush();
 		feriae()->occurrences()->forget_all();
 		Repository::bump_cache();
+		wp_load_alloptions();
 	}
 
 	private function cost( int $events, callable $render ): int {
