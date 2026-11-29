@@ -1,0 +1,52 @@
+---
+title: Performance
+description: How Feriae compares with The Events Calendar Pro and Event Espresso on two real sites, and how it stays fast at 5,000 events.
+---
+
+import Chart from '../../components/Chart.astro';
+
+We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that the plugin's [benchmark tools](https://github.com/bmx269/Feriae/tree/main/dev/bench) add. After the warm-ups, each plugin's own caches are filled; Feriae's calendar pages come from its stored calendar HTML, which an edit replaces on the next request.
+
+We report queries, database time, and peak memory because they held steady from run to run. Total PHP time didn't: on both sites the other plugins (40 and 37 of them) take most of each request, and the same page varied by up to 250 ms between runs.
+
+## The Events Calendar Pro
+
+Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colors, and has 97 events.
+
+<Chart name="tec" alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page: 26% fewer queries, 23% less database time, and 30% less memory in total." />
+
+| Page | Queries (TEC → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Month view | 226 → 161 (−29%) | 32.5 → 23.1 ms | 24.6 → 16.7 MB |
+| Next month | 214 → 161 (−25%) | 29.8 → 23.4 ms | 24.1 → 16.7 MB |
+| List view | 228 → 161 (−29%) | 31.6 → 23.6 ms | 24.9 → 16.7 MB |
+| Category filter | 242 → 161 (−33%) | 32.0 → 22.5 ms | 24.4 → 16.7 MB |
+| Single event | 194 → 164 (−15%) | 24.5 → 22.9 ms | 22.2 → 16.8 MB |
+| iCal feed | 66 → 53 (−20%) | 9.3 → 8.0 ms | 19.1 → 14.3 MB |
+
+TEC also slows pages that show no events. On the home page, against the same site with no events plugin, TEC added 43 queries and 7.4 MB. Feriae added no queries and 0.6 MB.
+
+## Event Espresso
+
+Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 registrations, and 5,114 orders. The Events Calendar stays active in both runs because the site also uses it.
+
+<Chart name="ee" alt="Line charts of queries, database time, and peak memory on four pages. Feriae uses less database time and memory on every page, and fewer queries on all but the orders screen, which loads 50 rows to Event Espresso's 10." />
+
+Feriae's attendee and order screens load the page, then fetch rows over REST. The chart adds the two requests together; the table shows them separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50, which is why its orders screen runs more queries in total.
+
+| Page | Queries (EE → Feriae) | DB time | Peak memory |
+| --- | --- | --- | --- |
+| Event page with tickets | 463 → 372 (−20%) | 107.9 → 89.1 ms | 46.8 → 42.1 MB |
+| Admin: events list | 512 → 331 (−35%) | 113.6 → 54.0 ms | 44.9 → 40.0 MB |
+| Admin: registrations / attendees | 639 → 302 + 156 | 169.6 → 47.7 + 25.4 ms | 45.5 → 39.2 MB |
+| Admin: transactions / orders | 411 → 302 + 139 | 144.2 → 48.2 + 19.4 ms | 42.9 → 39.2 MB |
+
+On an admin screen unrelated to events (the Posts list), Event Espresso added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
+
+## At scale
+
+Two real sites only show so much. `npm run bench` starts WordPress Playground with 5,000 generated events. There a month view costs 2 more queries than a plain page, because listings read one indexed table and batch-load what they render. A test in the plugin's suite, `PerformanceTest`, fails the build if a view's query count grows with the number of events.
+
+## Measure your own site
+
+The Events Calendar and Event Espresso were measured on 2026-11-27, Feriae on 2026-11-28, with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow the [benchmark instructions](https://github.com/bmx269/Feriae/blob/main/dev/bench/README.md) before and after an import.

@@ -6,6 +6,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 
 **[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and opens on the calendar. You're logged in as admin, so you can try the setup wizard (**Events → Settings → Run setup wizard**) and the editor too.
 
+- **Website and docs:** [bmx269.github.io/Feriae](https://bmx269.github.io/Feriae/)
 - **Requires:** WordPress 7.1+, PHP 8.2+ (tested up to 7.2)
 - **License:** GPLv2 or later
 - **Status:** in development. The demo is rebuilt from `main` on every push.
@@ -185,6 +186,7 @@ wp feriae generate --count=5000   # load-test data; never on production
 
 ## Documentation
 
+- [User and developer docs](https://bmx269.github.io/Feriae/docs/), built from [site/](site/) (Astro Starlight; `cd site && npm install && npm run dev`)
 - [Architecture](docs/ARCHITECTURE.md): data model, performance contract, extension APIs
 - [Roadmap](docs/ROADMAP.md)
 - Research: [TEC support forum pain points](docs/research/tec-support-forum.md), [TEC data model](docs/research/tec-data-model.md), [Event Tickets data model](docs/research/event-tickets-data-model.md)

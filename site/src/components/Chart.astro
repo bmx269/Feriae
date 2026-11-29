@@ -1,0 +1,22 @@
+---
+/**
+ * A README performance chart, in the drawing that matches the page theme.
+ */
+import { Image } from 'astro:assets';
+import tecLight from '../assets/performance/tec-light.svg';
+import tecDark from '../assets/performance/tec-dark.svg';
+import eeLight from '../assets/performance/ee-light.svg';
+import eeDark from '../assets/performance/ee-dark.svg';
+
+interface Props {
+	name: 'tec' | 'ee';
+	alt: string;
+}
+const { name, alt } = Astro.props;
+const [ light, dark ] = name === 'tec' ? [ tecLight, tecDark ] : [ eeLight, eeDark ];
+---
+
+<figure class="chart not-content">
+	<Image class="chart-light" src={ light } alt={ alt } />
+	<Image class="chart-dark" src={ dark } alt={ alt } />
+</figure>
