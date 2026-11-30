@@ -5,6 +5,10 @@ sidebar:
   order: 2
 ---
 
+:::note[Feriae Migrate]
+Moving a site needs **Feriae Migrate**, a paid add-on that funds Feriae's development. Feriae itself, with every events feature, stays free. [About Feriae Migrate](/Feriae/migrate/).
+:::
+
 Feriae converts an Event Espresso (EE) 4 or 5 site in place, the same way it converts [The Events Calendar](/Feriae/docs/migrate/the-events-calendar/). It reads what the site has from EE's tables, so it works whether or not EE is still active.
 
 Back up the database before you start. The import can be undone, but a backup is the only full guarantee.

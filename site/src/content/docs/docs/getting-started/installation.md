@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Feriae is a single WordPress plugin. The calendar is the core, and features such as RSVP, tickets, and recurring events are modules you switch on later. Nothing is sold separately.
+Feriae is a single WordPress plugin. The calendar is the core, and features such as RSVP, tickets, and recurring events are modules you switch on later, all free. The one paid product is [Feriae Migrate](/Feriae/migrate/), an add-on that moves existing sites from The Events Calendar or Event Espresso.
 
 ## Requirements
 

@@ -133,45 +133,4 @@ final class AttributesTest extends TestCase {
 		$this->assertStringNotContainsString( 'Wed kids', $html );
 		$this->assertStringNotContainsString( 'Sat adults', $html );
 	}
-
-	public function test_tec_pro_additional_fields_import(): void {
-		update_option(
-			'tribe_events_calendar_options',
-			array(
-				'custom-fields' => array(
-					4 => array(
-						'name'   => '_ecp_custom_4',
-						'label'  => 'Format',
-						'type'   => 'checkbox',
-						'values' => "In person\r\nOnline",
-					),
-					5 => array(
-						'name'  => '_ecp_custom_5',
-						'label' => 'Bring',
-						'type'  => 'text',
-					),
-				),
-			)
-		);
-		$id = $this->dated( 'Imported', '2030-05-11 10:00:00' );
-		update_post_meta( $id, '_feriae_source_tec', 'tribe_events' );
-		update_post_meta( $id, '_ecp_custom_4', 'In person|Online' );
-		update_post_meta( $id, '_ecp_custom_5', 'A library card' );
-
-		$importer = new \Feriae\Import\Tec();
-		( new \ReflectionMethod( $importer, 'additional_fields' ) )->invoke( $importer );
-
-		$this->assertTrue( taxonomy_exists( 'feriae_format' ) );
-		$this->assertSame( array( 'In person', 'Online' ), wp_get_object_terms( $id, 'feriae_format', array( 'fields' => 'names', 'orderby' => 'term_id' ) ) );
-		$this->assertSame(
-			array(
-				array(
-					'label' => 'Bring',
-					'value' => 'A library card',
-				),
-			),
-			get_post_meta( $id, '_feriae_details', true )
-		);
-		$this->assertContains( 'Format', array_column( feriae()->settings()->get( 'attributes' ), 'label' ) );
-	}
 }

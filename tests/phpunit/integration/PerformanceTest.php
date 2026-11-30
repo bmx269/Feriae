@@ -221,30 +221,6 @@ final class PerformanceTest extends TestCase {
 	}
 
 	/**
-	 * The import notice runs on every admin screen while another plugin's
-	 * events wait, so it must not profile the source (a dozen counts over its
-	 * tables plus reading every plugin's headers).
-	 */
-	public function test_import_notice_is_cheap_on_every_admin_screen(): void {
-		self::factory()->post->create( array( 'post_type' => 'tribe_events' ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		set_current_screen( 'dashboard' );
-		$notice = new \Feriae\Import\ImportAdmin();
-
-		$html    = '';
-		$queries = $this->count_queries(
-			static function () use ( $notice, &$html ): void {
-				ob_start();
-				$notice->notice();
-				$html = (string) ob_get_clean();
-			}
-		);
-
-		$this->assertStringContainsString( 'The Events Calendar', $html );
-		$this->assertLessThanOrEqual( 4, $queries, "The import notice ran {$queries} queries." );
-	}
-
-	/**
 	 * The upcoming list only asks whether a past event exists, for its
 	 * "Previous events" link; it must not load that event.
 	 */

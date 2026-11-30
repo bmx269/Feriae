@@ -5,6 +5,10 @@ sidebar:
   order: 1
 ---
 
+:::note[Feriae Migrate]
+Moving a site needs **Feriae Migrate**, a paid add-on that funds Feriae's development. Feriae itself, with every events feature, stays free. [About Feriae Migrate](/Feriae/migrate/).
+:::
+
 Feriae converts a site running The Events Calendar (TEC) in place. It works with or without Events Calendar Pro, with TEC 6 (which keeps dates in its own tables) and with older versions (which keep them in post meta), and with Event Tickets and Event Tickets Plus. The importer reads what the site has from its data, not from which plugins are active, so it still works after you turn TEC off.
 
 Back up the database before you start. The import can be undone, but a backup is the only full guarantee.

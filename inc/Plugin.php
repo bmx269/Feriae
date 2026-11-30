@@ -75,7 +75,7 @@ final class Plugin {
 		( new Abilities( $rest ) )->register();
 		( new BlockBindings() )->register();
 		( new AdminApp( $this->settings, $this->modules ) )->register();
-		( new \Feriae\Import\ImportAdmin() )->register();
+		// Old addresses of imported events keep working, with or without the importer.
 		( new \Feriae\Import\Redirects() )->register();
 		( new Blocks() )->register();
 		( new \Feriae\Frontend\Appearance() )->register();

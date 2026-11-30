@@ -1,6 +1,6 @@
 # Feriae
 
-Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. **Feriae Calendar** is the core; **RSVP**, **Tickets**, recurrence, and more are modules you switch on, with no upsells.
+Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. **Feriae Calendar** is the core; **RSVP**, **Tickets**, recurrence, and more are modules you switch on, all free. Moving an existing site over from The Events Calendar or Event Espresso is **Feriae Migrate**, a paid add-on that funds development.
 
 ![Feriae: a month calendar on desktop that becomes an agenda on phones](.wordpress-org/screenshot-1.png)
 
@@ -15,7 +15,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **A calendar app's popup.** Choose what the event popup shows and in what order: date, place, organizer, cost, description, and registration, RSVP, or ticket links, with text or icon labels. It shows exactly what calendar apps get from the iCal feed.
 - **Theming without code.** Settings → Appearance covers colors, borders and grid lines, shapes, text sizes, the popup, the list style, and the filter bar's contents and look, with a live preview of your calendar. Anything left alone follows your theme.
 - **Your choice of editor.** Edit events in the block editor (event fields in the sidebar) or the classic editor (the same fields in a box under the content).
-- **Move from another plugin.** The Events Calendar (with or without Pro, version 6 or older) and Event Espresso convert in place, keeping links, with tickets, orders, attendees, and their answers. The setup wizard detects them; run, check, and undo from the admin or WP-CLI.
+- **Move from another plugin.** With [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on), The Events Calendar (with or without Pro, version 6 or older) and Event Espresso convert in place, keeping links, with tickets, orders, attendees, and their answers. Run, check, and undo from the admin or WP-CLI. The free plugin's setup wizard tells you what it found, and old links of imported events keep redirecting either way.
 - **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page. On real sites, pages used 15–35% fewer queries and up to 7.9 MB less memory than with TEC Pro or Event Espresso ([measurements](#performance)).
 - **Works without JavaScript.** Calendar views are server-rendered links. The Interactivity API upgrades them to in-place navigation.
 - **Theme-friendly.** Blocks inherit your theme.json, the templates are editable in the Site Editor, and classic themes get fallbacks.
@@ -134,8 +134,8 @@ Two real sites only show so much. `npm run bench` starts Playground with 5,000 g
 | **Recurring events**: daily to yearly rules (iCal RRULE), skipped and extra dates, edit one date or the rest of a series | ✅ Done |
 | **Attendee fields**: questions per RSVP or ticket type (ten field types, consent boxes), each person's own name and email, saved question sets, answers in the attendee list and CSV | ✅ Done |
 | **Series**: group events under a series page, with series passes | ✅ Done |
-| **TEC and Event Tickets importer** (Events → Import events, or `wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
-| **Event Espresso importer** (Events → Import events, or `wp feriae import-ee`): events, venues, tickets, orders, registrations and answers, wait lists; verification and rollback | ✅ Done |
+| **TEC and Event Tickets importer**, in [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on; Events → Import events, or `wp feriae import-tec`): in-place conversion with verification and rollback | ✅ Done |
+| **Event Espresso importer**, in Feriae Migrate (Events → Import events, or `wp feriae import-ee`): events, venues, tickets, orders, registrations and answers, wait lists; verification and rollback | ✅ Done |
 | **Privacy tools**: attendee data in WordPress's personal data export and erase | ✅ Done |
 | **Event popup**: choose its contents and order, text or icon labels, the same details as the iCal feed, sign-up links, details loaded on demand | ✅ Done |
 | **Appearance settings**: colours, borders, shapes, text sizes, popup and list styles, filter bar contents and style, with a live preview | ✅ Done |

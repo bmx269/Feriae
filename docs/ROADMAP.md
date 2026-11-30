@@ -58,6 +58,8 @@ Done in Phase 2 groundwork:
 
 ## Phase 3: TEC parity and migration (importer in progress)
 
+The importers moved to **Feriae Migrate**, a separate paid add-on that funds development; they're planned there. What stays in Feriae is what imported sites need to keep working: redirects from old addresses, imported detail rows, and the setup wizard's count of other plugins' events.
+
 - **TEC importer** (admin screen and `wp feriae import-tec`), following `docs/research/tec-data-model.md`:
   - Batched and resumable. It runs with Sync suspended, then rebuilds.
   - Idempotent through `_feriae_source_tec_id`.

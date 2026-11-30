@@ -43,6 +43,68 @@ function Steps( { current } ) {
 	);
 }
 
+/**
+ * Another events plugin's data on this site. With Feriae Migrate active the
+ * link opens its import screen; without it, the page about the add-on.
+ *
+ * @param {Object} props
+ * @param {Object} props.source     Detected plugin: id, label, remaining.
+ * @param {string} props.url        Import screen, or '' without Feriae Migrate.
+ * @param {string} props.migrateUrl About Feriae Migrate.
+ */
+function ImportOffer( { source, url, migrateUrl } ) {
+	const href = url
+		? `${ url }${ url.includes( '?' ) ? '&' : '?' }source=${ source.id }`
+		: migrateUrl;
+	return (
+		<Notice.Root intent="info">
+			<Notice.Title>
+				{ sprintf(
+					/* translators: %s: plugin name, e.g. "Event Espresso" */
+					__( 'Moving from %s?', 'feriae' ),
+					source.label
+				) }
+			</Notice.Title>
+			<Notice.Description>
+				{ url
+					? sprintf(
+							/* translators: 1: number of events, 2: plugin name */
+							_n(
+								'This site has %1$d event from %2$s. The importer converts it, with its venue, tickets, and registrations, keeping its link.',
+								'This site has %1$d events from %2$s. The importer converts them, with their venues, tickets, and registrations, keeping their links.',
+								source.remaining,
+								'feriae'
+							),
+							source.remaining,
+							source.label
+					  )
+					: sprintf(
+							/* translators: 1: number of events, 2: plugin name */
+							_n(
+								'This site has %1$d event from %2$s. Feriae Migrate, a paid add-on, converts it with its venue, tickets, and registrations, keeping its link. You can also set Feriae up now and move it later.',
+								'This site has %1$d events from %2$s. Feriae Migrate, a paid add-on, converts them with their venues, tickets, and registrations, keeping their links. You can also set Feriae up now and move them later.',
+								source.remaining,
+								'feriae'
+							),
+							source.remaining,
+							source.label
+					  ) }
+			</Notice.Description>
+			<Notice.Actions>
+				<Notice.ActionLink href={ href }>
+					{ url
+						? sprintf(
+								/* translators: %s: plugin name */
+								__( 'Import from %s', 'feriae' ),
+								source.label
+						  )
+						: __( 'About Feriae Migrate', 'feriae' ) }
+				</Notice.ActionLink>
+			</Notice.Actions>
+		</Notice.Root>
+	);
+}
+
 export default function SetupScreen() {
 	const {
 		settings,
@@ -149,59 +211,15 @@ export default function SetupScreen() {
 						{ current === 'content' && (
 							<Stack direction="column" gap="lg">
 								{ /* Another events plugin's data: offer the import first. */ }
-								{ ( config.importSources || [] )
+								{ ( config.import?.sources || [] )
 									.filter( ( source ) => source.detected )
 									.map( ( source ) => (
-										<Notice.Root
+										<ImportOffer
 											key={ source.id }
-											intent="info"
-										>
-											<Notice.Title>
-												{ sprintf(
-													/* translators: %s: plugin name, e.g. "Event Espresso" */
-													__(
-														'Moving from %s?',
-														'feriae'
-													),
-													source.label
-												) }
-											</Notice.Title>
-											<Notice.Description>
-												{ sprintf(
-													/* translators: 1: number of events, 2: plugin name */
-													_n(
-														'This site has %1$d event from %2$s. The importer converts it, with its venue, tickets, and registrations, keeping its link.',
-														'This site has %1$d events from %2$s. The importer converts them, with their venues, tickets, and registrations, keeping their links.',
-														source.remaining,
-														'feriae'
-													),
-													source.remaining,
-													source.label
-												) }
-											</Notice.Description>
-											<Notice.Actions>
-												<Notice.ActionLink
-													href={ `${
-														config.importUrl
-													}${
-														config.importUrl.includes(
-															'?'
-														)
-															? '&'
-															: '?'
-													}source=${ source.id }` }
-												>
-													{ sprintf(
-														/* translators: %s: plugin name */
-														__(
-															'Import from %s',
-															'feriae'
-														),
-														source.label
-													) }
-												</Notice.ActionLink>
-											</Notice.Actions>
-										</Notice.Root>
+											source={ source }
+											url={ config.import.url }
+											migrateUrl={ config.migrateUrl }
+										/>
 									) ) }
 								<Text>
 									{ __(
