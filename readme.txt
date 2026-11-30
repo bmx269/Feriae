@@ -24,7 +24,7 @@ Feriae adds events, venues, organizers, and calendar views to WordPress. Calenda
 * Edit events in the block editor or the classic editor, with the same event fields in both.
 * iCal feeds and "Add to Google Calendar" links, with each event's description, organizer, and sign-up links.
 * Calendar import: keep events in sync with Google Calendar, Outlook, Apple Calendar, or any iCal feed, or import an .ics file once.
-* Coming from The Events Calendar or Event Espresso? The setup wizard shows what it found. Feriae Migrate, a separate paid add-on, converts those events, venues, tickets, orders, and attendees in place, keeping their links.
+* Coming from The Events Calendar, Event Espresso, or Events Manager? The setup wizard shows what it found. Feriae Migrate, a separate paid add-on, converts those events, venues, tickets, orders, and attendees in place, keeping their links.
 * Site Editor templates for block themes and fallbacks for classic themes.
 * Tested for WCAG 2.2 AA (automated checks on every view, the popup, and the settings).
 * REST API, Abilities API, Block Bindings, and hooks for developers.

@@ -26,7 +26,7 @@ If you tick any existing types, one more switch appears: **Use the event templat
 
 ### Importing from another plugin
 
-If the wizard finds events from The Events Calendar or Event Espresso on your site, this step starts with a notice such as "Moving from Event Espresso?". It says how many events it found. With the [Feriae Migrate](/Feriae/migrate/) add-on active, an **Import from …** link opens its importer; without it, the notice links to **About Feriae Migrate**, and you can set Feriae up now and move the events later. See [Moving from The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and [Moving from Event Espresso](/Feriae/docs/migrate/event-espresso/).
+If the wizard finds events from The Events Calendar, Event Espresso, or Events Manager on your site, this step starts with a notice such as "Moving from Event Espresso?". It says how many events it found. With the [Feriae Migrate](/Feriae/migrate/) add-on active, an **Import from …** link opens its importer; without it, the notice links to **About Feriae Migrate**, and you can set Feriae up now and move the events later. See [Moving from The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and [Moving from Event Espresso](/Feriae/docs/migrate/event-espresso/).
 
 ## Step 2: Where should the calendar appear?
 

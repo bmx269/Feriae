@@ -49,7 +49,26 @@ final class OtherPluginsTest extends TestCase {
 		$this->assertSame( 'The Events Calendar Pro', $offer['sources'][0]['label'] );
 	}
 
-	public function test_detection_is_two_counts(): void {
-		$this->assertSame( 2, $this->count_queries( static fn() => OtherPlugins::detected() ) );
+	/**
+	 * Events Manager and others share the "event" post type: it counts as
+	 * Events Manager's only where its table is.
+	 */
+	public function test_a_shared_post_type_needs_the_plugins_table(): void {
+		global $wpdb;
+		register_post_type( 'event' );
+		self::factory()->post->create( array( 'post_type' => 'event' ) );
+		$this->assertSame( array(), OtherPlugins::detected(), 'Another plugin\'s "event" posts.' );
+
+		// A real table: the check looks it up with SHOW TABLES.
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		$wpdb->query( "CREATE TABLE {$wpdb->prefix}em_events (event_id bigint)" ); // phpcs:ignore WordPress.DB
+		$found = array_column( OtherPlugins::detected(), 'remaining', 'label' );
+		$wpdb->query( "DROP TABLE {$wpdb->prefix}em_events" ); // phpcs:ignore WordPress.DB
+		$this->assertSame( array( 'Events Manager' => 1 ), $found );
+	}
+
+	public function test_detection_is_one_count(): void {
+		$this->assertSame( 1, $this->count_queries( static fn() => OtherPlugins::detected() ) );
 	}
 }

@@ -110,7 +110,7 @@ add_filter( 'feriae/event_details/rows', function ( array $rows, $event, $occurr
 | --- | --- | --- | --- |
 | `feriae/rest/occurrence` | filter | `array $data`, `Occurrence $occurrence` | One item in `GET /feriae/v1/occurrences` and the `feriae/list-events` ability. |
 | `feriae/admin/screens` | filter | `array $screens` | Admin pages that load the React admin app: page slug => app screen. |
-| `feriae/import/detected` | filter | `array $sources` | Other events plugins with data on the site, for the setup wizard: each `id`, `label`, `detected`, `remaining`, `imported`. Feriae counts The Events Calendar and Event Espresso events; an importer can replace the list. |
+| `feriae/import/detected` | filter | `array $sources` | Other events plugins with data on the site, for the setup wizard: each `id`, `label`, `detected`, `remaining`, `imported`. Feriae counts The Events Calendar, Event Espresso, and Events Manager events; an importer can replace the list. |
 | `feriae/import/url` | filter | `string $url` | The import screen the setup wizard links to. Empty unless an importer (such as Feriae Migrate) is active. |
 
 ## Attendance
