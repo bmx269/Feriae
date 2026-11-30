@@ -72,7 +72,7 @@ It reports converted and remaining posts for events and venues, compares EE's re
 wp feriae import-ee --rollback
 ```
 
-This switches events, venues, and categories back to EE's types, restores the post statuses and slugs the import changed, deletes the tickets, orders, attendees, and waitlist entries it added, points menu items back, and restores Feriae's settings from before the first import. It turns the plugins it turned off back on, if you can activate plugins. The import never changes EE's own `esp_` tables, so EE works again afterwards.
+This switches events, venues, and categories back to EE's types, restores the post statuses and slugs the import changed, removes Feriae's fields from those posts and categories, deletes the tickets, orders, attendees, and waitlist entries it added, points menu items back, and restores Feriae's settings and saved question sets from before the first import. It turns the plugins it turned off back on, if you can activate plugins. The import never changes EE's own `esp_` tables, so EE works again afterwards.
 
 ## What is not carried over
 

@@ -23,6 +23,7 @@ For each event, the importer writes Feriae's fields next to TEC's:
 - event status: TEC's cancelled or postponed status and its reason. Without one, a title that starts with "Cancelled", "Canceled", or "Postponed" sets the status. Titles are left as they are.
 - the series an event belongs to (Pro)
 - repeat rules: a TEC 6 recurrence becomes an iCal rule with extra and skipped dates. Before TEC 6, Pro stored each date as a child post; those dates become extra dates of the parent event.
+- dates with their own times: in Feriae every date of a repeating event has the event's start time and length, and none comes before its first date. Pro allows both, for example a one-off date that runs all day. Each such date becomes its own event in the series, as **Edit this date only** makes one, and the series skips that day. Its tickets and attendees stay with the series.
 
 Pro's additional fields come over too. Checkbox, radio, and dropdown fields become event attributes (lists such as Audiences, managed under **Events → Settings → Event content**; see [Venues, organizers, and categories](/Feriae/docs/getting-started/venues-organizers-categories/#event-attributes)) with their options as terms. Text fields become labelled rows in the event details.
 
@@ -30,7 +31,7 @@ From Event Tickets:
 
 - Tickets Commerce tickets and RSVP tickets become ticket types, with their capacity, price, and sale window. Tickets on a series become series passes.
 - Attendee questions from Event Tickets Plus come over per ticket, and saved fieldsets become saved question sets.
-- Orders keep their status, totals, and line items.
+- Orders keep their status, totals, and line items. A paid order whose attendees were all removed is still imported, as a record on its event.
 - Attendees keep their name, email, check-in code, check-in time, and answers. An RSVP of "not going" stays "not going".
 - Waitlist subscribers who are still waiting join the waitlist of their event's first ticket type.
 - Tickets that were unpublished or deleted but still have attendees become archived ticket types, so those attendees are kept.
@@ -64,7 +65,7 @@ Each import ends with a check, and you can run it again at any time with **Check
 wp feriae import-tec --verify
 ```
 
-It reports, for each post type, how many posts were converted and how many are still TEC's type. It compares TEC's attendees with the imported ones, including how many have answers and how many are checked in, and counts imported orders and ticket types. It also checks dates: every TEC date of a published event within the next two years must exist in Feriae, and up to 10 missing ones are listed.
+It reports, for each post type, how many posts were converted and how many are still TEC's type. It compares TEC's attendees with the imported ones, including how many have answers and how many are checked in, and compares the orders to import with those imported, listing the ones left behind and why. It counts imported ticket types. It also checks dates: every TEC date of a published event within the next two years must exist in Feriae with the same start and end, and up to 10 that don't are listed.
 
 ## Undo
 
@@ -74,13 +75,21 @@ It reports, for each post type, how many posts were converted and how many are s
 wp feriae import-tec --rollback
 ```
 
-This switches posts and categories back to TEC's types, deletes the tickets, orders, attendees, and waitlist entries the import added, points menu items back, deletes templates the import created, and restores Feriae's settings from before the first import. It turns the plugins the import turned off back on, if you can activate plugins. TEC's own data was never removed, so TEC works again afterwards.
+This switches posts and categories back to TEC's types and removes everything the import added:
+- Feriae's fields on those posts and categories;
+- the events made for dates with their own times;
+- the attribute terms the import created;
+- the tickets, orders, attendees, and waitlist entries;
+- the templates.
+
+It points menu items back and restores Feriae's settings and saved question sets from before the first import. It turns the plugins the import turned off back on, if you can activate plugins. TEC's own data was never removed, so TEC works again afterwards.
 
 ## What is not carried over
 
 - TEC's photo, map, and summary views. If one was the default view, Feriae uses the list view.
 - Per-date posts left over from before TEC 6 that TEC 6 no longer shows. The preview counts them.
 - Attendees whose event was deleted. The preview counts them as left behind.
+- Orders whose event was deleted, as Feriae deletes an event's orders with it, and free or unpaid orders with no attendees left. The preview counts each kind.
 - Template blocks with no Feriae equivalent. The report names the blocks it removed.
 - Events with a fixed UTC offset (other than UTC itself) keep their wall-clock times in the site timezone, and the report lists them.
 
