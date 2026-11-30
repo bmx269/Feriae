@@ -55,7 +55,7 @@ inc/
   Rest/          /feriae/v1/occurrences
   Integrations/  Abilities API, Block Bindings
   Attendance/    Attendees, orders, waitlists, check-in, privacy
-  Import/        The Events Calendar and Event Espresso importers
+  Import/        Redirects for imported events' old URLs; other plugins' events, for the wizard
   Modules/       Module contract, registry, bundled modules
   Cli/           wp feriae commands
 src/             Admin app, editor panels, blocks

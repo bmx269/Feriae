@@ -12,8 +12,8 @@ Feriae registers one WP-CLI command, `wp feriae`, with these subcommands. Run `w
 | `rebuild` | Rebuild the occurrences table |
 | `stats` | Show table size and query plans |
 | `generate` | Create sample events for load testing |
-| `import-tec` | Import from The Events Calendar and Event Tickets |
-| `import-ee` | Import from Event Espresso |
+| `import-tec` | Import from The Events Calendar and Event Tickets (Feriae Migrate) |
+| `import-ee` | Import from Event Espresso (Feriae Migrate) |
 | `import-ics` | Import an iCal file once |
 | `sync-feeds` | Sync calendar feeds now |
 
@@ -56,7 +56,7 @@ Events go into the `feriae_event` post type with a random existing category. Syn
 
 ## wp feriae import-tec
 
-Imports The Events Calendar (and Pro) and Event Tickets (and Plus). Events, venues, organizers, series, and event categories are converted in place, keeping their IDs and URLs. Tickets, orders, and attendees are copied with their check-in codes and answers. TEC's own data is left in place. Back up the database first. See [The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) for what converts.
+Added by [Feriae Migrate](/Feriae/migrate/), the paid migration add-on. Imports The Events Calendar (and Pro) and Event Tickets (and Plus). Events, venues, organizers, series, and event categories are converted in place, keeping their IDs and URLs. Tickets, orders, and attendees are copied with their check-in codes and answers. TEC's own data is left in place. Back up the database first. See [The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) for what converts.
 
 | Option | Meaning |
 | --- | --- |
@@ -77,7 +77,7 @@ The import prints each step as it runs, then the report as YAML. `--preview` and
 
 ## wp feriae import-ee
 
-Imports Event Espresso. Events, venues, and event categories are converted in place, keeping their IDs and URLs, with dates moved from UTC to local time. Tickets, transactions (as orders), registrations (as attendees) with their answers, and wait-listed registrations are copied. Event Espresso's own data is left in place. Back up the database first. See [Event Espresso](/Feriae/docs/migrate/event-espresso/).
+Added by Feriae Migrate. Imports Event Espresso. Events, venues, and event categories are converted in place, keeping their IDs and URLs, with dates moved from UTC to local time. Tickets, transactions (as orders), registrations (as attendees) with their answers, and wait-listed registrations are copied. Event Espresso's own data is left in place. Back up the database first. See [Event Espresso](/Feriae/docs/migrate/event-espresso/).
 
 | Option | Meaning |
 | --- | --- |

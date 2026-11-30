@@ -36,7 +36,7 @@ inc/
   Admin/                   React admin app host (settings + setup wizard), list columns
   Frontend/                Blocks, calendar views, templates, formatter, category colours, editor loader
   Modules/                 Module contract, registry, bundled modules
-  Cli/                     wp feriae rebuild | stats | generate | import-tec | import-ics | sync-feeds
+  Cli/                     wp feriae rebuild | stats | generate | import-ics | sync-feeds
 src/
   admin/                   Settings + setup wizard (@wordpress/ui, @wordpress/admin-ui)
   editor/                  Editor sidebar panels, block bindings editor source
@@ -190,7 +190,7 @@ An event, or one date of a repeating event, can be cancelled or postponed, with 
 - **Bookings close** on a called-off date: `Rsvp\Service::closed_reason()` returns the status, `Checkout::sale_state()` too (not for a series pass, which covers many dates), and waitlist joins are refused. Existing responses can still be cancelled.
 - **Shown:** a "Status" row first in the event details (badge and note), a badge in calendar items and list cards (`.feriae-status`, the word in the text colour), the popup, iCal (`STATUS:CANCELLED`, or `TENTATIVE` for postponed, plus the label in the summary), and REST (`status`, `status_reason`).
 - **Editing:** the Event panel has Status and a note; the Repeat panel's date menu cancels, postpones, or reinstates one date, with a note per date. `EventStatus::set()` validates for code, and the `feriae/set-event-status` ability (needs `edit_post`) lets assistants do the same.
-- **TEC import:** `_tribe_events_status` and its reason; without it, a title starting with "[Cancelled]", "Canceled:", or "Postponed –" sets the status. Titles are left as they are.
+- **TEC import** (Feriae Migrate add-on): `_tribe_events_status` and its reason; without it, a title starting with "[Cancelled]", "Canceled:", or "Postponed –" sets the status. Titles are left as they are.
 
 ## Per-date places (repeating events)
 
@@ -209,7 +209,7 @@ Each date of a repeating event has its own RSVP and ticket capacity, so a weekly
 - **Attributes** (`Content\Attributes`): site-defined lists such as Audiences or Format, stored in the `attributes` setting as `[ { slug, label } ]` and registered as taxonomies `feriae_{slug}` on every event post type: checkbox lists in the editor, REST, admin columns, no public archives. Each shows as a row in the event details. Manage them under Settings → Content.
 - **`_feriae_details`**: extra labelled rows for the event details (`[ { label, value } ]`), used for imported TEC Pro text fields.
 - **Calendar filters:** besides category and search, a "More filters" disclosure with day of the week (`feriae_dow[]`) and each attribute (`feriae_{slug}[]`) as checkboxes. Values within a filter match any; different filters must all match. Repository arguments: `weekdays` (0–6, local start) and `terms` (taxonomy => term ids). Parameter names come from `CalendarView::params()`.
-- **TEC import:** Pro additional fields of type checkbox, radio, or dropdown become attributes with their options as terms; text fields become `_feriae_details` rows.
+- **TEC import** (Feriae Migrate add-on): Pro additional fields of type checkbox, radio, or dropdown become attributes with their options as terms; text fields become `_feriae_details` rows.
 
 ## Recurrence module
 

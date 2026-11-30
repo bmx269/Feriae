@@ -28,7 +28,7 @@ const demo =
 const github = 'https://github.com/bmx269/Feriae';
 const title = 'Feriae: open-source events for WordPress';
 const description =
-	'Calendar, RSVP, and tickets for WordPress in one free plugin. Move over from The Events Calendar or Event Espresso and keep your links.';
+	'Calendar, RSVP, and tickets for WordPress in one free, open-source plugin. Moving from The Events Calendar or Event Espresso? Feriae Migrate converts your site and keeps your links.';
 const social = new URL( `${ base }social.png`, Astro.site ).href;
 
 const included = [
@@ -96,7 +96,7 @@ const included = [
 				<div class="wrap hero__inner">
 					<div class="hero__copy">
 						<p class="kicker">Calendar <span>·</span> RSVP <span>·</span> Tickets</p>
-						<h1>Events for WordPress, with no Pro version.</h1>
+						<h1>Events for WordPress, with every feature free.</h1>
 						<p class="lede">
 							Feriae is a free, open-source events plugin. The calendar is the core; RSVP,
 							tickets, recurring events, and calendar import are modules you switch on.
@@ -126,7 +126,7 @@ const included = [
 					<p><strong>26%</strong> fewer queries than The Events Calendar Pro on a real site</p>
 					<p><strong>0</strong> queries added to a home page with no events (The Events Calendar added 43)</p>
 					<p><strong>0%</strong> platform fees on tickets</p>
-					<p><strong>GPL</strong> licensed, every feature included</p>
+					<p><strong>GPL</strong> licensed, every events feature included</p>
 				</div>
 			</section>
 
@@ -216,15 +216,15 @@ const included = [
 					<div class="feature__copy">
 						<h2>Move over and keep your links</h2>
 						<p>
-							The setup wizard finds The Events Calendar (with or without Pro, version 6 or older)
-							and Event Espresso. Feriae converts their events, venues, tickets, orders, attendees,
-							and answers in place, so existing URLs keep working.
+							Feriae Migrate, our paid add-on, converts a site running The Events Calendar (with or
+							without Pro, version 6 or older) or Event Espresso. Events, venues, tickets, orders,
+							attendees, and answers convert in place, so existing URLs keep working.
 						</p>
 						<p>
 							Check the result, and undo it if something looks wrong. The same import runs from
-							WP-CLI for large sites.
+							WP-CLI for large sites. Buying it funds the free plugin.
 						</p>
-						<a class="more" href={ `${ base }docs/migrate/the-events-calendar/` }>Moving from The Events Calendar</a>
+						<a class="more" href={ `${ base }migrate/` }>About Feriae Migrate</a>
 					</div>
 					<Image
 						class="shot"
@@ -259,10 +259,11 @@ const included = [
 
 			<section class="included">
 				<div class="wrap">
-					<h2>All of it is in the free plugin</h2>
+					<h2>Every events feature is in the free plugin</h2>
 					<p class="lede">
-						There is no Pro version. Features that other events plugins sell as add-ons are modules
-						here, and you switch them on under Events → Settings → Modules.
+						Features that other events plugins sell as add-ons are modules here, and you switch them
+						on under Events → Settings → Modules. The only paid product is Feriae Migrate, for moving
+						an existing site over, and it pays for Feriae's development.
 					</p>
 					<ul class="grid">
 						{ included.map( ( [ name, text ] ) => (

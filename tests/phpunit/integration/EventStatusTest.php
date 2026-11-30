@@ -11,7 +11,6 @@ use Feriae\Attendance\Guard;
 use Feriae\Content\EventStatus;
 use Feriae\Frontend\CalendarView;
 use Feriae\Frontend\EventDetails;
-use Feriae\Import\Tec;
 use Feriae\Modules\ICal\Writer;
 use Feriae\Modules\Recurrence\Recurrence;
 use Feriae\Modules\Rsvp\Service as Rsvp;
@@ -198,24 +197,5 @@ final class EventStatusTest extends TestCase {
 		);
 		$this->assertSame( 'cancelled', $result['status'] );
 		$this->assertSame( array( 'cancelled' ), array_values( $this->statuses( $id ) ) );
-	}
-
-	/**
-	 * @dataProvider tec_statuses
-	 */
-	public function test_tec_status_import( string $tec, string $title, string $expected ): void {
-		$this->assertSame( $expected, Tec::status( $tec, $title ) );
-	}
-
-	public static function tec_statuses(): array {
-		return array(
-			'TEC canceled'      => array( 'canceled', 'Storytime', 'cancelled' ),
-			'TEC postponed'     => array( 'postponed', 'Concert', 'postponed' ),
-			'TEC scheduled'     => array( 'scheduled', 'Storytime', 'scheduled' ),
-			'bracketed title'   => array( '', '[CANCELLED] Storytime', 'cancelled' ),
-			'US spelling'       => array( '', 'Canceled: Book Club', 'cancelled' ),
-			'postponed title'   => array( '', 'POSTPONED - Concert', 'postponed' ),
-			'word in the title' => array( '', 'Storytime (cancelled last week)', 'scheduled' ),
-		);
 	}
 }

@@ -1,0 +1,35 @@
+---
+title: Feriae Migrate
+description: The paid add-on that moves a site from The Events Calendar or Event Espresso to Feriae, keeping its links, and pays for Feriae's development.
+---
+
+Feriae is free, with every events feature included. **Feriae Migrate** is the one thing we sell: an add-on that moves an existing site from another events plugin to Feriae. Buying it is how Feriae's development is funded.
+
+## What it moves
+
+- **The Events Calendar**, with or without Events Calendar Pro, version 6 or older, and **Event Tickets** and **Event Tickets Plus**: events (repeating ones included), venues, organizers, series, categories and their colours, tickets, orders, attendees with their check-in codes, and attendee answers.
+- **Event Espresso** 4 and 5: events, venues, categories, tickets, transactions as orders, registrations as attendees with their answers, and wait lists.
+
+Events and venues convert in place, so they keep their IDs and URLs. Where an address has to change, the old one redirects to the new one, and that redirect is part of free Feriae, so it keeps working if you remove the add-on afterwards.
+
+## How it works
+
+1. Back up the database.
+2. Install Feriae and Feriae Migrate. Feriae's setup wizard and an admin notice point to **Events → Import events**.
+3. The screen shows what the site has and what will be imported. Run the import; by default it turns the old plugin and its add-ons off afterwards.
+4. **Check the import** compares the old plugin's data with Feriae's, count by count.
+5. If something isn't right, **Undo import** switches the posts back, removes what was imported, puts Feriae's settings back, and turns the old plugin back on.
+
+Large sites can run the same steps from WP-CLI: `wp feriae import-tec` and `wp feriae import-ee`, each with `--preview`, `--verify`, `--rollback`, and `--deactivate`.
+
+The details of each conversion are in [Moving from The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and [Moving from Event Espresso](/Feriae/docs/migrate/event-espresso/).
+
+## Before you buy
+
+The free plugin's setup wizard tells you how many events it found from The Events Calendar or Event Espresso, so you know what there is to move. You can also try Feriae itself first in the [live demo](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json).
+
+Feriae Migrate is licensed under the GPL, like Feriae.
+
+## Getting Feriae Migrate
+
+Pricing and purchase details are coming soon.
