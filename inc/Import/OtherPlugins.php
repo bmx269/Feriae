@@ -8,7 +8,7 @@
 namespace Feriae\Import;
 
 /**
- * Finds events left by The Events Calendar or Event Espresso, so the setup
+ * Finds events left by other events plugins (see SIGNATURES), so the setup
  * wizard can say what this site has. Converting them is Feriae Migrate's job,
  * a separate add-on; with it active, it reports these itself (the
  * feriae/import/detected and feriae/import/url filters) and the wizard links
@@ -18,6 +18,17 @@ final class OtherPlugins {
 
 	/** About Feriae Migrate, for sites that don't have it. */
 	public const MIGRATE_URL = 'https://bmx269.github.io/Feriae/migrate/';
+
+	/**
+	 * How each plugin's events are recognised: id => [name, post type, a table
+	 * of its own that must exist]. Several plugins use the "event" post type,
+	 * so those also name their table.
+	 */
+	private const SIGNATURES = array(
+		'tec' => array( 'The Events Calendar', 'tribe_events', '' ),
+		'ee'  => array( 'Event Espresso', 'espresso_events', '' ),
+		'em'  => array( 'Events Manager', 'event', 'em_events' ),
+	);
 
 	/**
 	 * What the setup wizard shows, and where its link goes.
@@ -48,28 +59,34 @@ final class OtherPlugins {
 	}
 
 	/**
-	 * Events still in another plugin's post type. Counts only; nothing reads
-	 * the other plugin's own tables.
+	 * Events still in another plugin's post type: one count for all of them,
+	 * and a table check only for a shared post type that has posts. Nothing
+	 * reads the other plugin's own tables.
 	 *
 	 * @return array<int, array{id: string, label: string, detected: bool, remaining: int, imported: bool}>
 	 */
 	public static function detected(): array {
 		global $wpdb;
+		$types  = array_unique( array_column( self::SIGNATURES, 1 ) );
+		$in     = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$counts = array();
+		// phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_type, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type IN ({$in}) AND post_status NOT IN ('auto-draft', 'trash') GROUP BY post_type", ...$types ) ) as $row ) {
+			$counts[ $row->post_type ] = (int) $row->n;
+		}
 		$out = array();
-		foreach ( array(
-			'tec' => array( 'The Events Calendar', 'tribe_events' ),
-			'ee'  => array( 'Event Espresso', 'espresso_events' ),
-		) as $id => [ $label, $post_type ] ) {
-			$remaining = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('auto-draft', 'trash')", $post_type ) ); // phpcs:ignore WordPress.DB
-			if ( $remaining ) {
-				$out[] = array(
-					'id'        => $id,
-					'label'     => $label,
-					'detected'  => true,
-					'remaining' => $remaining,
-					'imported'  => false,
-				);
+		foreach ( self::SIGNATURES as $id => [ $label, $post_type, $table ] ) {
+			$remaining = $counts[ $post_type ] ?? 0;
+			if ( ! $remaining || ( '' !== $table && $wpdb->prefix . $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . $table ) ) ) ) ) { // phpcs:ignore WordPress.DB
+				continue;
 			}
+			$out[] = array(
+				'id'        => $id,
+				'label'     => $label,
+				'detected'  => true,
+				'remaining' => $remaining,
+				'imported'  => false,
+			);
 		}
 		return $out;
 	}

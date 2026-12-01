@@ -12,8 +12,7 @@ Feriae registers one WP-CLI command, `wp feriae`, with these subcommands. Run `w
 | `rebuild` | Rebuild the occurrences table |
 | `stats` | Show table size and query plans |
 | `generate` | Create sample events for load testing |
-| `import-tec` | Import from The Events Calendar and Event Tickets (Feriae Migrate) |
-| `import-ee` | Import from Event Espresso (Feriae Migrate) |
+| `migrate` | Import from another events plugin (Feriae Migrate) |
 | `import-ics` | Import an iCal file once |
 | `sync-feeds` | Sync calendar feeds now |
 
@@ -54,45 +53,30 @@ wp feriae generate --count=5000
 
 Events go into the `feriae_event` post type with a random existing category. Syncing is suspended while they are inserted, and the occurrences table is rebuilt at the end.
 
-## wp feriae import-tec
+## wp feriae migrate
 
-Added by [Feriae Migrate](/Feriae/migrate/), the paid migration add-on. Imports The Events Calendar (and Pro) and Event Tickets (and Plus). Events, venues, organizers, series, and event categories are converted in place, keeping their IDs and URLs. Tickets, orders, and attendees are copied with their check-in codes and answers. TEC's own data is left in place. Back up the database first. See [The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) for what converts.
+Added by [Feriae Migrate](/Feriae/migrate/), the paid migration add-on. Imports another events plugin's data. Events, venues, organizers, and categories are converted in place, keeping their IDs and URLs; tickets, orders, and attendees are copied. The other plugin's own data is left in place, so the import can be undone. Back up the database first.
 
-| Option | Meaning |
+| Argument or option | Meaning |
 | --- | --- |
+| `[<source>]` | `tec` ([The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and Event Tickets), `ee` ([Event Espresso](/Feriae/docs/migrate/event-espresso/)), or `em` ([Events Manager](/Feriae/docs/migrate/events-manager/)). Without it, lists the sources and whether this site has data for each |
 | `--preview` | Show what would be imported and change nothing |
-| `--verify` | Compare TEC's data with what Feriae has now |
+| `--verify` | Compare the plugin's data with what Feriae has now |
 | `--rollback` | Undo the conversion, remove imported rows, and turn back on the plugins an import turned off |
-| `--deactivate` | After importing, turn off The Events Calendar, Event Tickets, and their add-ons |
+| `--deactivate` | After importing, turn off the plugin and its add-ons |
 | `--yes` | Don't ask for confirmation |
 
 ```bash
-wp feriae import-tec --preview
-wp feriae import-tec --deactivate
-wp feriae import-tec --verify
-wp feriae import-tec --rollback
+wp feriae migrate
+wp feriae migrate tec --preview
+wp feriae migrate em --deactivate
+wp feriae migrate ee --verify
+wp feriae migrate tec --rollback
 ```
 
-The import prints each step as it runs, then the report as YAML. `--preview` and `--verify` also print YAML.
+The import prints each step as it runs, then the report as YAML. `--preview` and `--verify` also print YAML. The command runs the same preview, import, check, and undo as **Events → Import events**.
 
-## wp feriae import-ee
-
-Added by Feriae Migrate. Imports Event Espresso. Events, venues, and event categories are converted in place, keeping their IDs and URLs, with dates moved from UTC to local time. Tickets, transactions (as orders), registrations (as attendees) with their answers, and wait-listed registrations are copied. Event Espresso's own data is left in place. Back up the database first. See [Event Espresso](/Feriae/docs/migrate/event-espresso/).
-
-| Option | Meaning |
-| --- | --- |
-| `--preview` | Show what would be imported and change nothing |
-| `--verify` | Compare Event Espresso's data with what Feriae has now |
-| `--rollback` | Undo the conversion, remove imported rows, and turn back on the plugins an import turned off |
-| `--deactivate` | After importing, turn off Event Espresso and its add-ons |
-| `--yes` | Don't ask for confirmation |
-
-```bash
-wp feriae import-ee --preview
-wp feriae import-ee --deactivate
-```
-
-Both import commands run the same preview, import, check, and undo as **Events → Import events**.
+`wp feriae import-tec` and `wp feriae import-ee`, from earlier versions, still work and are the same as `wp feriae migrate tec` and `wp feriae migrate ee`.
 
 ## wp feriae import-ics
 
