@@ -68,11 +68,20 @@ test.describe( 'Calendar import', () => {
 			'2 events added and 1 private event not imported.'
 		);
 
+		// The list reloads after an import and is dimmed until it has. The reload
+		// starts a frame after the message shows, so wait for its request, not
+		// just for the list to be undimmed, before scanning the settled page.
+		const reloaded = page.waitForResponse(
+			( response ) =>
+				response.request().method() === 'GET' &&
+				/feriae\/v1\/feeds(?:[?&]|$)/.test(
+					decodeURIComponent( response.url() )
+				)
+		);
 		await page.getByLabel( 'iCal file (.ics)' ).setInputFiles( file );
 		await page.getByRole( 'button', { name: 'Import file' } ).click();
 		await expect( status ).toContainText( '2 unchanged' );
-
-		// The list reloads after an import and is dimmed until it has; scan the settled page.
+		await reloaded;
 		await expect(
 			page.locator( '.feriae-feeds .is-refreshing' )
 		).toHaveCount( 0 );
