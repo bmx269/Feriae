@@ -23,6 +23,7 @@
 		},
 		"showLegend": { "type": "boolean", "default": false },
 		"showFilters": { "type": "boolean", "default": true },
+		"filterItems": { "type": "array", "default": [] },
 		"clickAction": {
 			"type": "string",
 			"enum": [ "", "page", "popup" ],

@@ -46,7 +46,7 @@ final class CalendarFilterTest extends TestCase {
 		$html = $this->render();
 
 		$this->assertStringContainsString( 'role="search" aria-label="Filter events"', $html );
-		$this->assertMatchesRegularExpression( '/<label for="(feriae-filters-\d+)-cat">Category<\/label><select id="\1-cat" name="feriae_cat">/', $html );
+		$this->assertMatchesRegularExpression( '/<label for="(feriae-filters-\d+)-cat">Category<\/label><select id="\1-cat" name="feriae_cat"[^>]*>/', $html );
 		$this->assertMatchesRegularExpression( '/<label for="(feriae-filters-\d+)-s">Search events<\/label><input id="\1-s" type="search"/', $html );
 		$this->assertStringContainsString( '<option value="jazz">— Jazz</option>', $html, 'Children are indented under parents.' );
 		$this->assertStringContainsString( '<input type="hidden" name="feriae_month" value="2030-05">', $html, 'Filtering keeps the month.' );
@@ -59,7 +59,7 @@ final class CalendarFilterTest extends TestCase {
 		$this->assertStringContainsString( 'Big Band Night', $html );
 		$this->assertStringContainsString( 'Choir Concert', $html );
 		$this->assertStringNotContainsString( 'Author Talk', $html );
-		$this->assertStringContainsString( 'Showing Music events', $html );
+		$this->assertStringContainsString( 'Remove filter: </span>Music', $html );
 		$this->assertStringContainsString( '<option value="music" selected=\'selected\'>', $html );
 	}
 
@@ -70,9 +70,11 @@ final class CalendarFilterTest extends TestCase {
 
 		$_GET['feriae_cat'] = 'talks';
 		$html           = $this->render();
-		$this->assertStringContainsString( 'Showing Talks events matching “night”', $html );
+		$this->assertStringContainsString( 'Remove filter: </span>Talks', $html );
+		$this->assertStringContainsString( 'Remove filter: </span>“night”', $html );
+		$this->assertStringContainsString( '0 events match', $html );
 		$this->assertStringContainsString( 'No events match these filters this month.', $html );
-		$this->assertStringContainsString( 'Clear filters', $html );
+		$this->assertStringContainsString( '>Clear all</a>', $html );
 	}
 
 	public function test_block_category_restriction_cannot_be_bypassed(): void {

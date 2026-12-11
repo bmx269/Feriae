@@ -211,17 +211,42 @@ final class CalendarView {
 			'past'       => ! empty( $_GET['feriae_past'] ),
 			'categories' => array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) ),
 			'enabled'    => $enabled,
-			'category'   => null,
-			'search'     => mb_substr( sanitize_text_field( wp_unslash( $_GET['feriae_s'] ?? '' ) ), 0, 100 ),
-			'weekdays'   => self::requested_weekdays( map_deep( wp_unslash( $_GET['feriae_dow'] ?? array() ), 'sanitize_text_field' ) ),
-			'terms'      => self::requested_terms(),
+			'items'      => Filters::for_block( $this->attributes ),
 		);
-		$state['category'] = $this->requested_category( sanitize_title( wp_unslash( $_GET['feriae_cat'] ?? '' ) ), $state['categories'] );
-		if ( $state['category'] ) {
-			// Narrow to the chosen category (children included by the repository).
-			$state['categories'] = array( $state['category']->term_id );
-		}
 		// phpcs:enable
+		$state['allowed'] = $state['categories'];
+
+		// Category links (the legend's) work even when the bar doesn't offer a category filter.
+		$parse = $state['items'];
+		if ( ! in_array( 'category', array_column( $parse, 'key' ), true ) ) {
+			$parse[] = array(
+				'key'     => 'category',
+				'show'    => true,
+				'label'   => '',
+				'display' => 'dropdown',
+				'place'   => 'bar',
+			);
+		}
+		$state['parsed'] = $parse;
+		$state['chosen'] = Filters::chosen( $parse, $state['allowed'] );
+		if ( isset( $state['chosen']['date'] ) ) {
+			if ( in_array( 'list', $enabled, true ) ) {
+				// A date shortcut shows its dates as a list.
+				$state['view'] = 'list';
+				$state['date'] = null;
+				$state['past'] = false;
+			} else {
+				unset( $state['chosen']['date'] );
+			}
+		}
+		$state['search'] = $state['chosen']['search'] ?? '';
+		$query           = Filters::query( $state['chosen'], $state['allowed'] );
+		if ( ! empty( $query['categories'] ) ) {
+			// Narrow to the chosen categories (children included by the repository).
+			$state['categories'] = $query['categories'];
+		}
+		unset( $query['categories'] );
+		$state['filter_query'] = $query;
 		return $state;
 	}
 
@@ -240,13 +265,7 @@ final class CalendarView {
 			'feriae_date'  => $state['date']?->format( 'Y-m-d' ),
 			'feriae_page'  => $state['page'] > 1 ? $state['page'] : null,
 			'feriae_past'  => $state['past'] ? '1' : null,
-			'feriae_cat'   => $state['category']?->slug,
-			'feriae_s'     => '' !== $state['search'] ? $state['search'] : null,
-			'feriae_dow'   => $state['weekdays'] ? $state['weekdays'] : null,
-		);
-		foreach ( $state['terms'] as $taxonomy => $ids ) {
-			$args[ $taxonomy ] = array_map( static fn( int $id ) => get_term( $id, $taxonomy )->slug, $ids );
-		}
+		) + Filters::url_params( $state['chosen'] );
 		return array_filter( $args, static fn( $v ) => null !== $v );
 	}
 
@@ -394,7 +413,7 @@ final class CalendarView {
 		$nav .= $prev >= $min ? self::nav_link( array( 'feriae_month' => $prev->format( 'Y-m' ) ), __( 'Previous month', 'feriae' ), '‹' ) : '';
 		$nav .= self::nav_link( array( 'feriae_month' => null ), __( 'This month', 'feriae' ), __( 'Today', 'feriae' ), false );
 		$nav .= $next <= $max ? self::nav_link( array( 'feriae_month' => $next->format( 'Y-m' ) ), __( 'Next month', 'feriae' ), '›' ) : '';
-		$nav .= '</nav></div></div>' . $state['filters'] . self::summary( $state );
+		$nav .= '</nav></div></div>' . $state['filters'] . self::applied( $state, count( $result['items'] ) );
 
 		$today = current_datetime()->format( 'Y-m-d' );
 		$html  = '<table class="feriae-month"><caption class="feriae-visually-hidden">' . esc_html( $title ) . '</caption><thead><tr>';
@@ -501,7 +520,7 @@ final class CalendarView {
 		$html .= $prev >= self::range_start() ? self::nav_link( array( 'feriae_date' => $prev->format( 'Y-m-d' ) ), __( 'Previous week', 'feriae' ), '‹' ) : '';
 		$html .= self::nav_link( array( 'feriae_date' => null ), __( 'This week', 'feriae' ), __( 'Today', 'feriae' ), false );
 		$html .= $next <= self::range_end() ? self::nav_link( array( 'feriae_date' => $next->format( 'Y-m-d' ) ), __( 'Next week', 'feriae' ), '›' ) : '';
-		$html .= '</nav></div></div>' . $state['filters'] . self::summary( $state );
+		$html .= '</nav></div></div>' . $state['filters'] . self::applied( $state, self::count_days( $days ) );
 
 		$today   = current_datetime()->format( 'Y-m-d' );
 		$sub_tag = 'h' . min( 6, (int) substr( $tag, 1 ) + 1 );
@@ -565,7 +584,7 @@ final class CalendarView {
 		$html .= $prev >= self::range_start() ? self::nav_link( array( 'feriae_date' => $prev->format( 'Y-m-d' ) ), __( 'Previous day', 'feriae' ), '‹' ) : '';
 		$html .= self::nav_link( array( 'feriae_date' => null ), __( 'Today', 'feriae' ), __( 'Today', 'feriae' ), false );
 		$html .= $next <= self::range_end() ? self::nav_link( array( 'feriae_date' => $next->format( 'Y-m-d' ) ), __( 'Next day', 'feriae' ), '›' ) : '';
-		$html .= '</nav></div></div>' . $state['filters'] . self::summary( $state );
+		$html .= '</nav></div></div>' . $state['filters'] . self::applied( $state, count( $events ) );
 
 		if ( ! $events ) {
 			return $html . '<p class="feriae-calendar__empty">' . esc_html( self::is_filtered( $state ) ? __( 'No events match these filters on this day.', 'feriae' ) : __( 'No events scheduled on this day.', 'feriae' ) ) . '</p>';
@@ -775,6 +794,10 @@ final class CalendarView {
 			$args['ends_before'] = Repository::now();
 			$args['order']       = 'DESC';
 			$title               = __( 'Past events', 'feriae' );
+		} elseif ( isset( $state['chosen']['date'] ) ) {
+			// The shortcut's range is in the filter query; only what hasn't ended.
+			$args['ends_after'] = Repository::now();
+			$title              = Filters::date_labels()[ $state['chosen']['date'] ];
 		} elseif ( $state['date'] ) {
 			$args['local_from'] = $state['date']->format( 'Y-m-d 00:00:00' );
 			$args['local_to']   = '9999-12-31 23:59:59';
@@ -805,7 +828,7 @@ final class CalendarView {
 		$html .= $prev ? self::nav_link( $prev, __( 'Previous events', 'feriae' ), '‹' ) : '';
 		$html .= $at_now ? '' : self::nav_link( self::list_params( false, 1 ), __( 'Upcoming events', 'feriae' ), __( 'Today', 'feriae' ), false );
 		$html .= $next ? self::nav_link( $next, __( 'Next events', 'feriae' ), '›' ) : '';
-		$html .= '</nav></div></div>' . $state['filters'] . self::summary( $state );
+		$html .= '</nav></div></div>' . $state['filters'] . self::applied( $state, $result['total'] );
 
 		if ( ! $items ) {
 			return $html . '<p class="feriae-calendar__empty">' . esc_html( self::is_filtered( $state ) ? __( 'No events match these filters.', 'feriae' ) : __( 'There are no events to show.', 'feriae' ) ) . '</p>' . self::list_pager( $prev, $next );
@@ -1214,175 +1237,63 @@ final class CalendarView {
 		return $html . '</ul>';
 	}
 
-	/**
-	 * The category chosen in the filter, if it exists and the block allows it.
-	 *
-	 * @param int[] $allowed Block's category restriction (empty for all).
-	 */
-	private function requested_category( string $slug, array $allowed ): ?\WP_Term {
-		if ( '' === $slug ) {
-			return null;
-		}
-		$term = get_term_by( 'slug', $slug, \Feriae\Content\PostTypes::CATEGORY );
-		if ( ! $term instanceof \WP_Term ) {
-			return null;
-		}
-		if ( $allowed ) {
-			$ancestors = get_ancestors( $term->term_id, \Feriae\Content\PostTypes::CATEGORY, 'taxonomy' );
-			if ( ! array_intersect( array_merge( array( $term->term_id ), $ancestors ), $allowed ) ) {
-				return null;
-			}
-		}
-		return $term;
-	}
-
 	private static function is_filtered( array $state ): bool {
-		return null !== $state['category'] || '' !== $state['search'] || $state['weekdays'] || $state['terms'];
+		return (bool) $state['chosen'];
 	}
 
 	/**
-	 * Weekdays from ?feriae_dow (a list, or comma-separated), 0 (Sunday) to 6.
+	 * Occurrences in a by_day() result, each counted once.
 	 *
-	 * @return int[]
+	 * @param array<string, Occurrence[]> $days By day.
 	 */
-	private static function requested_weekdays( mixed $value ): array {
-		$days = is_array( $value ) ? $value : explode( ',', (string) $value );
-		$days = array_values( array_unique( array_filter( array_map( 'intval', array_filter( $days, 'is_numeric' ) ), static fn( $d ) => $d >= 0 && $d <= 6 ) ) );
-		sort( $days );
-		return count( $days ) < 7 ? $days : array();
+	private static function count_days( array $days ): int {
+		$ids = array();
+		foreach ( $days as $occurrences ) {
+			foreach ( $occurrences as $occurrence ) {
+				$ids[ $occurrence->id ] = true;
+			}
+		}
+		return count( $ids );
 	}
 
 	/**
-	 * Attribute terms from ?{taxonomy}[]=slug, as taxonomy => term ids.
-	 *
-	 * @return array<string, int[]>
-	 */
-	private static function requested_terms(): array {
-		$out = array();
-		foreach ( array_keys( \Feriae\Content\Attributes::all() ) as $taxonomy ) {
-			// Each slug goes through sanitize_title() below. A general sanitizer here would
-			// split nothing yet and strip the %xx octets of non-ASCII slugs.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			$value = wp_unslash( $_GET[ $taxonomy ] ?? array() );
-			$slugs = array_map( 'sanitize_title', is_array( $value ) ? $value : explode( ',', (string) $value ) );
-			$ids   = array();
-			foreach ( array_filter( $slugs ) as $slug ) {
-				$term = get_term_by( 'slug', $slug, $taxonomy );
-				if ( $term instanceof \WP_Term ) {
-					$ids[] = $term->term_id;
-				}
-			}
-			if ( $ids ) {
-				$out[ $taxonomy ] = $ids;
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * "More filters": day of the week and each event attribute, as checkboxes
-	 * (any ticked value matches). Open while any of them is in use.
-	 *
-	 * @param array<string, mixed> $state View state.
-	 */
-	/**
-	 * Day of the week and event attributes, as chosen under Settings →
-	 * Appearance → Filters, in a disclosure ("More filters") or inline.
-	 *
-	 * @param array<string, mixed> $state   View state.
-	 * @param array<string, mixed> $options Filter options (Appearance::filters()).
-	 */
-	private static function more_filters( string $id, array $state, array $options ): string {
-		global $wp_locale;
-		$sow    = (int) get_option( 'start_of_week', 1 );
-		$groups = '';
-
-		if ( $options['weekdays'] ) {
-			$days = '';
-			for ( $i = 0; $i < 7; $i++ ) {
-				$day   = ( $sow + $i ) % 7;
-				$days .= sprintf(
-					'<label class="feriae-calendar__choice"><input type="checkbox" name="feriae_dow[]" value="%1$d"%2$s> %3$s</label>',
-					$day,
-					checked( in_array( $day, $state['weekdays'], true ), true, false ),
-					esc_html( $wp_locale->get_weekday( $day ) )
-				);
-			}
-			$groups .= '<fieldset class="feriae-calendar__choices"><legend>' . esc_html__( 'Day of the week', 'feriae' ) . '</legend>' . $days . '</fieldset>';
-		}
-
-		foreach ( \Feriae\Content\Attributes::all() as $taxonomy => $label ) {
-			if ( in_array( $taxonomy, $options['hidden_attributes'], true ) ) {
-				continue;
-			}
-			$terms = get_terms(
-				array(
-					'taxonomy'   => $taxonomy,
-					'hide_empty' => true,
-					// Creation order: imported options keep their source order.
-					'orderby'    => 'term_id',
-				)
-			);
-			if ( ! is_array( $terms ) || ! $terms ) {
-				continue;
-			}
-			$chosen = $state['terms'][ $taxonomy ] ?? array();
-			$items  = '';
-			foreach ( $terms as $term ) {
-				$items .= sprintf(
-					'<label class="feriae-calendar__choice"><input type="checkbox" name="%1$s[]" value="%2$s"%3$s> %4$s</label>',
-					esc_attr( $taxonomy ),
-					esc_attr( $term->slug ),
-					checked( in_array( $term->term_id, $chosen, true ), true, false ),
-					esc_html( $term->name )
-				);
-			}
-			$groups .= '<fieldset class="feriae-calendar__choices"><legend>' . esc_html( $label ) . '</legend>' . $items . '</fieldset>';
-		}
-
-		if ( '' === $groups ) {
-			return '';
-		}
-		if ( 'inline' === $options['more_mode'] ) {
-			return '<div class="feriae-calendar__more is-inline" id="' . esc_attr( $id ) . '-more"><div class="feriae-calendar__more-groups">' . $groups . '</div></div>';
-		}
-		$open = match ( $options['more_mode'] ) {
-			'open'   => true,
-			'closed' => false,
-			default  => $state['weekdays'] || $state['terms'], // Open while in use.
-		};
-		return sprintf(
-			'<details class="feriae-calendar__more" id="%1$s-more"%2$s><summary>%3$s</summary><div class="feriae-calendar__more-groups">%4$s</div></details>',
-			esc_attr( $id ),
-			$open ? ' open' : '',
-			esc_html( $options['more_label'] ?: __( 'More filters', 'feriae' ) ),
-			$groups
-		);
-	}
-
-	/**
-	 * Filter and search form. A plain GET form (works without JavaScript); the
-	 * view script submits it through the router to update in place.
+	 * The filter form: the bar, "More filters", and the button. A plain GET
+	 * form, so it works without JavaScript. With it, the view script applies
+	 * each change as it's made on wider screens, and on phones turns the
+	 * form into a sheet behind a "Filters" button.
 	 *
 	 * @param array<string, mixed> $state View state.
 	 */
 	private function filters( array $state ): string {
 		$id      = 'feriae-filters-' . self::$instance;
-		$allowed = array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) );
 		$options = Appearance::filters();
-		$terms   = $options['category'] ? CategoryColors::terms() : array();
-		if ( $allowed && $terms ) {
-			$terms = array_values(
-				array_filter(
-					$terms,
-					static fn( \WP_Term $t ) => (bool) array_intersect( array_merge( array( $t->term_id ), get_ancestors( $t->term_id, \Feriae\Content\PostTypes::CATEGORY, 'taxonomy' ) ), $allowed )
-				)
-			);
+		$inline  = 'inline' === $options['more_mode'];
+		$bar     = '';
+		$more    = '';
+		$in_more = 0;
+		foreach ( $state['items'] as $item ) {
+			if ( ! Filters::worth_showing( $item, $state['allowed'] ) ) {
+				continue; // One choice, or none, is no choice.
+			}
+			if ( 'date' === $item['key'] && ! in_array( 'list', $state['enabled'], true ) ) {
+				continue;
+			}
+			$control = Filters::control( $item, $state['chosen'][ $item['key'] ] ?? null, $id, $state['allowed'] );
+			if ( 'more' === $item['place'] ) {
+				$more    .= $control;
+				$in_more += isset( $state['chosen'][ $item['key'] ] ) ? 1 : 0;
+			} else {
+				$bar .= $control;
+			}
+		}
+		if ( '' === $bar . $more ) {
+			return ''; // Every filter is turned off.
 		}
 
-		$html  = sprintf(
-			'<form class="feriae-calendar__filters%s" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter">',
+		$html = sprintf(
+			'<form class="feriae-calendar__filters%s" id="%s" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter" data-wp-on--keydown="actions.sheetKeys">',
 			'pills' === ( Appearance::effective( $this->attributes )['choice_style'] ?? '' ) ? ' is-pills' : '',
+			esc_attr( $id ),
 			esc_attr__( 'Filter events', 'feriae' ),
 			esc_url( self::base() )
 		);
@@ -1402,113 +1313,78 @@ final class CalendarView {
 				$html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
 			}
 		}
-		if ( $terms ) {
-			$html .= '<p class="feriae-calendar__filter"><label for="' . esc_attr( $id ) . '-cat">' . esc_html__( 'Category', 'feriae' ) . '</label>';
-			$html .= '<select id="' . esc_attr( $id ) . '-cat" name="feriae_cat"><option value="">' . esc_html__( 'All categories', 'feriae' ) . '</option>';
-			foreach ( self::ordered_terms( $terms ) as list( $term, $depth ) ) {
-				$html .= sprintf(
-					'<option value="%s"%s>%s%s</option>',
-					esc_attr( $term->slug ),
-					selected( $state['category']?->term_id, $term->term_id, false ),
-					str_repeat( '— ', $depth ),
-					esc_html( $term->name )
-				);
+
+		$applied = count( $state['chosen'] );
+		// Phones: one button opens the filters as a sheet (shown by the view script).
+		$html .= sprintf(
+			'<button type="button" class="feriae-calendar__filters-toggle" aria-expanded="false" aria-controls="%1$s-body" data-wp-on--click="actions.openSheet">%2$s</button>',
+			esc_attr( $id ),
+			esc_html(
+				$applied
+					/* translators: %s: number of filters in use */
+					? sprintf( __( 'Filters (%s)', 'feriae' ), number_format_i18n( $applied ) )
+					: __( 'Filters', 'feriae' )
+			)
+		);
+		$html .= '<div class="feriae-calendar__filters-body" id="' . esc_attr( $id ) . '-body">';
+		$html .= '<div class="feriae-calendar__sheet-head"><span class="feriae-calendar__sheet-title">' . esc_html__( 'Filters', 'feriae' ) . '</span><button type="button" class="feriae-calendar__sheet-close" data-wp-on--click="actions.closeSheet" aria-label="' . esc_attr__( 'Close filters', 'feriae' ) . '">×</button></div>';
+		if ( '' !== $bar ) {
+			$html .= '<div class="feriae-calendar__bar">' . $bar . '</div>';
+		}
+		if ( '' !== $more && $inline ) {
+			$html .= '<div class="feriae-calendar__more is-inline" id="' . esc_attr( $id ) . '-more"><div class="feriae-calendar__more-groups">' . $more . '</div></div>';
+		} elseif ( '' !== $more ) {
+			$label = $options['more_label'] ?: __( 'More filters', 'feriae' );
+			if ( $in_more ) {
+				/* translators: 1: the toggle's label, e.g. "More filters"; 2: how many of them are in use */
+				$label = sprintf( __( '%1$s (%2$s)', 'feriae' ), $label, number_format_i18n( $in_more ) );
 			}
-			$html .= '</select></p>';
-		}
-		if ( $options['search'] ) {
-			$html .= '<p class="feriae-calendar__filter"><label for="' . esc_attr( $id ) . '-s">' . esc_html__( 'Search events', 'feriae' ) . '</label>';
-			$html .= '<input id="' . esc_attr( $id ) . '-s" type="search" name="feriae_s" maxlength="100" value="' . esc_attr( $state['search'] ) . '"></p>';
-		}
-		$more = self::more_filters( $id, $state, $options );
-		if ( ! $terms && ! $options['search'] && '' === $more ) {
-			return ''; // Every filter is turned off.
-		}
-		$html .= $more;
-		$html .= '<p class="feriae-calendar__filter-actions"><button type="submit" class="feriae-calendar__filter-submit">' . esc_html__( 'Filter', 'feriae' ) . '</button>';
-		if ( self::is_filtered( $state ) ) {
-			$clear = array(
-				'feriae_cat'  => null,
-				'feriae_s'    => null,
-				'feriae_dow'  => null,
-				'feriae_page' => null,
-			);
-			foreach ( array_keys( \Feriae\Content\Attributes::all() ) as $taxonomy ) {
-				$clear[ $taxonomy ] = null;
-			}
-			$html .= self::nav_link(
-				$clear,
-				__( 'Clear filters', 'feriae' ),
-				__( 'Clear filters', 'feriae' ),
-				false
+			$open  = match ( $options['more_mode'] ) {
+				'open'   => true,
+				'closed' => false,
+				default  => $in_more > 0, // Open while in use.
+			};
+			$html .= sprintf(
+				'<details class="feriae-calendar__more" id="%1$s-more"%2$s><summary>%3$s</summary><div class="feriae-calendar__more-groups">%4$s</div></details>',
+				esc_attr( $id ),
+				$open ? ' open' : '',
+				esc_html( $label ),
+				$more
 			);
 		}
-		return $html . '</p></form>';
+		$html .= '<p class="feriae-calendar__filter-actions"><button type="submit" class="feriae-calendar__filter-submit">' . esc_html__( 'Show events', 'feriae' ) . '</button></p>';
+		return $html . '</div></form>';
 	}
 
 	/**
-	 * Terms in parent → child order with depth, for an indented select.
-	 *
-	 * @param \WP_Term[] $terms Terms.
-	 * @return array<int, array{0: \WP_Term, 1: int}>
-	 */
-	private static function ordered_terms( array $terms ): array {
-		$by_parent = array();
-		$ids       = wp_list_pluck( $terms, 'term_id' );
-		foreach ( $terms as $term ) {
-			$parent                 = in_array( $term->parent, $ids, true ) ? $term->parent : 0;
-			$by_parent[ $parent ][] = $term;
-		}
-		$out  = array();
-		$walk = static function ( int $parent, int $depth ) use ( &$walk, &$out, $by_parent ): void {
-			foreach ( $by_parent[ $parent ] ?? array() as $term ) {
-				$out[] = array( $term, $depth );
-				$walk( $term->term_id, $depth + 1 );
-			}
-		};
-		$walk( 0, 0 );
-		return $out;
-	}
-
-	/**
-	 * "Showing Music events matching “jazz”", read with the heading after updates.
+	 * What's applied: how many events match, each filter as a chip that
+	 * removes it, and "Clear all". The count is read out after each change.
 	 *
 	 * @param array<string, mixed> $state View state.
+	 * @param int                  $count Events shown.
 	 */
-	private static function summary( array $state ): string {
+	private static function applied( array $state, int $count ): string {
 		if ( ! self::is_filtered( $state ) ) {
 			return '';
 		}
-		if ( $state['weekdays'] || $state['terms'] ) {
-			global $wp_locale;
-			$parts = array();
-			if ( $state['category'] ) {
-				$parts[] = $state['category']->name;
-			}
-			foreach ( $state['terms'] as $taxonomy => $ids ) {
-				$parts[] = implode( ' / ', array_map( static fn( $id ) => get_term( $id, $taxonomy )->name, $ids ) );
-			}
-			if ( $state['weekdays'] ) {
-				$parts[] = implode( ' / ', array_map( array( $wp_locale, 'get_weekday' ), $state['weekdays'] ) );
-			}
-			if ( '' !== $state['search'] ) {
-				/* translators: %s: search terms */
-				$parts[] = sprintf( __( 'matching “%s”', 'feriae' ), $state['search'] );
-			}
-			/* translators: %s: active filters, e.g. "Kids / Teens, Saturday" */
-			return '<p class="feriae-calendar__summary">' . esc_html( sprintf( __( 'Showing events: %s', 'feriae' ), implode( ', ', $parts ) ) ) . '</p>';
+		$text = sprintf(
+			/* translators: %s: number of events */
+			_n( '%s event matches', '%s events match', $count, 'feriae' ),
+			number_format_i18n( $count )
+		);
+		$html  = '<div class="feriae-calendar__applied">';
+		$html .= '<p class="feriae-calendar__count" data-feriae-status>' . esc_html( $text ) . '</p>';
+		$html .= '<ul class="feriae-calendar__chips" aria-label="' . esc_attr__( 'Filters in use', 'feriae' ) . '">';
+		foreach ( Filters::chips( $state['parsed'], $state['chosen'], $state['allowed'] ) as $chip ) {
+			$html .= sprintf(
+				'<li><a class="feriae-calendar__chip" href="%s" rel="nofollow" data-wp-on--click="actions.removeFilter"><span class="feriae-visually-hidden">%s</span>%s<span class="feriae-calendar__chip-x" aria-hidden="true">×</span></a></li>',
+				esc_url( self::url( $chip['params'] + array( 'feriae_page' => null ) ) ),
+				esc_html__( 'Remove filter:', 'feriae' ) . ' ',
+				esc_html( $chip['label'] )
+			);
 		}
-		if ( $state['category'] && '' !== $state['search'] ) {
-			/* translators: 1: category name, 2: search terms */
-			$text = sprintf( __( 'Showing %1$s events matching “%2$s”', 'feriae' ), $state['category']->name, $state['search'] );
-		} elseif ( $state['category'] ) {
-			/* translators: %s: category name */
-			$text = sprintf( __( 'Showing %s events', 'feriae' ), $state['category']->name );
-		} else {
-			/* translators: %s: search terms */
-			$text = sprintf( __( 'Showing events matching “%s”', 'feriae' ), $state['search'] );
-		}
-		return '<p class="feriae-calendar__summary">' . esc_html( $text ) . '</p>';
+		$html .= '<li><a class="feriae-calendar__clear" href="' . esc_url( self::url( Filters::clear_params() + array( 'feriae_page' => null ) ) ) . '" rel="nofollow" data-wp-on--click="actions.removeFilter">' . esc_html__( 'Clear all', 'feriae' ) . '</a></li>';
+		return $html . '</ul></div>';
 	}
 
 	/**
@@ -1554,7 +1430,7 @@ final class CalendarView {
 	 * @return string[]
 	 */
 	public static function params(): array {
-		return array_merge( self::PARAMS, array( 'feriae_dow' ), array_keys( \Feriae\Content\Attributes::all() ) );
+		return array_values( array_unique( array_merge( self::PARAMS, Filters::params() ) ) );
 	}
 
 	/**
@@ -1564,12 +1440,7 @@ final class CalendarView {
 	 * @return array<string, mixed>
 	 */
 	private static function query_filters( array $state ): array {
-		return array(
-			'categories' => $state['categories'],
-			'search'     => $state['search'],
-			'weekdays'   => $state['weekdays'],
-			'terms'      => $state['terms'],
-		);
+		return array( 'categories' => $state['categories'] ) + $state['filter_query'];
 	}
 
 	private static function nav_link( array $params, string $label, string $text, bool $icon = true ): string {

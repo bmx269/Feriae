@@ -125,11 +125,13 @@ final class AttributesTest extends TestCase {
 		$html                 = str_replace( "checked='checked'", 'checked', $html );
 
 		$this->assertStringContainsString( '<details class="feriae-calendar__more"', $html );
-		$this->assertStringContainsString( ' open><summary>More filters</summary>', $html, 'Open while in use.' );
+		$this->assertStringContainsString( ' open><summary>More filters (2)</summary>', $html, 'Open while in use, with how many are.' );
 		$this->assertStringContainsString( '<legend>Day of the week</legend>', $html );
 		$this->assertStringContainsString( '<legend>Audiences</legend>', $html );
 		$this->assertStringContainsString( 'name="feriae_audiences[]" value="kids" checked', $html );
-		$this->assertStringContainsString( 'Showing events: Kids, Saturday', $html );
+		$this->assertStringContainsString( '1 event matches', $html );
+		$this->assertStringContainsString( 'Remove filter: </span>Kids', $html );
+		$this->assertStringContainsString( 'Remove filter: </span>Saturday', $html );
 		$this->assertStringNotContainsString( 'Wed kids', $html );
 		$this->assertStringNotContainsString( 'Sat adults', $html );
 	}

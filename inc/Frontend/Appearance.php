@@ -94,6 +94,7 @@ final class Appearance {
 			'search'            => true,
 			'weekdays'          => true,
 			'hidden_attributes' => array(),
+			'items'             => array(), // Filters::sanitize_items(): which filters, in what order, how shown.
 			'more_label'        => '',
 			'more_mode'         => 'auto', // auto: open while in use; open; closed; inline: no disclosure.
 		);
@@ -322,6 +323,18 @@ final class Appearance {
 			$fields[ $key ] = array_intersect_key( $field, array_flip( array( 'type', 'min', 'max' ) ) );
 		}
 		wp_add_inline_script( 'wp-block-editor', 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';', 'before' );
+		// The Calendar block's Filters panel: what the site offers, and its own list.
+		wp_add_inline_script(
+			'wp-block-editor',
+			'window.feriaeFilters = ' . wp_json_encode(
+				array(
+					'catalog'     => Filters::catalog_for_js(),
+					'site'        => Filters::site_items(),
+					'settingsUrl' => current_user_can( 'manage_options' ) ? add_query_arg( 'tab', 'filters', \Feriae\Admin\AdminApp::settings_url() ) : '',
+				)
+			) . ';',
+			'before'
+		);
 	}
 
 	/**
@@ -385,13 +398,28 @@ final class Appearance {
 	public static function sanitize_filters( mixed $input ): array {
 		$input    = is_array( $input ) ? $input : array();
 		$defaults = self::filter_defaults();
-		return array(
+		$legacy   = array(
 			'category'          => (bool) ( $input['category'] ?? $defaults['category'] ),
 			'search'            => (bool) ( $input['search'] ?? $defaults['search'] ),
 			'weekdays'          => (bool) ( $input['weekdays'] ?? $defaults['weekdays'] ),
 			'hidden_attributes' => array_values( array_unique( array_filter( array_map( 'sanitize_key', (array) ( $input['hidden_attributes'] ?? array() ) ) ) ) ),
-			'more_label'        => mb_substr( sanitize_text_field( (string) ( $input['more_label'] ?? '' ) ), 0, 60 ),
-			'more_mode'         => in_array( $input['more_mode'] ?? '', array( 'auto', 'open', 'closed', 'inline' ), true ) ? $input['more_mode'] : $defaults['more_mode'],
+		);
+		$items = Filters::sanitize_items( $input['items'] ?? array(), $legacy + array( 'choice_style' => self::values()['choice_style'] ?? '' ) );
+		// The old switches, kept in step with the items for code that reads them.
+		$shown                       = array_column( $items, 'show', 'key' );
+		$legacy['category']          = (bool) ( $shown['category'] ?? false );
+		$legacy['search']            = (bool) ( $shown['search'] ?? false );
+		$legacy['weekdays']          = (bool) ( $shown['weekday'] ?? false );
+		$legacy['hidden_attributes'] = array_values(
+			array_map(
+				static fn( string $key ) => substr( $key, 4 ),
+				array_keys( array_filter( $shown, static fn( bool $show, string $key ) => str_starts_with( $key, 'tax:' ) && ! $show, ARRAY_FILTER_USE_BOTH ) )
+			)
+		);
+		return $legacy + array(
+			'items'      => $items,
+			'more_label' => mb_substr( sanitize_text_field( (string) ( $input['more_label'] ?? '' ) ), 0, 60 ),
+			'more_mode'  => in_array( $input['more_mode'] ?? '', array( 'auto', 'open', 'closed', 'inline' ), true ) ? $input['more_mode'] : $defaults['more_mode'],
 		);
 	}
 
@@ -638,6 +666,7 @@ final class Appearance {
 					'type'  => 'array',
 					'items' => array( 'type' => 'string' ),
 				),
+				'items'             => Filters::items_schema(),
 				'more_label'        => array( 'type' => 'string' ),
 				'more_mode'         => array(
 					'type' => 'string',

@@ -78,15 +78,29 @@
 
 // Filter and search form.
 .feriae-calendar__filters {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: 0.75rem var(--feriae-gap);
 	margin-block-end: var(--feriae-gap);
 	padding: 0.75rem var(--feriae-gap);
 	border: var(--feriae-border-width, 1px) solid var(--feriae-filters-border, var(--feriae-border));
 	border-radius: var(--feriae-radius);
 	background: var(--feriae-filters-bg, transparent);
+}
+
+.feriae-calendar__filters-body {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.75rem var(--feriae-gap);
+}
+
+// The bar's filters sit in the body's row, beside the button.
+.feriae-calendar__bar {
+	display: contents;
+}
+
+// Phone-only parts: the button that opens the sheet, and the sheet's header.
+.feriae-calendar__filters-toggle,
+.feriae-calendar__sheet-head {
+	display: none;
 }
 
 .feriae-calendar__filter {
@@ -135,14 +149,171 @@
 	cursor: pointer;
 }
 
-.feriae-calendar__filters :is(select, input, button):focus-visible {
+.feriae-calendar__filters :is(select, input, button, summary):focus-visible,
+.feriae-calendar__applied a:focus-visible {
 	outline: 2px solid var(--feriae-focus);
 	outline-offset: 2px;
 }
 
-.feriae-calendar__summary {
+// With the view script, choices apply as they change, so the button is
+// only needed in the phone sheet (and without JavaScript).
+@media (min-width: 601px) {
+	.feriae-live-filters .feriae-calendar__filter-actions {
+		display: none;
+	}
+}
+
+@media (max-width: 600px) {
+	.feriae-live-filters {
+		.feriae-calendar__filters {
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+
+		.feriae-calendar__filters-toggle {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2.75em;
+			padding: 0.35em 1em;
+			border: var(--feriae-border-width, 1px) solid var(--feriae-input-border);
+			border-radius: var(--feriae-radius);
+			background: transparent;
+			color: inherit;
+			font: inherit;
+			font-weight: 600;
+			cursor: pointer;
+		}
+
+		.feriae-calendar__filters-body {
+			display: none;
+		}
+
+		.feriae-calendar__filters.is-open {
+			// The page behind the sheet, dimmed.
+			&::before {
+				content: "";
+				position: fixed;
+				inset: 0;
+				z-index: 99998;
+				background: rgb(0 0 0 / 45%);
+			}
+
+			.feriae-calendar__filters-body {
+				position: fixed;
+				inset: auto 0 0;
+				z-index: 99999;
+				display: flex;
+				flex-direction: column;
+				flex-wrap: nowrap;
+				align-items: stretch;
+				max-height: 85vh;
+				overflow: auto;
+				padding: 0 var(--feriae-gap);
+				border-radius: var(--feriae-radius) var(--feriae-radius) 0 0;
+				background: var(--feriae-popup-bg, #fff);
+				color: var(--feriae-popup-text, #1e1e1e);
+				box-shadow: 0 -8px 32px rgb(0 0 0 / 25%);
+			}
+
+			.feriae-calendar__sheet-head,
+			.feriae-calendar__filter-actions {
+				position: sticky;
+				z-index: 1;
+				background: inherit;
+			}
+
+			.feriae-calendar__sheet-head {
+				top: 0;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding-block: 0.75rem 0.25rem;
+				font-weight: 700;
+			}
+
+			.feriae-calendar__sheet-close {
+				min-width: 2.75em;
+				min-height: 2.75em;
+				border: 0;
+				background: none;
+				color: inherit;
+				font-size: 1.5em;
+				line-height: 1;
+				cursor: pointer;
+			}
+
+			.feriae-calendar__filter-actions {
+				bottom: 0;
+				padding-block: 0.75rem;
+			}
+
+			.feriae-calendar__filter-submit {
+				width: 100%;
+			}
+
+			.feriae-calendar__more {
+				order: 0;
+			}
+		}
+	}
+
+	.feriae-sheet-open {
+		overflow: hidden;
+	}
+}
+
+// What's applied: the count, a chip per filter, and Clear all.
+.feriae-calendar__applied {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em 1em;
 	margin: 0 0 var(--feriae-gap);
+}
+
+.feriae-calendar__count {
+	margin: 0;
 	color: var(--feriae-muted);
+}
+
+.feriae-calendar__chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.feriae-calendar__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	min-height: 2.25em;
+	padding: 0.2em 0.6em 0.2em 0.9em;
+	border: var(--feriae-border-width, 1px) solid var(--feriae-accent);
+	border-radius: var(--feriae-badge-radius);
+	background: color-mix(in srgb, var(--feriae-accent) 10%, transparent);
+	color: inherit;
+	text-decoration: none;
+
+	&:hover {
+		background: color-mix(in srgb, var(--feriae-accent) 22%, transparent);
+	}
+}
+
+.feriae-calendar__chip-x {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
+.feriae-calendar__clear {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.25em;
+	color: inherit;
 }
 
 .feriae-month {
@@ -724,10 +895,37 @@
 
 	> summary {
 		display: inline-flex;
+		gap: 0.5em;
 		align-items: center;
 		min-height: 2.75em;
 		font-weight: 600;
 		cursor: pointer;
+		list-style: none;
+
+		&::-webkit-details-marker {
+			display: none;
+		}
+
+		// An arrow that turns when open, so it reads as a button.
+		&::before {
+			content: "";
+			width: 0.45em;
+			height: 0.45em;
+			border-right: 2px solid currentColor;
+			border-bottom: 2px solid currentColor;
+			transform: rotate(-45deg);
+			transition: transform 0.15s;
+		}
+	}
+
+	&[open] > summary::before {
+		transform: rotate(45deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.feriae-calendar__more > summary::before {
+		transition: none;
 	}
 }
 
@@ -771,7 +969,9 @@
 
 // Choices as toggle buttons. The checkbox stays (hidden visually) so the form,
 // keyboard, and screen readers work as before.
-.feriae-calendar__filters.is-pills {
+.feriae-calendar__filters.is-pills,
+.feriae-calendar__choices.is-buttons {
+	&.feriae-calendar__choices,
 	.feriae-calendar__choices {
 		gap: 0.5em;
 	}

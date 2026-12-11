@@ -28,12 +28,17 @@ test.describe( 'More filters', () => {
 			.getByRole( 'group', { name: 'Audiences' } )
 			.getByRole( 'checkbox', { name: 'Kids' } )
 			.check();
-		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_audiences/ );
 		await expect(
-			calendar.locator( '.feriae-calendar__summary' )
-		).toContainText( 'Kids' );
+			calendar.getByRole( 'link', { name: 'Remove filter: Kids' } )
+		).toBeVisible();
+		await expect(
+			calendar.getByRole( 'checkbox', { name: 'Kids' } )
+		).toBeFocused();
+		await expect(
+			calendar.getByText( /More filters \(1\)/ )
+		).toBeVisible();
 		await expect(
 			calendar.getByText( 'Weekly Storytime' ).first()
 		).toBeVisible();
@@ -52,7 +57,7 @@ test.describe( 'More filters', () => {
 			.getByRole( 'group', { name: 'Audiences' } )
 			.getByRole( 'checkbox', { name: 'Adults' } )
 			.check();
-		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
+		await calendar.getByRole( 'button', { name: 'Show events' } ).click();
 		await expect( page ).toHaveURL( /feriae_audiences%5B%5D=adults/ );
 		await expect(
 			calendar.getByText( 'Spring Concert' ).first()

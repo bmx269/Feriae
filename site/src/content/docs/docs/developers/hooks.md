@@ -74,6 +74,8 @@ add_filter( 'feriae/meta_fields', function ( array $fields, string $post_type ) 
 | `feriae/calendar/views` | filter | `array $views` | Calendar views: view ID => renderer. A renderer is a callable that receives the `CalendarView` and a state array and returns HTML. |
 | `feriae/calendar/cache` | filter | `bool $cache`, `array $attributes` | Whether rendered calendar HTML is cached. Return `false` if you add per-user output. |
 | `feriae/calendar/links` | filter | `array $links` | Links under the calendar, each `['label' => string, 'url' => string]`. The iCal module adds its subscribe link here. |
+| `feriae/calendar_filters` | filter | `array $catalog` | The filters calendars can offer, by key. Each entry has `key`, `label`, `group`, `displays`, `display`, `place`, `show`, and `note`. A new key reads `?feriae_f_{key}` and needs `feriae/calendar_filter/query` to change results. |
+| `feriae/calendar_filter/query` | filter | `array $args`, `array $chosen` | The occurrence query arguments the chosen filters produce. `$chosen` maps each filter key to its values. |
 | `feriae/popup/data` | filter | `array $data`, `Occurrence $occurrence` | The data behind an event's summary popup. |
 | `feriae/calendar_entry` | filter | `array $entry`, `Occurrence $occurrence` | What calendar apps and the popup receive for one date. |
 | `feriae/calendar_entry/links` | filter | `array $links`, `Occurrence $occurrence`, `Event $event` | A date's sign-up links (registration, RSVP, tickets), each `['key', 'label', 'url']`. Shown in the popup and listed in calendar feeds. |
