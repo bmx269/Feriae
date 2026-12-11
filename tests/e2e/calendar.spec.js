@@ -217,7 +217,13 @@ test.describe( 'Calendar block', () => {
 		await expect( dialog.locator( ':focus' ) ).toHaveCount( 1 );
 		await expect( page ).toHaveURL( /\/events\/\?feriae_view=month$/ );
 
-		// No violations with the dialog open.
+		// No violations with the dialog open, once its fade-in has finished
+		// (mid-fade text reads as low contrast).
+		await dialog.evaluate( ( el ) =>
+			Promise.all(
+				el.getAnimations().map( ( animation ) => animation.finished )
+			)
+		);
 		const { violations } = await new AxeBuilder( { page } )
 			.withTags( [ 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa' ] )
 			.include( '.feriae-popup' )
