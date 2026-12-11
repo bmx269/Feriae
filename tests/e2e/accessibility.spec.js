@@ -5,7 +5,7 @@
  */
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { rest } = require( './helpers' );
+const { rest, settled } = require( './helpers' );
 
 const TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 
@@ -14,20 +14,7 @@ async function scan( page, include ) {
 	await expect(
 		page.locator( '.dataviews-wrapper .is-refreshing' )
 	).toHaveCount( 0 );
-	// The popup fades in; mid-fade text reads as low contrast. Wait for
-	// animations that end (a looping spinner never would).
-	await page.evaluate( () =>
-		Promise.all(
-			document
-				.getAnimations()
-				.filter(
-					( animation ) =>
-						animation.effect?.getComputedTiming().endTime !==
-						Infinity
-				)
-				.map( ( animation ) => animation.finished )
-		)
-	);
+	await settled( page );
 	const builder = new AxeBuilder( { page } ).withTags( TAGS );
 	for ( const selector of include ) {
 		builder.include( selector );
