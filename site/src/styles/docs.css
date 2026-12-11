@@ -54,28 +54,6 @@ h1#_top,
 	border: 1px solid var(--sl-color-gray-5);
 }
 
-/*
- * Cards carry the landing page's coloured top edge (landing.css .grid),
- * cycling red, ochre and laurel. Starlight's own card styles sit in a
- * cascade layer, so these unlayered rules win without extra specificity.
- */
-.sl-link-card,
-.card {
-	border: 1px solid var(--sl-color-gray-5);
-	border-top: 4px solid #a63a2b;
-	border-radius: 10px;
-}
-.card-grid > :nth-child(3n + 2) {
-	border-top-color: #e0a33a;
-}
-.card-grid > :nth-child(3n) {
-	border-top-color: #2f6b4f;
-}
-.sl-link-card:hover {
-	border-inline-color: var(--sl-color-gray-2);
-	border-bottom-color: var(--sl-color-gray-2);
-}
-
 /* Charts come in a light and a dark drawing; show the one for the theme. */
 :root[data-theme='light'] .chart-dark,
 :root[data-theme='dark'] .chart-light {
