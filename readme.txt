@@ -4,7 +4,7 @@ Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,9 +35,42 @@ Built for sites with thousands of events: listings run indexed queries against a
 
 Feriae (pronounced FAIR-ee-eye) is Latin for the days the Romans set aside for festivals and public gatherings. It's also the root of the English word "fair."
 
+= Security =
+
+Feriae takes bookings and payments from people who aren't logged in, so its public forms and private links get the most care:
+
+* Private links for RSVP changes, orders, passes, and waitlist offers use 192-bit random tokens. Only a hash of each token is stored.
+* Public forms have a honeypot, a signed timestamp, and per-address rate limits. Their replies don't reveal whether an email address has already registered.
+* Seats are claimed in a single conditional database update, so two requests at once can't oversell an event or hold the same seats twice.
+* Stripe and PayPal notifications are verified before they change an order. A payment that arrives after its hold expired is still recorded, and flagged for staff if the event filled up meanwhile.
+* A password-protected event stays protected in the calendar, the popup, the REST API, iCal feeds, and block bindings.
+* Imported calendar feeds can't run shortcodes or add blocks, can't reach private network addresses, and have a size limit.
+
+Version 0.2.0 fixes the issues found in a security audit. Details: https://bmx269.github.io/Feriae/security/. To report a vulnerability, follow SECURITY.md in the source repository.
+
+= Source code =
+
+The plugin ships compiled JavaScript and CSS in its build folder. The source, build tools (@wordpress/scripts), and tests are at https://github.com/bmx269/Feriae. Run `npm install` and `npm run build` to rebuild.
+
 == External services ==
 
+Feriae connects to outside services only for features you switch on.
+
+= Calendar import =
+
 The Calendar import module (off until you switch it on) downloads the iCal addresses you add under Events → Calendar import, such as a Google Calendar, Outlook, or Apple Calendar address, on the schedule you choose. Each request goes only to the address you entered and sends nothing about your site or visitors beyond a standard user agent (plugin version and site address). What those services do with requests is covered by their own terms, for example Google's (https://policies.google.com/terms, https://policies.google.com/privacy) and Microsoft's (https://www.microsoft.com/servicesagreement, https://privacy.microsoft.com/privacystatement).
+
+= Stripe =
+
+If you enable the Stripe payment method in the Tickets module, the plugin connects to the Stripe API (api.stripe.com) when a buyer checks out, to confirm the payment when the buyer returns, and when staff refund an order. It sends the buyer's email address, the event and ticket type names, prices and quantities, the currency, the order's ID, and the addresses on your site to return to. Stripe also sends payment notifications to your site. Stripe's terms: https://stripe.com/legal/ssa. Privacy policy: https://stripe.com/privacy.
+
+= PayPal =
+
+If you enable the PayPal payment method in the Tickets module, the plugin connects to the PayPal API (api-m.paypal.com, or api-m.sandbox.paypal.com in test mode) when a buyer checks out, to capture or refund a payment, and to verify each payment notification PayPal sends to your site. It sends the ticket type names, prices and quantities, the currency, your site's name, the order's ID, and the addresses on your site to return to. PayPal's user agreement: https://www.paypal.com/legalhub/useragreement-full. Privacy statement: https://www.paypal.com/myaccount/privacy/privacyPrevNav.
+
+= Links to Google Calendar and OpenStreetMap =
+
+Event pages and the popup link to Google Calendar ("Add to Google Calendar") and, for a venue's address, to OpenStreetMap. The plugin sends nothing to either service. A visitor who follows one of these links sends that service the event details or address in the link. Google's terms are linked above. OpenStreetMap's: https://osmfoundation.org/wiki/Terms_of_Use and https://osmfoundation.org/wiki/Privacy_Policy.
 
 == Installation ==
 
@@ -65,5 +98,40 @@ The Calendar import module (off until you switch it on) downloads the iCal addre
 
 == Changelog ==
 
+= 0.2.0 =
+Security release. It fixes every issue found in a security audit of 0.1.0, adds further hardening, and changes how some forms reply.
+
+Fixed:
+
+* Password-protected events no longer leak their excerpt, description, sign-up links, venue, or organizers through the cached calendar, the popup, the REST API, iCal feeds, Google Calendar links, or block bindings.
+* Two changes made at once through one RSVP link can no longer hold extra seats.
+* An RSVP change link can no longer rebuild a response that has been checked in, or reopen one that staff cancelled.
+* RSVP and waitlist replies no longer reveal whether an email address has already responded, and those attempts count toward the rate limit.
+* A ticket type's per-order maximum can't be bypassed with repeated ticket IDs.
+* Arbitrary query strings no longer create new calendar cache entries.
+* Calendar feeds: a rule that can never match, a huge repeat count, or a very long line no longer stalls or aborts the import. One broken feed no longer stops the others.
+* iCal output strips line breaks from organizer names.
+
+Hardening:
+
+* Cancelling an order from the payment provider's return page needs the buyer's own order cookie.
+* A payment that arrives as its hold expires is always recorded. Webhooks get an error if a payment couldn't be recorded, so Stripe or PayPal retry.
+* PayPal refunds made in the PayPal dashboard now match their order. Partial refunds no longer cancel tickets.
+* PayPal notifications are checked and rate-limited before the plugin calls PayPal to verify them.
+* Responses that carry a private order link are never cached.
+* Forms older than 14 days are refused and given a fresh timestamp (filter: feriae/form_max_age). Rate limits group IPv6 addresses by /64 and no longer skip requests without an address.
+* Permanently deleting an event keeps its paid, refunded, and in-progress orders as financial records.
+* Staff edits to attendees follow the same status and check-in rules as everyone else.
+* Waitlists stop taking sign-ups and making offers once sales or RSVPs close. Erasing a person's data releases seats held for their waitlist offer.
+* Copying a date out of a series gives the copy the editor's own author and publishing rights, and no feed data.
+* Imported feed descriptions can't run shortcodes or add blocks. Feed syncs re-check that the feed's owner may still add events, and limit how many venues one sync creates.
+* Event dates must fall between 1900 and 2200. Saved question sets have size limits. The Abilities API checks venue IDs.
+* Calendar search terms are encoded properly in links.
+
 = 0.1.0 =
 * Initial development release.
+
+== Upgrade Notice ==
+
+= 0.2.0 =
+Security release. Fixes leaks of password-protected event details, an RSVP seat race, and several other issues. Update as soon as you can.
