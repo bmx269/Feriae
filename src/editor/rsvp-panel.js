@@ -71,9 +71,21 @@ function Summary( { postId, config, repeats: perDate } ) {
 	}, [ postId, status, isSaving, perDate ] );
 
 	const attendees = (
-		<ExternalLink href={ `${ config.attendeesUrl }&event=${ postId }` }>
-			{ __( 'Attendees', 'feriae' ) }
-		</ExternalLink>
+		<span className="feriae-rsvp-links">
+			<ExternalLink href={ `${ config.attendeesUrl }&event=${ postId }` }>
+				{ __( 'Attendees', 'feriae' ) }
+			</ExternalLink>{ ' ' }
+			{ /* A repeating event's dates each have a list; the screen lists them. */ }
+			<ExternalLink
+				href={
+					perDate
+						? config.checkInUrl
+						: `${ config.checkInUrl }&event=${ postId }&sequence=0`
+				}
+			>
+				{ __( 'Check-in', 'feriae' ) }
+			</ExternalLink>
+		</span>
 	);
 	if ( perDate ) {
 		return status === 'publish' ? (

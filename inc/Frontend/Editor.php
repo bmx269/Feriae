@@ -63,6 +63,7 @@ final class Editor {
 			'timeFormat12h'  => (bool) preg_match( '/[aAgh]/', (string) get_option( 'time_format' ) ),
 			'modules'        => feriae()->modules()->enabled_ids(),
 			'attendeesUrl'   => admin_url( 'admin.php?page=feriae-attendees' ),
+			'checkInUrl'     => admin_url( 'admin.php?page=' . \Feriae\Attendance\CheckIn::SLUG ),
 			'ordersUrl'      => admin_url( 'admin.php?page=feriae-orders' ),
 			'currency'       => strtoupper( (string) ( $settings->get( 'currency' ) ?: 'USD' ) ),
 		);

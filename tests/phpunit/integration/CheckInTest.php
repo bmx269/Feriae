@@ -242,4 +242,137 @@ final class CheckInTest extends TestCase {
 		$this->assertSame( 'checked_in', $data['result'], 'Staff decide; it isn’t blocked.' );
 		$this->assertSame( array( 'other_date' ), array_column( $data['warnings'], 'code' ) );
 	}
+
+	private function list_request( string $method, int $event, array $params = array() ) {
+		$request = new \WP_REST_Request( $method, "/feriae/v1/check-in/dates/{$event}/0" );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+		return rest_do_request( $request );
+	}
+
+	/** An RSVP for an event on another day, from someone else. */
+	private function later_rsvp(): Attendee {
+		$later = $this->event( array( '_feriae_start' => current_datetime()->modify( '+3 days' )->format( 'Y-m-d' ) . ' 19:00:00' ), array( 'post_title' => 'Later' ) );
+		update_post_meta( $later, Rsvp::META_KEY, array( 'enabled' => true ) );
+		$result = ( new Rsvp() )->respond(
+			$later,
+			array(
+				'name'  => 'Grace',
+				'email' => 'grace@example.com',
+				'ts'    => Guard::sign_timestamp( time() - 10 ),
+				'ip'    => '203.0.113.77',
+			)
+		);
+		return ( new Attendees() )->group( $result->group )[0];
+	}
+
+	public function test_the_door_lists_dates_with_bookings_today_first(): void {
+		$this->later_rsvp();
+		$this->rsvp( 2 );
+		$this->staff();
+
+		$dates = rest_do_request( new \WP_REST_Request( 'GET', '/feriae/v1/check-in/dates' ) )->get_data();
+		$this->assertSame( array( 'Tonight', 'Later' ), array_column( $dates, 'title' ) );
+		$this->assertSame( 'Today', $dates[0]['day_label'] );
+		$this->assertTrue( $dates[0]['is_today'] );
+		$this->assertSame( 2, $dates[0]['going'] );
+		$this->assertSame( 0, $dates[0]['checked_in'] );
+
+		$request = new \WP_REST_Request( 'GET', '/feriae/v1/check-in/dates' );
+		$request->set_param( 'when', 'past' );
+		$this->assertSame( array(), rest_do_request( $request )->get_data(), 'Nothing earlier.' );
+
+		// Only events the user can edit.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->assertSame( array(), rest_do_request( new \WP_REST_Request( 'GET', '/feriae/v1/check-in/dates' ) )->get_data() );
+		$this->assertSame( 403, $this->list_request( 'GET', $this->event )->get_status() );
+	}
+
+	public function test_the_guest_list_keeps_parties_together(): void {
+		$party = $this->rsvp( 2 );
+		$this->staff();
+
+		$data = $this->list_request( 'GET', $this->event )->get_data();
+		$this->assertSame( 'Tonight', $data['date']['title'] );
+		$this->assertSame( 2, $data['counts']['going'] );
+		$this->assertCount( 2, $data['people'] );
+		$this->assertSame( $data['people'][0]['party'], $data['people'][1]['party'], 'One party.' );
+		$this->assertSame( array( $party[0]->security_code, $party[1]->security_code ), array_column( $data['people'], 'code' ) );
+		$this->assertSame( 'RSVP', $data['people'][0]['ticket'] );
+	}
+
+	public function test_checks_in_from_the_list(): void {
+		$party = $this->rsvp( 2 );
+		$other = $this->later_rsvp();
+		$this->staff();
+
+		$data = $this->list_request( 'POST', $this->event, array( 'ids' => array( $party[0]->id, $party[1]->id, $other->id ) ) )->get_data();
+		$this->assertSame( array( 'checked_in', 'checked_in', 'not_found' ), array_column( $data['results'], 'result' ) );
+		$this->assertSame( 2, $data['counts']['checked_in'] );
+		$this->assertNull( ( new Attendees() )->get( $other->id )->checked_in_utc, 'Not on this list: untouched.' );
+
+		$again = $this->list_request( 'POST', $this->event, array( 'ids' => array( $party[0]->id ) ) )->get_data();
+		$this->assertSame( 'already', $again['results'][0]['result'] );
+
+		$undo = $this->list_request(
+			'POST',
+			$this->event,
+			array(
+				'ids'  => array( $party[1]->id ),
+				'undo' => true,
+			)
+		)->get_data();
+		$this->assertSame( 'undone', $undo['results'][0]['result'] );
+		$this->assertSame( 1, $undo['counts']['checked_in'] );
+
+		( new Attendees() )->set_status( $party[1]->id, Attendee::CANCELLED );
+		$refused = $this->list_request( 'POST', $this->event, array( 'ids' => array( $party[1]->id ) ) )->get_data();
+		$this->assertSame( 'not_going', $refused['results'][0]['result'] );
+		$this->assertSame( 'Booking cancelled.', $refused['results'][0]['message'] );
+	}
+
+	public function test_a_scan_on_a_list_refuses_passes_for_other_dates(): void {
+		$mine  = $this->rsvp()[0];
+		$other = $this->later_rsvp();
+		$this->staff();
+
+		$refused = $this->request(
+			'POST',
+			array(
+				'code'     => $other->security_code,
+				'event'    => $this->event,
+				'sequence' => 0,
+			)
+		);
+		$this->assertSame( 409, $refused->get_status() );
+		$this->assertStringStartsWith( 'Not checked in: this pass is for Later, ', $refused->get_data()['message'] );
+		$this->assertNull( ( new Attendees() )->get( $other->id )->checked_in_utc );
+
+		$ok = $this->request(
+			'POST',
+			array(
+				'code'     => $mine->security_code,
+				'event'    => $this->event,
+				'sequence' => 0,
+			)
+		)->get_data();
+		$this->assertSame( 'checked_in', $ok['result'] );
+		$this->assertSame( $this->event, $ok['attendee']['event_id'] );
+		$this->assertSame( 0, $ok['attendee']['sequence'] );
+	}
+
+	public function test_a_called_off_date_checks_no_one_in(): void {
+		$attendee = $this->rsvp()[0];
+		$this->staff();
+		\Feriae\Content\EventStatus::set( $this->event, \Feriae\Content\EventStatus::CANCELLED );
+
+		$list = $this->list_request( 'POST', $this->event, array( 'ids' => array( $attendee->id ) ) );
+		$this->assertSame( 409, $list->get_status() );
+		$this->assertStringContainsString( 'cancelled', $list->get_data()['message'] );
+
+		$scan = $this->request( 'POST', array( 'code' => $attendee->security_code ) );
+		$this->assertSame( 409, $scan->get_status() );
+		$this->assertNull( ( new Attendees() )->get( $attendee->id )->checked_in_utc );
+	}
 }

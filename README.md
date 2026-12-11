@@ -29,7 +29,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, the popup, the list style, and the filter bar, with a live preview. Anything left alone follows your theme
 - **Recurring events:** daily to yearly rules (iCal RRULE), skipped and extra dates, and editing one date or the rest of a series. Cancel or postpone one date or the whole event
 - **Calendar import:** Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync with no API keys. One-off `.ics` files too
-- **RSVP and tickets:** capacity, guests, waitlists, attendee questions with consent boxes, per-date places, passes with QR codes, and door check-in. Pay at the door, with Stripe, or with PayPal, and no platform fees. See [docs/payments.md](docs/payments.md)
+- **RSVP and tickets:** capacity, guests, waitlists, attendee questions with consent boxes, per-date places, passes with QR codes, and a guest list per date for check-in at the door. Pay at the door, with Stripe, or with PayPal, and no platform fees. See [docs/payments.md](docs/payments.md)
 - **Your choice of editor:** the block editor (fields in the sidebar) or the classic editor (the same fields in a box)
 - **Fast at library scale:** with 5,000 events a month view costs 2 more queries than a plain page. See **Performance**
 - **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens

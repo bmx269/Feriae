@@ -17,8 +17,13 @@ use WP_REST_Server;
 /**
  * Events → Check-in, and its REST routes:
  *
- * GET  /feriae/v1/check-in?code=   Who a code belongs to.
- * POST /feriae/v1/check-in         Check in (code), or undo (code, undo).
+ * GET  /feriae/v1/check-in?code=   Who a code belongs to, and which list they're on.
+ * POST /feriae/v1/check-in         Check in (code), or undo (code, undo). With
+ *                                  event and sequence, a pass for any other
+ *                                  date is refused, not checked in.
+ *
+ * The screen itself is a reservation book (see DoorList): pick a date, then
+ * check people in from its list. Scanning a pass is an extra on that list.
  *
  * Staff only see attendees of events they can edit; any other code reads as
  * not found, so codes can't be probed. Opening a scanned QR link only looks
@@ -32,6 +37,7 @@ final class CheckIn {
 	public static function register(): void {
 		$self = new self();
 		add_action( 'rest_api_init', array( $self, 'routes' ) );
+		add_action( 'rest_api_init', array( new DoorList(), 'routes' ) );
 		add_action( 'admin_menu', array( $self, 'menu' ), 21 );
 		add_action( 'admin_enqueue_scripts', array( $self, 'enqueue' ) );
 	}
@@ -61,9 +67,15 @@ final class CheckIn {
 					'permission_callback' => array( self::class, 'can_check_in' ),
 					'args'                => array(
 						'code' => $code,
-						'undo' => array(
+						'undo'     => array(
 							'type'    => 'boolean',
 							'default' => false,
+						),
+						// The list the scan was made on.
+						'event'    => array( 'type' => 'integer' ),
+						'sequence' => array(
+							'type'    => 'integer',
+							'minimum' => 0,
 						),
 					),
 				),
@@ -88,6 +100,34 @@ final class CheckIn {
 		$attendee = $this->attendee( (string) $request['code'] );
 		if ( null === $attendee ) {
 			return self::not_found();
+		}
+
+		$type       = ( new TicketTypes() )->get( $attendee->ticket_type_id );
+		$occurrence = $type ? TicketTypes::date_of( $type ) : null;
+		if ( isset( $request['event'], $request['sequence'] ) && ! ( $type && $type->event_id === (int) $request['event'] && $type->sequence === (int) $request['sequence'] ) ) {
+			return new WP_Error(
+				'feriae_other_list',
+				sprintf(
+					/* translators: 1: event title, 2: date and time */
+					__( 'Not checked in: this pass is for %1$s, %2$s.', 'feriae' ),
+					html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ),
+					$occurrence ? Formatter::range( $occurrence ) : __( 'another date', 'feriae' )
+				),
+				array(
+					'status' => 409,
+					'data'   => $this->data( $attendee ),
+				)
+			);
+		}
+		if ( ! $request['undo'] && $occurrence && $occurrence->is_called_off() ) {
+			return new WP_Error(
+				'feriae_called_off',
+				DoorList::called_off( $occurrence ),
+				array(
+					'status' => 409,
+					'data'   => $this->data( $attendee ),
+				)
+			);
 		}
 
 		if ( $request['undo'] ) {
@@ -199,6 +239,8 @@ final class CheckIn {
 				'checked_in'    => null !== $attendee->checked_in_utc,
 				'checked_in_at' => $attendee->checked_in_utc ? self::time( $attendee->checked_in_utc ) : '',
 				'ticket'        => $type ? ( 'rsvp' === $type->kind ? __( 'RSVP', 'feriae' ) : $type->name ) : '',
+				'event_id'      => $attendee->event_id,
+				'sequence'      => $type ? $type->sequence : 0,
 				'event'         => html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ),
 				'date'          => $occurrence ? Formatter::range( $occurrence ) : '',
 			),
@@ -243,9 +285,14 @@ final class CheckIn {
 	public function render(): void {
 		// A scanned pass opens this page with its code: look it up, don't check in.
 		$code = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( $_GET['code'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to letters and digits.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which list to open.
+		$event    = absint( $_GET['event'] ?? 0 );
+		$sequence = isset( $_GET['sequence'] ) ? absint( $_GET['sequence'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		printf(
-			'<div id="feriae-attendance" class="feriae-admin" data-screen="check-in" data-code="%s"><noscript>%s</noscript></div>',
+			'<div id="feriae-attendance" class="feriae-admin" data-screen="check-in" data-code="%s" data-event="%s" data-sequence="%s"><noscript>%s</noscript></div>',
 			esc_attr( substr( $code, 0, 32 ) ),
+			esc_attr( $event ? (string) $event : '' ),
+			esc_attr( (string) $sequence ),
 			esc_html__( 'Check-in needs JavaScript. You can also check people in from the Attendees list.', 'feriae' )
 		);
 	}
