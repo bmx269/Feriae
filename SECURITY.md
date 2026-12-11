@@ -30,7 +30,7 @@ Please test only on your own sites. Don't run scans or proofs of concept against
 
 In scope: the Feriae plugin in this repository, including its REST routes, forms, blocks, feeds, and payment integrations.
 
-Not in scope: Feriae Migrate (report those to its vendor), WordPress core, other plugins and themes, and problems that need an administrator. An administrator can already run code on a WordPress site.
+Not in scope: other plugins that extend Feriae (report those to their authors), WordPress core, other plugins and themes, and problems that need an administrator. An administrator can already run code on a WordPress site.
 
 ## How Feriae is built to stay safe
 

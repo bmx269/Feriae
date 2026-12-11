@@ -7,8 +7,6 @@ description: Where to get help, how to report a bug or a security issue, and how
 
 Ask questions and report problems in the [GitHub issue tracker](https://github.com/bmx269/Feriae/issues). Search it first, in case someone has already asked the same thing. These docs cover setup, the calendar, RSVP, tickets, and the developer API, so the answer may already be here.
 
-Feriae Migrate is a paid add-on sold separately. Questions about it, and problems with an import, go to its vendor, not to the Feriae issue tracker.
-
 ## Report a bug
 
 [Open a new issue](https://github.com/bmx269/Feriae/issues/new) on GitHub. A report is much quicker to fix when it includes:

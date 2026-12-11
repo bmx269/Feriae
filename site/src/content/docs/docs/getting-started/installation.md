@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Feriae is a single WordPress plugin. The calendar is the core, and features such as RSVP, tickets, and recurring events are modules you switch on later, all free. The one paid product is [Feriae Migrate](/Feriae/migrate/), an add-on that moves existing sites from The Events Calendar, Event Espresso, or Events Manager.
+Feriae is a single WordPress plugin. The calendar is the core, and features such as RSVP, tickets, and recurring events are modules you switch on later, all free.
 
 ## Requirements
 
@@ -39,10 +39,6 @@ When you activate Feriae on its own, WordPress takes you straight to the setup w
 Activation doesn't change any of your existing posts or pages. See [Setup wizard](/Feriae/docs/getting-started/setup-wizard/) for what the wizard asks.
 
 If you skip the wizard, Feriae uses its defaults: a dedicated Events post type at `/events/`, the month view as the default, and the **iCal export** and **Recurring events** modules switched on. You can change all of this later under **Events → Settings**.
-
-## Moving from another events plugin
-
-If your site already has events in The Events Calendar, Event Espresso, or Events Manager, the setup wizard notices them and offers to import them. See [Moving from The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and [Moving from Event Espresso](/Feriae/docs/migrate/event-espresso/).
 
 ## Removing the plugin
 

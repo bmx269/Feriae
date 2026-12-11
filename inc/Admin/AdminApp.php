@@ -260,9 +260,8 @@ final class AdminApp {
 			'postTypes'    => $post_types,
 			'modules'      => $modules,
 			'pages'        => $pages,
-			// Other events plugins with data to move over (setup wizard).
+			// Other events plugins with data to move over, when an importer is active (setup wizard).
 			'import'       => \Feriae\Import\OtherPlugins::offer(),
-			'migrateUrl'   => \Feriae\Import\OtherPlugins::MIGRATE_URL,
 			'palette'      => self::palette(),
 			'attributeTaxonomies' => array_map(
 				static fn( $taxonomy, $label ) => array(

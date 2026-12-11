@@ -30,7 +30,7 @@ const demo =
 const github = 'https://github.com/bmx269/Feriae';
 const title = 'Feriae: open-source events for WordPress';
 const description =
-	'Calendar, RSVP, and tickets for WordPress in one free, open-source plugin. Moving from The Events Calendar, Event Espresso, or Events Manager? Feriae Migrate converts your site and keeps your links.';
+	'Calendar, RSVP, and tickets for WordPress in one free, open-source plugin, with every events feature included and no platform fees.';
 const social = new URL( `${ base }social.png`, Astro.site ).href;
 
 const included = [
@@ -229,17 +229,17 @@ const safeguards = [
 			<section class="feature feature--flip">
 				<div class="wrap feature__inner">
 					<div class="feature__copy">
-						<h2>Move over and keep your links</h2>
+						<h2>Set up in three questions</h2>
 						<p>
-							Feriae Migrate, our paid add-on, converts a site running The Events Calendar (with or
-							without Pro, version 6 or older), Event Espresso, or Events Manager. Events, venues, tickets, orders,
-							attendees, and answers convert in place, so existing URLs keep working.
+							After you activate Feriae, a setup wizard asks where events live, where the calendar
+							appears, and which features you want. Every answer can be changed later under
+							Events → Settings.
 						</p>
 						<p>
-							Check the result, and undo it if something looks wrong. The same import runs from
-							WP-CLI for large sites. Buying it funds the free plugin.
+							Modules you leave off don't load, so they add no menus, editor panels, or front-end
+							output.
 						</p>
-						<a class="more" href={ `${ base }migrate/` }>About Feriae Migrate</a>
+						<a class="more" href={ `${ base }docs/getting-started/setup-wizard/` }>The setup wizard</a>
 					</div>
 					<Image
 						class="shot"
@@ -277,8 +277,8 @@ const safeguards = [
 					<h2>Every events feature is in the free plugin</h2>
 					<p class="lede">
 						Features that other events plugins sell as add-ons are modules here, and you switch them
-						on under Events → Settings → Modules. The only paid product is Feriae Migrate, for moving
-						an existing site over, and it pays for Feriae's development.
+						on under Events → Settings → Modules. Nothing is locked, and there are no platform fees on
+						tickets.
 					</p>
 					<ul class="grid">
 						{ included.map( ( [ name, text ] ) => (
@@ -320,7 +320,7 @@ const safeguards = [
 					<p class="lede">
 						An events site takes bookings and payments from people who never log in. Feriae treats
 						every public form, private link, and payment notification as untrusted, and checks it
-						before anything changes. Version 0.2.0 fixed every issue a security audit found.
+						before anything changes. Version 0.2.0 hardens the plugin, with 67 new security tests.
 					</p>
 					<ul class="grid">
 						{ safeguards.map( ( [ name, text ] ) => (

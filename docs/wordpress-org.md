@@ -29,7 +29,6 @@ Run Plugin Check on the unzipped `dist/feriae.zip`, not the repository, because 
 4. Wait for the review email and reply to it, not by submitting again. Reviewers check the [plugin guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/). Points they're likely to look at for Feriae:
    - **Third-party services.** Stripe, PayPal, and calendar feeds are disclosed under External services in `readme.txt`, with what's sent and when.
    - **Compiled code.** The readme links to the GitHub source and build tools (guideline 4).
-   - **Feriae Migrate.** The setup wizard and docs mention the paid add-on. Guideline 5 allows that as long as nothing in the free plugin is locked or nags. Keep the mention to the wizard and the docs, and keep it dismissible.
    - **Escaping, sanitizing, and prepared SQL.** Plugin Check covers these. Keep it at zero errors.
 
 ## After approval

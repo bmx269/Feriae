@@ -8,16 +8,12 @@
 namespace Feriae\Import;
 
 /**
- * Finds events left by other events plugins (see SIGNATURES), so the setup
- * wizard can say what this site has. Converting them is Feriae Migrate's job,
- * a separate add-on; with it active, it reports these itself (the
- * feriae/import/detected and feriae/import/url filters) and the wizard links
- * to its import screen instead.
+ * Finds events left by other events plugins (see SIGNATURES). Feriae doesn't
+ * convert them itself: an importer plugin registers its screen with the
+ * feriae/import/url filter, and only then does the setup wizard offer to move
+ * what it found (adjusted through feriae/import/detected).
  */
 final class OtherPlugins {
-
-	/** About Feriae Migrate, for sites that don't have it. */
-	public const MIGRATE_URL = 'https://bmx269.github.io/Feriae/migrate/';
 
 	/**
 	 * How each plugin's events are recognised: id => [name, post type, a table
@@ -31,18 +27,25 @@ final class OtherPlugins {
 	);
 
 	/**
-	 * What the setup wizard shows, and where its link goes.
+	 * What the setup wizard shows, and where its link goes. Nothing without
+	 * an importer, so the wizard never offers a move it can't make.
 	 *
 	 * @return array{sources: array<int, array<string, mixed>>, url: string}
 	 */
 	public static function offer(): array {
 		/**
 		 * Filters the URL of the screen that imports other plugins' events.
-		 * Empty unless an importer (Feriae Migrate) is active.
+		 * Empty unless an importer plugin is active.
 		 *
 		 * @param string $url Import screen URL.
 		 */
 		$url = (string) apply_filters( 'feriae/import/url', '' );
+		if ( '' === $url ) {
+			return array(
+				'sources' => array(),
+				'url'     => '',
+			);
+		}
 
 		/**
 		 * Filters the other events plugins with data on this site, each

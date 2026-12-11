@@ -40,7 +40,6 @@ export default defineConfig( {
 				{ label: 'Calendar and display', items: [ { autogenerate: { directory: 'docs/calendar' } } ] },
 				{ label: 'Events', items: [ { autogenerate: { directory: 'docs/events' } } ] },
 				{ label: 'RSVP and tickets', items: [ { autogenerate: { directory: 'docs/registration' } } ] },
-				{ label: 'Moving to Feriae', items: [ { label: 'Feriae Migrate', link: '/migrate/' }, { autogenerate: { directory: 'docs/migrate' } } ] },
 				{ label: 'Developers', collapsed: true, items: [ { autogenerate: { directory: 'docs/developers' } } ] },
 				{ label: 'Performance', link: '/performance/' },
 				{ label: 'Security', link: '/security/' },

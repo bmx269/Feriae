@@ -1,6 +1,6 @@
 # Feriae
 
-Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free. Moving an existing site over from The Events Calendar, Event Espresso, or Events Manager is **Feriae Migrate**, a paid add-on that funds development.
+Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free.
 
 ![Feriae: a month calendar on desktop that becomes an agenda on phones](.wordpress-org/screenshot-1.png)
 
@@ -34,7 +34,6 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **Fast at library scale:** with 5,000 events a month view costs 2 more queries than a plain page. See **Performance**
 - **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens
 - **Open APIs:** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills
-- **Move from another plugin:** with [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on), The Events Calendar, Event Espresso, and Events Manager convert in place, keeping links, tickets, orders, attendees, and answers, with undo
 
 ## Screenshots
 
