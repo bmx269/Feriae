@@ -51,7 +51,7 @@ const included = [
 const safeguards = [
 	[ 'Forms that work on cached pages', 'No nonce to go stale. A honeypot, a signed timestamp, and rate limits per address stop bots instead.' ],
 	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens. Only a hash is stored, and no proxy caches the page.' ],
-	[ "No telling who's registered", 'Someone who already RSVPed gets the same reply as a newcomer. Their link goes to their inbox.' ],
+	[ "No telling who's registered", "Someone who already RSVP'd gets the same reply as a newcomer. Their link goes to their inbox." ],
 	[ 'No overselling', "Seats are claimed in one conditional database update, so two buyers can't both get the last seat." ],
 	[ 'Payments that add up', 'Stripe and PayPal notifications are verified first. A late payment is still recorded, and paid orders outlive a deleted event.' ],
 	[ 'Protected events stay protected', 'A password-protected event keeps its details out of the calendar, popup, REST API, iCal, and block bindings.' ],
