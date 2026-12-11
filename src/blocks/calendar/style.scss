@@ -968,13 +968,11 @@
 }
 
 // Choices as toggle buttons. The checkbox stays (hidden visually) so the form,
-// keyboard, and screen readers work as before.
-.feriae-calendar__filters.is-pills,
+// keyboard, and screen readers work as before. Only choice groups: an on/off
+// switch such as "Free events only" stays a checkbox.
+.feriae-calendar__filters.is-pills .feriae-calendar__choices,
 .feriae-calendar__choices.is-buttons {
-	&.feriae-calendar__choices,
-	.feriae-calendar__choices {
-		gap: 0.5em;
-	}
+	gap: 0.5em;
 
 	.feriae-calendar__choice {
 		position: relative;

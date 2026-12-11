@@ -232,6 +232,26 @@ wp_set_object_terms( $puppets, array( 'Kids' ), 'feriae_audiences' );
 wp_set_object_terms( $jazz, array( 'Adults' ), 'feriae_audiences' );
 wp_set_object_terms( $concert, array( 'Adults' ), 'feriae_audiences' );
 
+// The filter bar as the screenshots show it: date shortcuts and a free
+// switch in the bar, days and audiences as buttons under More filters.
+$settings               = feriae()->settings()->all();
+$settings['filters']    = array_merge(
+	(array) ( $settings['filters'] ?? array() ),
+	array(
+		'items' => array(
+			array( 'key' => 'search', 'show' => true, 'display' => 'search', 'place' => 'bar' ),
+			array( 'key' => 'category', 'show' => true, 'display' => 'dropdown', 'place' => 'bar' ),
+			array( 'key' => 'date', 'show' => true, 'display' => 'buttons', 'place' => 'bar' ),
+			array( 'key' => 'free', 'show' => true, 'display' => 'toggle', 'place' => 'bar' ),
+			array( 'key' => 'weekday', 'show' => true, 'display' => 'buttons', 'place' => 'more' ),
+			array( 'key' => 'tax:feriae_audiences', 'show' => true, 'display' => 'buttons', 'place' => 'more' ),
+			array( 'key' => 'venue', 'show' => true, 'display' => 'dropdown', 'place' => 'more' ),
+		),
+	)
+);
+$settings['appearance'] = array_merge( (array) ( $settings['appearance'] ?? array() ), array( 'choice_style' => 'pills' ) );
+update_option( 'feriae_settings', Feriae\Settings::sanitize( $settings ) );
+
 remove_filter( 'pre_wp_mail', '__return_true' );
 
 update_option( 'feriae_sample_data', 1 );
