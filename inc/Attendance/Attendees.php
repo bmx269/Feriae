@@ -53,7 +53,7 @@ final class Attendees {
 					'event_id'       => (int) $data['event_id'],
 					'occurrence_id'  => (int) ( $data['occurrence_id'] ?? 0 ),
 					'name'           => '' !== (string) ( $people[ $i ]['name'] ?? '' ) ? (string) $people[ $i ]['name'] : ( 0 === $i || $same_name ? (string) $data['name'] : sprintf(
-						/* translators: %s: name of the person who RSVPed */
+						/* translators: %s: name of the person who RSVP'd */
 						__( 'Guest of %s', 'feriae' ),
 						(string) $data['name']
 					) ),

@@ -292,7 +292,7 @@ final class Form {
 			'closed'       => __( 'RSVPs for this event are closed.', 'feriae' ),
 			'rate_limited' => __( 'Too many responses from your connection. Please try again later.', 'feriae' ),
 			'stale'        => \Feriae\Attendance\Guard::stale_text(),
-			'fields'      => __( 'Please fill in the details for everyone you’re RSVPing for.', 'feriae' ),
+			'fields'      => __( 'Please fill in the details for everyone you’re RSVP’ing for.', 'feriae' ),
 			'busy'         => __( 'Your RSVP is being updated. Please try again in a moment.', 'feriae' ),
 			'checked_in'   => __( 'You’ve already been checked in, so this RSVP can’t be changed online. Please contact the organizer.', 'feriae' ),
 		);
