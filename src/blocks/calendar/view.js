@@ -129,7 +129,7 @@ function* applyFilters( form, field ) {
 	const { actions } = yield import( '@wordpress/interactivity-router' );
 	yield actions.navigate( formUrl( form ) );
 	const again = sameControl( formId, field );
-	if ( again && document.activeElement !== again ) {
+	if ( again && again.ownerDocument.activeElement !== again ) {
 		again.focus( { preventScroll: true } );
 		if ( null !== caret && again.setSelectionRange ) {
 			again.setSelectionRange( caret, caret );
@@ -272,7 +272,11 @@ store( 'feriae/calendar', {
 				yield* applyFilters( form, field );
 			}
 		} ),
-		/** Typing in search: apply after a pause, unless in the phone sheet. */
+		/**
+		 * Typing in search: apply after a pause, unless in the phone sheet.
+		 *
+		 * @param {InputEvent} event Input event from the search box.
+		 */
 		searchInput( event ) {
 			if ( inSheet() ) {
 				return;
@@ -362,10 +366,11 @@ store( 'feriae/calendar', {
 			].filter( ( el ) => el.offsetParent !== null );
 			const first = focusable[ 0 ];
 			const last = focusable[ focusable.length - 1 ];
-			if ( event.shiftKey && document.activeElement === first ) {
+			const active = form.ownerDocument.activeElement;
+			if ( event.shiftKey && active === first ) {
 				event.preventDefault();
 				last.focus();
-			} else if ( ! event.shiftKey && document.activeElement === last ) {
+			} else if ( ! event.shiftKey && active === last ) {
 				event.preventDefault();
 				first.focus();
 			}

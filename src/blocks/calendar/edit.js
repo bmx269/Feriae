@@ -172,14 +172,6 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 					/>
 					<ToggleControl
 						__nextHasNoMarginBottom
-						label={ __( 'Show filter and search', 'feriae' ) }
-						checked={ attributes.showFilters }
-						onChange={ ( value ) =>
-							setAttributes( { showFilters: value } )
-						}
-					/>
-					<ToggleControl
-						__nextHasNoMarginBottom
 						label={ __( 'Show category colour legend', 'feriae' ) }
 						checked={ showLegend }
 						onChange={ ( value ) =>
@@ -212,6 +204,10 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 						}
 					/>
 				</PanelBody>
+				<FiltersPanel
+					attributes={ attributes }
+					setAttributes={ setAttributes }
+				/>
 			</InspectorControls>
 			<DesignControls
 				block="calendar"

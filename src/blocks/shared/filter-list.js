@@ -37,9 +37,9 @@ const PLACES = [ 'bar', 'more' ];
 /**
  * One stored item made valid for its catalog entry.
  *
- * @param {Object} entry  Catalog entry.
- * @param {Object} stored Stored item, or undefined for the entry's defaults.
- * @param {boolean} show  Show value when nothing is stored.
+ * @param {Object}  entry  Catalog entry.
+ * @param {Object}  stored Stored item, or undefined for the entry's defaults.
+ * @param {boolean} show   Show value when nothing is stored.
  * @return {Object} Item.
  */
 function normalize( entry, stored, show ) {
@@ -180,44 +180,48 @@ export default function FilterList( { catalog = [], items = [], onChange } ) {
 							<FlexItem>
 								<Flex gap={ 1 }>
 									{ [
-										[ 'up', -1, chevronUp, index === 0 ],
-										[
-											'down',
-											1,
-											chevronDown,
-											index === list.length - 1,
-										],
-									].map( ( [ dir, by, icon, edge ] ) => (
-										<Button
-											key={ dir }
-											ref={ ( node ) => {
-												buttons.current[
-													`${ item.key }:${ dir }`
-												] = node;
-											} }
-											size="small"
-											icon={ icon }
-											label={ sprintf(
-												dir === 'up'
-													? /* translators: %s: filter name */
-													  __(
-															'Move %s up',
-															'feriae'
-													  )
-													: /* translators: %s: filter name */
-													  __(
-															'Move %s down',
-															'feriae'
-													  ),
+										{
+											dir: 'up',
+											by: -1,
+											icon: chevronUp,
+											edge: index === 0,
+											label: sprintf(
+												/* translators: %s: filter name */
+												__( 'Move %s up', 'feriae' ),
 												name
-											) }
-											disabled={ edge }
-											accessibleWhenDisabled
-											onClick={ () =>
-												move( index, by, name )
-											}
-										/>
-									) ) }
+											),
+										},
+										{
+											dir: 'down',
+											by: 1,
+											icon: chevronDown,
+											edge: index === list.length - 1,
+											label: sprintf(
+												/* translators: %s: filter name */
+												__( 'Move %s down', 'feriae' ),
+												name
+											),
+										},
+									].map(
+										( { dir, by, icon, edge, label } ) => (
+											<Button
+												key={ dir }
+												ref={ ( node ) => {
+													buttons.current[
+														`${ item.key }:${ dir }`
+													] = node;
+												} }
+												size="small"
+												icon={ icon }
+												label={ label }
+												disabled={ edge }
+												accessibleWhenDisabled
+												onClick={ () =>
+													move( index, by, name )
+												}
+											/>
+										)
+									) }
 								</Flex>
 							</FlexItem>
 						</Flex>
