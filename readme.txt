@@ -142,6 +142,8 @@ Please report it privately through the **Security** tab of the GitHub repository
 14. Settings → Appearance, beside a live preview of the calendar.
 15. Choosing what the popup shows, and in what order.
 16. Events in the classic editor: the same event fields, in a box under the content.
+17. One calendar block with its own colours, set from the block's Styles tab.
+18. Check-in: a date's guest list, with parties together and people tapped in as they arrive.
 
 == Changelog ==
 

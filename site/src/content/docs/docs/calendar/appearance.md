@@ -87,6 +87,8 @@ The filter bar's colours are set here too: **Filter bar background**, **Filter b
 
 The Calendar, Upcoming Events, and Event Details blocks each have the same options in their **Styles** tab, for that block only. A block's choice beats the site's; anything it leaves alone follows **Events → Settings → Appearance**, then the theme. Two calendars on one site can look different.
 
+![A calendar block in the editor with its own accent and today marker colours, set in the block's Styles tab](~/assets/screenshots/screenshot-17.png)
+
 - **Color**: the block's own **Text**, **Background**, and **Link** colours, then Feriae's colours (**Accent**, **Borders**, **Focus ring**, the popup's and the filter bar's colours, and so on). Each colour shows once you add it from the panel's **⋮** menu.
 - **Typography**, **Dimensions**, and **Borders**: WordPress's own controls for the block, including font family, weight, and line height.
 - **Calendar**, **Popup**, and **Filters** (Calendar block), **Event list** (Upcoming Events), and **Details and forms** (Event Details): shapes, sizes, and styles. Add each from the panel's **⋮** menu; **Reset all** in that menu clears them.
