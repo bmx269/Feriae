@@ -181,6 +181,74 @@ final class TicketsTest extends TestCase {
 		$this->assertTrue( $fresh->meta['oversold'] ?? false, 'Flagged for the organiser.' );
 	}
 
+	public function test_expiry_racing_completion_never_leaves_a_paid_order_expired(): void {
+		global $wpdb;
+		list( $event, $types ) = $this->ticketed_event( array( 'general' => array( '10', 5 ) ) );
+		$order                 = $this->pending_order( $event, array( $types['general'] => 2 ) );
+		$orders                = \Feriae\Attendance\Schema::orders();
+
+		// The hold expires between completion reading the order and updating it.
+		$raced = false;
+		$race  = function ( string $sql ) use ( &$raced, $order, $orders ) {
+			if ( ! $raced && preg_match( '/^UPDATE `?' . preg_quote( $orders, '/' ) . "`? SET status = 'completed'/", $sql ) ) {
+				$raced = true;
+				$this->checkout->release( ( new Orders() )->get( $order->id ), Order::EXPIRED );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $race );
+		$completed = $this->checkout->complete( $order, 'pi_race' );
+		remove_filter( 'query', $race );
+
+		$this->assertTrue( $raced, 'The race happened.' );
+		$this->assertTrue( $completed, 'The payment is reported as recorded only because it was.' );
+		$fresh = ( new Orders() )->get( $order->id );
+		$this->assertSame( Order::COMPLETED, $fresh->status );
+		$this->assertSame( 'pi_race', $fresh->gateway_txn );
+		$this->assertSame( 2, $this->sold( $types['general'] ), 'Seats released by the expiry were taken back.' );
+		$this->assertSame( 2, ( new Attendees() )->counts( $event )['going'] );
+		$this->assertEmpty( $fresh->meta['oversold'] ?? false );
+		$this->assertFalse( $this->checkout->complete( $order, 'pi_race' ), 'Once only.' );
+		$this->assertSame( 2, $this->sold( $types['general'] ) );
+	}
+
+	public function test_deleting_an_event_keeps_its_paid_and_refunded_orders(): void {
+		global $wpdb;
+		list( $event, $types ) = $this->ticketed_event( array( 'general' => array( '10', 20 ) ) );
+		wp_update_post( array( 'ID' => $event, 'post_title' => 'Spring Gala' ) );
+		$paid     = $this->pending_order( $event, array( $types['general'] => 1 ) );
+		$refunded = $this->pending_order( $event, array( $types['general'] => 1 ) );
+		$in_flight = $this->pending_order( $event, array( $types['general'] => 1 ) );
+		$expired  = $this->pending_order( $event, array( $types['general'] => 1 ) );
+		$this->checkout->complete( $paid, 'pi_paid' );
+		$this->checkout->complete( $refunded, 'pi_ref' );
+		$this->checkout->refunded_externally( ( new Orders() )->get( $refunded->id ) );
+		$this->checkout->release( $expired, Order::EXPIRED );
+		$unpaid    = ( new Orders() )->get( $this->place( $event, array( $types['general'] => 1 ) )->order->id );
+		$cancelled = ( new Orders() )->get( $this->place( $event, array( $types['general'] => 1 ) )->order->id );
+		$this->checkout->release( $cancelled, Order::CANCELLED );
+
+		wp_delete_post( $event, true );
+
+		$orders = new Orders();
+		foreach ( array( $paid, $refunded, $in_flight ) as $kept ) {
+			$this->assertNotNull( $orders->get( $kept->id ), 'Kept: money moved or may still arrive.' );
+			$this->assertSame( 'Spring Gala', $orders->get( $kept->id )->meta['event_title'] );
+			$this->assertCount( 1, $orders->items( $kept->id ), 'Its lines stay too.' );
+		}
+		$this->assertSame( 'pi_paid', $orders->get( $paid->id )->gateway_txn );
+		foreach ( array( $expired, $unpaid, $cancelled ) as $gone ) {
+			$this->assertNull( $orders->get( $gone->id ) );
+			$this->assertSame( array(), $orders->items( $gone->id ) );
+		}
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . \Feriae\Attendance\Schema::attendees() . ' WHERE event_id = %d', $event ) ) ); // phpcs:ignore WordPress.DB
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$list   = rest_do_request( new \WP_REST_Request( 'GET', '/feriae/v1/orders' ) )->get_data();
+		$titles = array_column( $list, 'event_title', 'id' );
+		$this->assertSame( 'Spring Gala', $titles[ $paid->id ], 'The Orders screen still names the event.' );
+	}
+
 	public function test_refunds_free_seats_and_cancel_tickets(): void {
 		list( $event, $types ) = $this->ticketed_event( array( 'general' => array( '10', 5 ) ) );
 		$result                = $this->place( $event, array( $types['general'] => 2 ) );

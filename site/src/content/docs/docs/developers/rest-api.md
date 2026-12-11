@@ -70,7 +70,7 @@ The data behind one date's summary popup. Allowed when the event is publicly vie
 | `POST /feriae/v1/events/{id}/rsvp` | public | Responds: `name`, `email`, `status` (`going`, `not_going`, `waitlist`), `quantity`, `sequence`, `attendees`, and `token` with `cancel` to change or cancel. |
 | `GET /feriae/v1/attendees` | see below | Attendees: `event`, `status`, `search`, `checked_in`, `sequence` (needs `event`), `page`, `per_page` (up to 200, default 50), `orderby`, `order`. Includes each person's `answers` and `pass_url`. |
 | `GET /feriae/v1/attendees/dates` | see below | The dates of `event` that have attendees. |
-| `POST`, `PUT`, `PATCH /feriae/v1/attendees/{id}` | `edit_post` on the attendee's event | Sets `checked_in` or `status` (`going`, `cancelled`). |
+| `POST`, `PUT`, `PATCH /feriae/v1/attendees/{id}` | `edit_post` on the attendee's event | Sets `checked_in` or `status` (`going`, `cancelled`), under the booking rules: only `going` people can be checked in (a second check-in keeps the first time); someone checked in is cancelled only with `checked_in: false` in the same request; only RSVPs can be set back to `going` (if there's room); tickets waiting for payment or refunded don't change here. A refused change answers `409` (`feriae_invalid_transition`, `feriae_checked_in`, `feriae_not_going`, `feriae_full`, or `feriae_changed`). Cancelling someone ends their response's private change link. |
 
 `sequence` picks one date of a repeating event; 0 is the event's own date. An RSVP that can't be taken returns 409 when full, 403 when closed, 422 when invalid, and 429 when rate-limited.
 
@@ -79,8 +79,8 @@ The data behind one date's summary popup. Allowed when the event is publicly vie
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `POST /feriae/v1/events/{id}/orders` | public | Places an order: `name`, `email`, `sequence`, `tickets` (ticket type ID => quantity), `attendees` (per ticket type ID, a list of people with `name`, `email`, and `fields`), `gateway`, and `waitlist_token` to claim held seats. |
-| `GET /feriae/v1/orders/return` | public | Where payment providers send the buyer back. |
-| `POST /feriae/v1/gateways/{gateway}/webhook` | public | Provider webhooks. Each gateway verifies its provider's signature. |
+| `GET /feriae/v1/orders/return` | public | Where payment providers send the buyer back. A cancel releases the held tickets only for the browser that placed the order. |
+| `POST /feriae/v1/gateways/{gateway}/webhook` | public | Provider webhooks. Each gateway verifies its provider's signature. PayPal webhooks without PayPal's signature headers or over 128 KB are refused, other event types are acknowledged without action, and signature checks are rate-limited per IP. A payment that can't be recorded returns an error so the provider retries. |
 | `GET /feriae/v1/orders` | see below | Orders: `event`, `status`, `search`, `page`, `per_page` (up to 200). |
 | `POST /feriae/v1/orders/{id}` | `edit_post` on the order's event | `action`: `mark_paid`, `refund`, or `cancel`. |
 | `GET`, `POST /feriae/v1/gateways` | `manage_options` | Reads or saves gateway settings. Secrets are masked. |
@@ -91,7 +91,7 @@ These belong to core and serve both RSVP and tickets.
 
 | Route | Who | Purpose |
 | --- | --- | --- |
-| `POST /feriae/v1/events/{id}/waitlist` | public | Joins a waitlist: `ticket_type_id` (required), `name`, `email`, `quantity`. |
+| `POST /feriae/v1/events/{id}/waitlist` | public | Joins a waitlist: `ticket_type_id` (required), `name`, `email`, `quantity`. An address already on the list gets the same reply as a new join (the place in line is only emailed). Refused with `403` (`closed`) once booking has closed. |
 | `POST /feriae/v1/waitlist/leave` | public | Leaves with the private `token`. |
 | `GET /feriae/v1/waitlist` | see below | Waitlist entries: `event`, `status`, `search`, `page`, `per_page`, with `answers`. |
 | `POST /feriae/v1/waitlist/{id}` | `edit_post` on the entry's event | `action`: `remove`. |
@@ -131,4 +131,6 @@ All need `manage_options`.
 
 ## Public form routes
 
-The public RSVP, order, and waitlist routes don't use a nonce, so they work on cached pages. They are protected instead by a honeypot field (`website`, which must be empty), a signed timestamp (`ts`, which rejects submissions made in under 2 seconds), and a per-IP rate limit on hashed IPs. Send `website` and `ts` from the rendered form when you post to them from your own front end.
+The public RSVP, order, and waitlist routes don't use a nonce, so they work on cached pages. They are protected instead by a honeypot field (`website`, which must be empty), a signed timestamp (`ts`, which rejects submissions made in under 2 seconds or more than two weeks after the form was rendered), and a per-IP rate limit on hashed IPs. Send `website` and `ts` from the rendered form when you post to them from your own front end. An order posted with a timestamp that is too old gets a 422 with `code` `stale` and a fresh `ts` to resubmit with.
+
+The rate limit counts IPv4 addresses one by one and IPv6 addresses per /64 network. A request with no usable address shares one limit with all others like it. Behind a reverse proxy or CDN every visitor arrives from the proxy's address and shares its limit, so use the [`feriae/client_ip`](/Feriae/docs/developers/hooks/) filter to return the real client address.

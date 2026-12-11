@@ -173,7 +173,7 @@ test.describe( 'Attendee questions', () => {
 		await humanPause( page );
 		await form.getByRole( 'button', { name: 'RSVP' } ).click();
 		await expect( page.locator( '.feriae-rsvp__live' ) ).toContainText(
-			'party of 2'
+			'Thanks for your RSVP'
 		);
 
 		const attendees = (

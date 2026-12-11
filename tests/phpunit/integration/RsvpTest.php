@@ -150,7 +150,8 @@ final class RsvpTest extends TestCase {
 		$again = $this->respond( $id, array( 'name' => 'Impostor', 'status' => 'not_going' ) );
 
 		$this->assertTrue( $again->ok );
-		$this->assertSame( 'exists', $again->code );
+		$this->assertSame( 'not_going', $again->code, 'Told what any new response is told…' );
+		$this->assertNull( $again->group, '…but nothing is saved.' );
 		$this->assertSame( 2, $this->sold( $id ), 'Seats unchanged.' );
 		$this->assertSame( 'Ada Lovelace', ( new Attendees() )->group( $original->group )[0]->name );
 		$this->assertStringContainsString( 'already has a response', $this->last_email()->body );
@@ -242,6 +243,30 @@ final class RsvpTest extends TestCase {
 		$this->assertSame( 0, $summary['remaining'] );
 	}
 
+	public function test_a_stale_form_timestamp_gets_a_fresh_one(): void {
+		$id      = $this->rsvp_event();
+		$request = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$id}/rsvp" );
+		$request->set_body_params( array( 'name' => 'Ada', 'email' => 'ada@example.com', 'status' => 'going', 'quantity' => 1, 'ts' => Service::sign_timestamp( time() - \Feriae\Attendance\Guard::MAX_AGE - 60 ) ) );
+		$stale = rest_do_request( $request );
+
+		$this->assertSame( 422, $stale->get_status() );
+		$this->assertSame( 'stale', $stale->get_data()['code'] );
+		$this->assertSame( Form::outcome_text( 'stale' ), $stale->get_data()['message'], 'The no-JS page says the same.' );
+		$this->assertTrue( Service::verify_timestamp( $stale->get_data()['ts'] ), 'The fresh timestamp is accepted straight away.' );
+		$this->assertSame( 0, $this->sold( $id ) );
+
+		$request->set_param( 'ts', $stale->get_data()['ts'] );
+		$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		$this->assertSame( 1, $this->sold( $id ) );
+
+		// A forged or too-new timestamp is still just invalid, with nothing fresh to reuse.
+		$request->set_param( 'email', 'bob@example.com' );
+		$request->set_param( 'ts', Service::sign_timestamp() );
+		$early = rest_do_request( $request );
+		$this->assertSame( 'invalid', $early->get_data()['code'] );
+		$this->assertArrayNotHasKey( 'ts', $early->get_data() );
+	}
+
 	public function test_attendee_list_requires_edit_rights_and_supports_check_in(): void {
 		$id = $this->rsvp_event( array( 'capacity' => 1 ) );
 		$this->respond( $id );
@@ -263,7 +288,13 @@ final class RsvpTest extends TestCase {
 
 		$cancel = new \WP_REST_Request( 'POST', '/feriae/v1/attendees/' . $attendee['id'] );
 		$cancel->set_body_params( array( 'status' => 'cancelled' ) );
-		rest_do_request( $cancel );
+		$this->assertSame( 409, rest_do_request( $cancel )->get_status(), 'Someone checked in is not cancelled silently.' );
+		$this->assertSame( 1, $this->sold( $id ) );
+
+		$cancel->set_body_params( array( 'status' => 'cancelled', 'checked_in' => false ) );
+		$data = rest_do_request( $cancel )->get_data();
+		$this->assertSame( 'cancelled', $data['status'] );
+		$this->assertFalse( $data['checked_in'] );
 		$this->assertSame( 0, $this->sold( $id ), 'Cancelling from the admin frees the seat.' );
 	}
 

@@ -181,7 +181,7 @@ final class Installer {
 			delete_post_meta_by_key( $key );
 		}
 
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::occurrences_table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::occurrences_table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		$options = array(
 			Settings::OPTION,

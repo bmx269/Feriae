@@ -28,7 +28,9 @@ use Feriae\Occurrences\Occurrence;
  *
  * Sign-up links (registration, RSVP, tickets) have no iCal property of their
  * own: the popup shows them as buttons, and feeds list them under the
- * description (feed_description).
+ * description (feed_description). A password-protected event sends only its
+ * title, date, status, categories, and its own page's URL: no description,
+ * sign-up links, venue, address, or organizers (see is_protected()).
  */
 final class CalendarEntry {
 
@@ -52,9 +54,12 @@ final class CalendarEntry {
 	 * }
 	 */
 	public static function for( Occurrence $occurrence ): array {
-		$event = $occurrence->event();
-		$post  = $event->post;
-		$venue = $event->venue();
+		$event     = $occurrence->event();
+		$post      = $event->post;
+		$protected = self::is_protected( $post );
+		// A protected event's page keeps where it is and who runs it behind the
+		// password (EventDetails::render()), so calendar apps don't get them either.
+		$venue = $protected ? null : $event->venue();
 
 		$status      = '';
 		$status_text = '';
@@ -91,7 +96,7 @@ final class CalendarEntry {
 					'name'  => self::plain( get_the_title( $o ) ),
 					'email' => (string) sanitize_email( (string) get_post_meta( $o->ID, '_feriae_email', true ) ),
 				),
-				$event->organizers()
+				$protected ? array() : $event->organizers()
 			),
 			'categories'  => is_array( $terms ) ? array_values( $terms ) : array(),
 			'links'       => self::links( $occurrence, $event ),
@@ -116,12 +121,14 @@ final class CalendarEntry {
 	/**
 	 * Ways to sign up: the event's registration link, plus RSVP and tickets
 	 * on this site (added by those modules). None for a cancelled or
-	 * postponed date.
+	 * postponed date, and none for a password-protected event: its page keeps
+	 * booking behind the password (Event::open_to_visitor()), and the popup
+	 * and feeds are public and cached, whoever entered it.
 	 *
 	 * @return array<int, array{key: string, label: string, url: string}>
 	 */
 	private static function links( Occurrence $occurrence, Event $event ): array {
-		if ( $occurrence->is_called_off() ) {
+		if ( $occurrence->is_called_off() || self::is_protected( $event->post ) ) {
 			return array();
 		}
 		$links = array();
@@ -148,13 +155,14 @@ final class CalendarEntry {
 	/**
 	 * Plain-text description: the event's Description field, else the excerpt
 	 * (written, or WordPress's automatic one); or the whole event text when
-	 * the event asks for full details.
+	 * the event asks for full details. None for a password-protected event.
 	 * Paragraphs and list items keep their line breaks.
 	 */
 	public static function description( \WP_Post $post ): string {
-		// A password-protected event never puts its body in calendar output: the
-		// popup and feeds are public and cached, whoever entered the password.
-		if ( '' !== $post->post_password || self::FULL !== get_post_meta( $post->ID, self::META_KEY, true ) ) {
+		if ( self::is_protected( $post ) ) {
+			return '';
+		}
+		if ( self::FULL !== get_post_meta( $post->ID, self::META_KEY, true ) ) {
 			// The event's Description field; events without one fall back to the excerpt.
 			$field = trim( (string) get_post_meta( $post->ID, '_feriae_description', true ) );
 			return '' !== $field ? $field : self::plain( get_the_excerpt( $post ) );
@@ -183,6 +191,25 @@ final class CalendarEntry {
 			$text = rtrim( mb_substr( $text, 0, self::MAX_DESCRIPTION - 1 ) ) . '…';
 		}
 		return $text;
+	}
+
+	/**
+	 * The event's excerpt for listings (calendar lists, the upcoming-events
+	 * block, the REST API): empty for a password-protected event.
+	 */
+	public static function excerpt( \WP_Post $post ): string {
+		return self::is_protected( $post ) ? '' : get_the_excerpt( $post );
+	}
+
+	/**
+	 * Whether an event's text, sign-up links, venue, and organizers stay out
+	 * of listings, the popup, and feeds. Those are shared between visitors (cached HTML, public
+	 * REST responses, calendar apps), so this asks whether the event has a
+	 * password, not whether this visitor entered it: core's excerpt reveals
+	 * protected text to anyone holding the password cookie.
+	 */
+	public static function is_protected( \WP_Post $post ): bool {
+		return '' !== $post->post_password;
 	}
 
 	private static function plain( string $value ): string {

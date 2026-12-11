@@ -1,6 +1,6 @@
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { rest } = require( './helpers' );
+const { rest, settled } = require( './helpers' );
 
 test.describe( 'Calendar block', () => {
 	test( 'month grid shows sample events with category colours and legend', async ( {
@@ -217,7 +217,8 @@ test.describe( 'Calendar block', () => {
 		await expect( dialog.locator( ':focus' ) ).toHaveCount( 1 );
 		await expect( page ).toHaveURL( /\/events\/\?feriae_view=month$/ );
 
-		// No violations with the dialog open.
+		// No violations with the dialog open, once its fade-in has finished.
+		await settled( page );
 		const { violations } = await new AxeBuilder( { page } )
 			.withTags( [ 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa' ] )
 			.include( '.feriae-popup' )

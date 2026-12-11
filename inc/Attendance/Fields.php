@@ -33,6 +33,12 @@ final class Fields {
 
 	private const MAX_FIELDS = 30;
 
+	/** Limits well above real questions, so stored definitions stay small. */
+	private const MAX_LABEL   = 300;
+	private const MAX_HELP    = 1000;
+	private const MAX_OPTIONS = 100;
+	private const MAX_OPTION  = 200;
+
 	/**
 	 * REST schema for a list of definitions.
 	 *
@@ -75,14 +81,17 @@ final class Fields {
 			if ( ! is_array( $field ) ) {
 				continue;
 			}
-			$label = trim( sanitize_text_field( (string) ( $field['label'] ?? '' ) ) );
+			$label = trim( mb_substr( sanitize_text_field( (string) ( $field['label'] ?? '' ) ), 0, self::MAX_LABEL ) );
 			$type  = in_array( $field['type'] ?? '', self::TYPES, true ) ? $field['type'] : 'text';
 			if ( '' === $label ) {
 				continue;
 			}
 			$options = array();
 			foreach ( (array) ( $field['options'] ?? array() ) as $option ) {
-				$option = trim( sanitize_text_field( (string) $option ) );
+				$option = trim( mb_substr( sanitize_text_field( (string) $option ), 0, self::MAX_OPTION ) );
+				if ( count( $options ) >= self::MAX_OPTIONS ) {
+					break;
+				}
 				if ( '' !== $option && ! in_array( $option, $options, true ) ) {
 					$options[] = $option;
 				}
@@ -108,7 +117,7 @@ final class Fields {
 				'type'     => $type,
 				'label'    => $label,
 				'required' => ! empty( $field['required'] ),
-				'help'     => sanitize_text_field( (string) ( $field['help'] ?? '' ) ),
+				'help'     => mb_substr( sanitize_text_field( (string) ( $field['help'] ?? '' ) ), 0, self::MAX_HELP ),
 				'options'  => in_array( $type, self::CHOICE_TYPES, true ) ? $options : array(),
 			);
 		}

@@ -86,7 +86,7 @@ final class Writer {
 		// RFC 5545 allows one ORGANIZER, and it must be an address: the first organizer with an email.
 		foreach ( $entry['organizers'] as $organizer ) {
 			if ( '' !== $organizer['email'] ) {
-				$lines[] = 'ORGANIZER;CN="' . str_replace( array( '"', ';', ':' ), '', $organizer['name'] ) . '":mailto:' . $organizer['email'];
+				$lines[] = 'ORGANIZER;CN=' . self::param( $organizer['name'] ) . ':mailto:' . $organizer['email'];
 				break;
 			}
 		}
@@ -106,6 +106,19 @@ final class Writer {
 		$value = html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' );
 		$value = str_replace( array( '\\', ';', ',' ), array( '\\\\', '\\;', '\\,' ), $value );
 		return str_replace( array( "\r\n", "\n", "\r" ), '\\n', trim( $value ) );
+	}
+
+	/**
+	 * A quoted parameter value (RFC 5545 §3.1, quoted-string) for text such as
+	 * CN. Control characters, line breaks included, become spaces so the value
+	 * can't end the line, and DQUOTE, which a quoted value can't hold, is dropped.
+	 * Every free-text parameter goes through here; VALUE=DATE and the like are
+	 * fixed tokens, not text.
+	 */
+	public static function param( string $value ): string {
+		$value = html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' );
+		$value = (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', str_replace( '"', '', $value ) );
+		return '"' . trim( (string) preg_replace( '/ {2,}/', ' ', $value ) ) . '"';
 	}
 
 	/**

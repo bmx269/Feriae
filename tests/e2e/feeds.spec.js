@@ -1,12 +1,15 @@
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { rest, day } = require( './helpers' );
+const { rest, day, settled } = require( './helpers' );
 
-const scan = ( page ) =>
-	new AxeBuilder( { page } )
+// The list fades back in after a reload; scan once it has.
+const scan = async ( page ) => {
+	await settled( page );
+	return new AxeBuilder( { page } )
 		.withTags( [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ] )
 		.include( '.feriae-feeds' )
 		.analyze();
+};
 
 const compact = ( offset ) => day( offset ).replaceAll( '-', '' );
 

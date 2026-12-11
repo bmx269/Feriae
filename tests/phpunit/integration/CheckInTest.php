@@ -19,14 +19,23 @@ final class CheckInTest extends TestCase {
 
 	private int $event;
 
+	/** When bookings for $event close: after it ends. */
+	private string $open;
+
 	public function set_up(): void {
 		parent::set_up();
 		reset_phpmailer_instance();
+		// Today's event, still open whatever the time of day: it runs to the
+		// end of tomorrow, and bookings close after that (by default they
+		// close when the event starts, which a fixed start time passes late
+		// in the evening).
 		$day         = current_datetime()->format( 'Y-m-d' );
+		$tomorrow    = current_datetime()->modify( '+1 day' )->format( 'Y-m-d' );
+		$this->open  = current_datetime()->modify( '+2 days' )->format( 'Y-m-d' ) . ' 23:59:00';
 		$this->event = $this->event(
 			array(
-				'_feriae_start' => "{$day} 23:00:00",
-				'_feriae_end'   => "{$day} 23:59:00",
+				'_feriae_start' => "{$day} 00:00:00",
+				'_feriae_end'   => "{$tomorrow} 23:59:00",
 			),
 			array( 'post_title' => 'Tonight' )
 		);
@@ -36,6 +45,7 @@ final class CheckInTest extends TestCase {
 			array(
 				'enabled'          => true,
 				'max_per_response' => 2,
+				'deadline'         => $this->open,
 			)
 		);
 	}
@@ -178,9 +188,10 @@ final class CheckInTest extends TestCase {
 			\Feriae\Modules\Tickets\Module::META_KEY,
 			array(
 				array(
-					'key'   => 'adult',
-					'name'  => 'Adult',
-					'price' => '15',
+					'key'      => 'adult',
+					'name'     => 'Adult',
+					'price'    => '15',
+					'sale_end' => $this->open,
 				),
 			)
 		);

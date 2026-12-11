@@ -202,7 +202,10 @@
 	&__event {
 		display: block;
 		margin-block-end: 2px;
-		padding: 0.15em 0.35em;
+		// At least 24px tall (WCAG 2.5.8 target size) at any text size, with
+		// the text centred: 1.3em of line plus padding of at least 0.15em.
+		// &__spacer matches this height.
+		padding: max(0.15em, calc((24px - 1.3em) / 2)) 0.35em;
 		overflow: hidden;
 		border-inline-start: 4px solid base.$event-line;
 		border-radius: var(--feriae-event-radius, 2px);
@@ -256,7 +259,7 @@
 
 	// An empty lane, the height of one event, so lower bars stay level.
 	&__spacer {
-		height: calc(1.6em + 2px);
+		height: calc(max(1.6em, 24px) + 2px);
 		font-size: var(--feriae-event-size, 0.8em);
 	}
 
@@ -565,6 +568,15 @@
 		background: var(--feriae-accent);
 		color: var(--feriae-on-accent);
 		text-decoration: none;
+
+		// Themes style link hover with selectors as specific as this one
+		// (WordPress 7.2's default: :root :where(a:hover)), and later in the
+		// page, which would paint their hover colour on the accent background.
+		&:hover,
+		&:focus-visible {
+			color: var(--feriae-on-accent);
+			text-decoration: underline;
+		}
 	}
 
 	&__close {

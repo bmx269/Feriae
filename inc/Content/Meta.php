@@ -17,12 +17,56 @@ final class Meta {
 
 	public const DATETIME_FORMAT = 'Y-m-d H:i:s';
 
+	/** Years an event date may fall in; anything outside is a typo or a probe. */
+	public const MIN_YEAR = 1900;
+	public const MAX_YEAR = 2200;
+
 	/** Keys whose change requires regenerating occurrences. */
 	public const SCHEDULE_KEYS = array( '_feriae_start', '_feriae_end', '_feriae_timezone', '_feriae_all_day', '_feriae_hide_from_listings', '_feriae_recurrence', '_feriae_status', '_feriae_date_status' );
 
 	public function register(): void {
 		// After every post type (ours and other plugins') is registered, so revision support can be checked.
 		add_action( 'init', array( $this, 'register_meta' ), 50 );
+		add_action( 'init', array( $this, 'validate_on_save' ), 60 );
+	}
+
+	/**
+	 * Rejects a start or end the sanitiser would drop (a malformed date, or a
+	 * year outside MIN_YEAR..MAX_YEAR) on the core post routes with a 400, so
+	 * the editor shows why the save failed instead of losing the date.
+	 */
+	public function validate_on_save(): void {
+		foreach ( $this->settings->event_post_types() as $post_type ) {
+			add_filter( "rest_pre_insert_{$post_type}", array( self::class, 'check_dates' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * @param \stdClass|\WP_Error $prepared Prepared post.
+	 * @param \WP_REST_Request    $request  Request.
+	 * @return \stdClass|\WP_Error
+	 */
+	public static function check_dates( $prepared, \WP_REST_Request $request ) {
+		$meta = $request['meta'];
+		if ( is_wp_error( $prepared ) || ! is_array( $meta ) ) {
+			return $prepared;
+		}
+		$errors = array(
+			'_feriae_start' => 'feriae_invalid_start',
+			'_feriae_end'   => 'feriae_invalid_end',
+		);
+		foreach ( $errors as $key => $code ) {
+			$value = $meta[ $key ] ?? null;
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) && '' === self::sanitize_datetime( $value ) ) {
+				return new \WP_Error(
+					$code,
+					/* translators: 1: earliest year, 2: latest year */
+					sprintf( __( 'Dates must be real dates between the years %1$d and %2$d.', 'feriae' ), self::MIN_YEAR, self::MAX_YEAR ),
+					array( 'status' => 400 )
+				);
+			}
+		}
+		return $prepared;
 	}
 
 	/**
@@ -273,6 +317,7 @@ final class Meta {
 
 	/**
 	 * Accepts "Y-m-d H:i:s", "Y-m-d\TH:i:s", or "Y-m-d H:i" and stores "Y-m-d H:i:s".
+	 * Years outside MIN_YEAR..MAX_YEAR are refused ('').
 	 */
 	public static function sanitize_datetime( mixed $value ): string {
 		$value = trim( str_replace( 'T', ' ', (string) $value ) );
@@ -282,7 +327,8 @@ final class Meta {
 		foreach ( array( self::DATETIME_FORMAT, 'Y-m-d H:i', 'Y-m-d' ) as $format ) {
 			$date = \DateTimeImmutable::createFromFormat( '!' . $format, $value );
 			if ( $date && $date->format( $format ) === $value ) {
-				return $date->format( self::DATETIME_FORMAT );
+				$year = (int) $date->format( 'Y' );
+				return $year >= self::MIN_YEAR && $year <= self::MAX_YEAR ? $date->format( self::DATETIME_FORMAT ) : '';
 			}
 		}
 		return '';

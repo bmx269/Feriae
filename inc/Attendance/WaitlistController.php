@@ -110,9 +110,13 @@ final class WaitlistController {
 	 */
 	private function do_join( int $event_id, array $input ): WaitlistResult {
 		if ( Guard::is_bot( $input ) ) {
-			return WaitlistResult::ok( 'waitlisted', __( 'You’re on the waitlist.', 'feriae' ) );
+			return WaitlistResult::ok( 'waitlisted', WaitlistService::joined_text() );
 		}
 		if ( ! Guard::verify_timestamp( (string) ( $input['ts'] ?? '' ) ) ) {
+			if ( Guard::timestamp_expired( (string) ( $input['ts'] ?? '' ) ) ) {
+				// From a page cached or left open too long: the form gets a fresh timestamp.
+				return WaitlistResult::error( 'stale', Guard::stale_text() );
+			}
 			return WaitlistResult::error( 'invalid', __( 'Please wait a moment and submit the form again.', 'feriae' ) );
 		}
 		$type = ( new TicketTypes() )->get( (int) ( $input['ticket_type_id'] ?? 0 ) );
@@ -129,8 +133,14 @@ final class WaitlistController {
 
 	public function join( WP_REST_Request $request ): WP_REST_Response {
 		$result = $this->do_join( (int) $request['id'], $request->get_params() );
-		$codes  = array( 'invalid' => 422, 'disabled' => 404, 'available' => 409, 'rate_limited' => 429 );
-		return new WP_REST_Response( $result->to_array(), $result->ok ? 200 : ( $codes[ $result->code ] ?? 400 ) );
+		$codes  = array( 'invalid' => 422, 'stale' => 422, 'disabled' => 404, 'closed' => 403, 'available' => 409, 'rate_limited' => 429 );
+		$data   = $result->to_array();
+		if ( 'stale' === $result->code ) {
+			// The form's timestamp came from a page cached too long: hand the
+			// script a fresh one to resubmit with.
+			$data['ts'] = Guard::fresh_timestamp();
+		}
+		return new WP_REST_Response( $data,$result->ok ? 200 : ( $codes[ $result->code ] ?? 400 ) );
 	}
 
 	public function leave( WP_REST_Request $request ): WP_REST_Response {
@@ -146,10 +156,10 @@ final class WaitlistController {
 			$event_id,
 			array(
 				'ticket_type_id' => $type_id,
-				'name'           => wp_unslash( $_POST['name'] ?? '' ),
-				'email'          => wp_unslash( $_POST['email'] ?? '' ),
+				'name'           => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
+				'email'          => sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
 				'quantity'       => absint( $_POST['quantity'] ?? 1 ),
-				'website'        => wp_unslash( $_POST['website'] ?? '' ),
+				'website' => empty( $_POST['website'] ) ? '' : 'filled', // Honeypot: only whether it was filled matters.
 				'ts'             => sanitize_text_field( wp_unslash( $_POST['ts'] ?? '' ) ),
 			)
 		);
@@ -331,11 +341,12 @@ final class WaitlistController {
 
 	public static function result_text( string $code ): string {
 		$messages = array(
-			'waitlisted'   => __( 'You’re on the waitlist. We’ll email you if a spot opens up.', 'feriae' ),
-			'exists'       => __( 'You’re already on the waitlist. We’ve emailed you a link to manage your place.', 'feriae' ),
+			'waitlisted'   => WaitlistService::joined_text(),
+			'closed'       => __( 'The waitlist for this is closed.', 'feriae' ),
 			'left'         => __( 'You’ve left the waitlist.', 'feriae' ),
 			'available'    => __( 'Good news: there’s room now, so you can book directly.', 'feriae' ),
 			'rate_limited' => __( 'Too many requests from your connection. Please try again later.', 'feriae' ),
+			'stale'        => Guard::stale_text(),
 		);
 		return $messages[ $code ] ?? __( 'Please check the form and try again.', 'feriae' );
 	}

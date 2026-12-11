@@ -38,13 +38,27 @@ final class Importer {
 	public const REMOVED  = '_feriae_feed_removed';
 	public const META_KEYS = array( self::FEED, self::UID, self::HASH, self::SYNCED, self::REMOVED );
 
-	private const COUNTS = array( 'created', 'updated', 'unchanged', 'removed', 'kept', 'private', 'past', 'unsupported', 'failed', 'skipped' );
+	/** Meta on venues made by imports: their normalised name and address, to find them again. */
+	public const VENUE_KEY = '_feriae_import_venue';
+
+	/** New venues one import may create; events past it get theirs on a later sync. */
+	public const MAX_NEW_VENUES = 100;
+
+	private const COUNTS = array( 'created', 'updated', 'unchanged', 'removed', 'kept', 'private', 'past', 'unsupported', 'failed', 'skipped', 'held', 'venues_deferred' );
 
 	/** @var array<string, int> */
 	private array $counts;
 
-	/** @var array<string, int> Venue name => id, found or created this run. */
+	/** @var array<string, int> Venue key => id, found or created this run. */
 	private array $venues = array();
+
+	private int $new_venues = 0;
+
+	/** Status of new venues. */
+	private string $venue_status = 'publish';
+
+	/** Whether new events are held for review because the author can't publish. */
+	private bool $held = false;
 
 	/** @var array<string, object> Key => existing event row. */
 	private array $existing = array();
@@ -60,6 +74,7 @@ final class Importer {
 	 * @param string $post_status Status of new events: publish or draft.
 	 * @param int    $category    Event category for every event, or 0.
 	 * @param int    $author      Author of new events and venues.
+	 * @param bool   $as_author   Limit statuses to what the author may set (scheduled syncs, which run without a user).
 	 */
 	public function __construct(
 		private int $feed,
@@ -67,12 +82,42 @@ final class Importer {
 		private string $post_status,
 		private int $category,
 		private int $author,
+		private bool $as_author = false,
 	) {
 		$this->counts = array_fill_keys( self::COUNTS, 0 );
+		if ( $this->as_author ) {
+			if ( 'publish' === $this->post_status && ! self::author_can( $author, $post_type, 'publish_posts' ) ) {
+				$this->post_status = 'pending';
+				$this->held        = true;
+			}
+			$this->venue_status = self::author_can( $author, PostTypes::VENUE, 'publish_posts' ) ? 'publish' : 'pending';
+		}
 	}
 
 	public static function for_feed( Feed $feed ): Importer {
-		return new self( $feed->id(), $feed->post_type(), $feed->post_status(), $feed->category(), $feed->author() );
+		return new self( $feed->id(), $feed->post_type(), $feed->post_status(), $feed->category(), $feed->author(), true );
+	}
+
+	/**
+	 * Why a user can't be the author of imported events of a type, or '' when
+	 * they can: they must exist and be able to create events.
+	 */
+	public static function author_problem( int $author, string $post_type ): string {
+		if ( ! $author || ! get_userdata( $author ) ) {
+			return __( 'The person who added this calendar no longer has an account here, so it wasn’t synced. Edit and save the calendar to sync it under your account.', 'feriae' );
+		}
+		if ( ! self::author_can( $author, $post_type, 'create_posts' ) ) {
+			return __( 'The person who added this calendar can no longer add events, so it wasn’t synced. Edit and save the calendar to sync it under your account.', 'feriae' );
+		}
+		return '';
+	}
+
+	/**
+	 * @param string $cap A post type capability name: create_posts, publish_posts.
+	 */
+	private static function author_can( int $author, string $post_type, string $cap ): bool {
+		$type = get_post_type_object( $post_type );
+		return $author && $type && isset( $type->cap->$cap ) && user_can( $author, $type->cap->$cap );
 	}
 
 	/**
@@ -208,7 +253,15 @@ final class Importer {
 			return;
 		}
 
-		$meta['_feriae_venue_id'] = $this->venue( $location, $item->lat, $item->lng );
+		$venue = $this->venue( $location, $item->lat, $item->lng );
+		if ( null === $venue ) {
+			// Out of new venues for this run: save without one, and leave the
+			// hash unset so the next sync comes back for it.
+			++$this->counts['venues_deferred'];
+			$hash  = '';
+			$venue = 0;
+		}
+		$meta['_feriae_venue_id'] = $venue;
 		foreach ( $meta as $meta_key => $value ) {
 			update_post_meta( $id, $meta_key, $value );
 		}
@@ -224,6 +277,9 @@ final class Importer {
 		$this->stamp( $id );
 
 		++$this->counts[ $row ? 'updated' : 'created' ];
+		if ( $this->held && ( ! $row || $row->removed ) ) {
+			++$this->counts['held'];
+		}
 		if ( 0 === ++$this->writes % 100 ) {
 			Sync::instance()->flush(); // Keep the pending list short on big imports.
 		}
@@ -319,45 +375,83 @@ final class Importer {
 	}
 
 	/**
-	 * A venue for the location: one with the same name, else a new one.
+	 * A venue for the location: one this or an earlier import made for the same
+	 * name and address (compared ignoring case, accents, and punctuation), else
+	 * an existing venue of that name at the same or no address, else a new one.
 	 * "Central Library, 350 W Georgia St" becomes a venue named "Central
 	 * Library" at "350 W Georgia St"; a bare address names itself.
+	 *
+	 * @return int|null Venue id, 0 for none, or null when this run may not create more venues.
 	 */
-	private function venue( string $location, ?float $lat, ?float $lng ): int {
+	private function venue( string $location, ?float $lat, ?float $lng ): ?int {
 		if ( '' === $location ) {
 			return 0;
 		}
 		$parts   = array_map( 'trim', explode( ',', $location, 2 ) );
 		$named   = isset( $parts[1] ) && '' !== $parts[0] && ! preg_match( '/^\d/', $parts[0] );
 		$name    = mb_substr( sanitize_text_field( $named ? $parts[0] : $location ), 0, 200 );
-		$address = $named ? sanitize_text_field( $parts[1] ) : '';
+		$address = $named ? mb_substr( sanitize_text_field( $parts[1] ), 0, 500 ) : '';
 		if ( '' === $name ) {
 			return 0;
 		}
-		if ( isset( $this->venues[ $name ] ) ) {
-			return $this->venues[ $name ];
+		$key = self::normalize( $name ) . '|' . self::normalize( $address );
+		if ( isset( $this->venues[ $key ] ) ) {
+			return $this->venues[ $key ];
 		}
 
+		$statuses = array( 'publish', 'pending', 'draft', 'future', 'private' );
+		// get_posts() defaults to suppress_filters, so other plugins' query
+		// filters (language, visibility) can't hide an existing venue here.
 		$found = get_posts(
 			array(
 				'post_type'        => PostTypes::VENUE,
-				'post_status'      => 'publish',
-				'title'            => $name,
+				'post_status'      => $statuses,
+				'meta_key'         => self::VENUE_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'       => $key, // phpcs:ignore WordPress.DB.SlowDBQuery
 				'posts_per_page'   => 1,
 				'fields'           => 'ids',
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
 				'no_found_rows'    => true,
-				'suppress_filters' => true,
 			)
 		);
+		if ( ! $found ) {
+			// Venues made by hand, or by imports before VENUE_KEY: same name, and the same or no address.
+			foreach ( get_posts(
+				array(
+					'post_type'        => PostTypes::VENUE,
+					'post_status'      => $statuses,
+					'title'            => $name,
+					'posts_per_page'   => 20,
+					'fields'           => 'ids',
+					'orderby'          => 'ID',
+					'order'            => 'ASC',
+					'no_found_rows'    => true,
+				)
+			) as $id ) {
+				$other = self::normalize( (string) get_post_meta( (int) $id, '_feriae_address', true ) );
+				if ( '' === $other || '' === $address || self::normalize( $address ) === $other ) {
+					$found = array( $id );
+					break;
+				}
+			}
+		}
 		if ( $found ) {
-			return $this->venues[ $name ] = (int) $found[0];
+			return $this->venues[ $key ] = (int) $found[0];
 		}
 
+		if ( $this->new_venues >= self::MAX_NEW_VENUES ) {
+			return null;
+		}
+		if ( $this->as_author && ! self::author_can( $this->author, PostTypes::VENUE, 'create_posts' ) ) {
+			return $this->venues[ $key ] = 0;
+		}
+		++$this->new_venues;
 		$id = wp_insert_post(
 			wp_slash(
 				array(
 					'post_type'   => PostTypes::VENUE,
-					'post_status' => 'publish',
+					'post_status' => $this->venue_status,
 					'post_title'  => $name,
 					'post_author' => $this->author,
 					'meta_input'  => array_filter(
@@ -365,6 +459,7 @@ final class Importer {
 							'_feriae_address' => $address,
 							'_feriae_lat'     => null === $lat ? '' : (string) $lat,
 							'_feriae_lng'     => null === $lng ? '' : (string) $lng,
+							self::VENUE_KEY   => $key,
 						),
 						'strlen'
 					),
@@ -372,13 +467,28 @@ final class Importer {
 			),
 			true
 		);
-		return $this->venues[ $name ] = is_wp_error( $id ) ? 0 : (int) $id;
+		return $this->venues[ $key ] = is_wp_error( $id ) ? 0 : (int) $id;
+	}
+
+	/**
+	 * Lower case, no accents, punctuation, or extra spaces: "St. Paul's  Hall"
+	 * and "st pauls hall" match.
+	 */
+	private static function normalize( string $text ): string {
+		$text = mb_strtolower( remove_accents( $text ) );
+		$text = (string) preg_replace( "/['\x{2019}]/u", '', $text );
+		$text = (string) preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $text );
+		return trim( $text );
 	}
 
 	/**
 	 * Post content from a DESCRIPTION. Calendars send plain text (made into
 	 * paragraphs, links clickable) or HTML (Google does), which is limited to
 	 * what a post may contain.
+	 *
+	 * The text is someone else's, so it must stay text: HTML comments (block
+	 * delimiters) are dropped and every "[" is written as an entity, so no
+	 * shortcode or block in it runs. It still reads the same.
 	 */
 	public static function content( string $description ): string {
 		if ( '' === trim( $description ) ) {
@@ -387,16 +497,26 @@ final class Importer {
 		if ( wp_strip_all_tags( $description ) !== $description ) {
 			// Scripts and styles go with their contents; kses keeps the text of tags it removes.
 			$html = (string) preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', $description );
-			return make_clickable( wpautop( wp_kses_post( $html ) ) );
+			$html = wp_kses_post( $html );
+			// kses keeps (and closes) comments; block markup lives in them.
+			$html = str_replace( '<!--', '&lt;!--', (string) preg_replace( '/<!--.*?-->/s', '', $html ) );
+			return self::no_shortcodes( make_clickable( wpautop( $html ) ) );
 		}
 		$blocks = array();
 		foreach ( preg_split( '/\n\s*\n/', $description ) as $paragraph ) {
 			$paragraph = trim( $paragraph );
 			if ( '' !== $paragraph ) {
-				$blocks[] = "<!-- wp:paragraph -->\n<p>" . make_clickable( nl2br( esc_html( $paragraph ), false ) ) . "</p>\n<!-- /wp:paragraph -->";
+				$blocks[] = "<!-- wp:paragraph -->\n<p>" . self::no_shortcodes( make_clickable( nl2br( esc_html( $paragraph ), false ) ) ) . "</p>\n<!-- /wp:paragraph -->";
 			}
 		}
 		return implode( "\n\n", $blocks );
+	}
+
+	/**
+	 * "[" as an entity: shows the same, but do_shortcode() never sees a tag.
+	 */
+	private static function no_shortcodes( string $html ): string {
+		return str_replace( '[', '&#91;', $html );
 	}
 
 	private static function override_key( Item $item ): string {
@@ -543,6 +663,10 @@ final class Importer {
 			'failed'      => _n_noop( '%s couldn’t be saved', '%s couldn’t be saved', 'feriae' ),
 			/* translators: %s: number of events */
 			'skipped'     => _n_noop( '%s unreadable event skipped', '%s unreadable events skipped', 'feriae' ),
+			/* translators: %s: number of events */
+			'held'        => _n_noop( '%s held for review, as the calendar’s owner can’t publish events', '%s held for review, as the calendar’s owner can’t publish events', 'feriae' ),
+			/* translators: %s: number of events */
+			'venues_deferred' => _n_noop( '%s saved without its venue for now (too many new venues at once)', '%s saved without their venues for now (too many new venues at once)', 'feriae' ),
 		);
 		foreach ( $say as $key => $noop ) {
 			$count = (int) $report[ $key ];

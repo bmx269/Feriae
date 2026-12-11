@@ -47,7 +47,7 @@ test.describe( 'Per-date places', () => {
 		await humanPause( page );
 		await rsvp.getByRole( 'button', { name: 'RSVP' } ).click();
 		await expect( rsvp.locator( '.feriae-rsvp__live' ) ).toHaveText(
-			/You’re going/
+			/Thanks for your RSVP/
 		);
 		await expect( rsvp.locator( '.feriae-rsvp__count' ) ).toHaveText(
 			'2 going · 1 spot left'

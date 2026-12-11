@@ -8,6 +8,8 @@
  * @var WP_Block $block      Block instance.
  */
 
+defined( 'ABSPATH' ) || exit;
+
 $feriae_post_id = (int) ( $block->context['postId'] ?? get_the_ID() );
 $feriae_details = $feriae_post_id ? Feriae\Frontend\EventDetails::render( $feriae_post_id, $attributes ) : '';
 

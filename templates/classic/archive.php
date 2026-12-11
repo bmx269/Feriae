@@ -6,6 +6,8 @@
  * @package Feriae
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 $feriae_attrs = array(

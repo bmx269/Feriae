@@ -25,7 +25,7 @@ final class TicketTypes {
 	public function upsert( int $event_id, string $type_key, array $data ): int {
 		global $wpdb;
 		$table    = Schema::ticket_types();
-		$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE event_id = %d AND type_key = %s AND sequence = 0", $event_id, $type_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$existing = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE event_id = %d AND type_key = %s AND sequence = 0', $table, $event_id, $type_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		$data = array_merge(
 			array(
@@ -75,7 +75,7 @@ final class TicketTypes {
 	public function get( int $id ): ?TicketType {
 		global $wpdb;
 		$table = Schema::ticket_types();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row   = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? TicketType::from_row( $row ) : null;
 	}
 
@@ -85,7 +85,7 @@ final class TicketTypes {
 	public function find( int $event_id, string $type_key ): ?TicketType {
 		global $wpdb;
 		$table = Schema::ticket_types();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND type_key = %s AND sequence = 0", $event_id, $type_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row   = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND type_key = %s AND sequence = 0', $table, $event_id, $type_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? TicketType::from_row( $row ) : null;
 	}
 
@@ -100,12 +100,22 @@ final class TicketTypes {
 			return $type;
 		}
 		$table = Schema::ticket_types();
-		$find  = static fn() => $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND type_key = %s AND sequence = %d", $type->event_id, $type->type_key, $sequence ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$find  = static fn() => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND type_key = %s AND sequence = %d', $table, $type->event_id, $type->type_key, $sequence ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$row   = $find();
 		if ( ! $row ) {
-			$columns = 'event_id, occurrence_id, type_key, kind, name, description, price_minor, currency, capacity, sale_start_utc, sale_end_utc, status, settings';
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} ({$columns}, sequence, sold) SELECT {$columns}, %d, 0 FROM {$table} WHERE event_id = %d AND type_key = %s AND sequence = %d", $sequence, $type->event_id, $type->type_key, $type->sequence ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query(
+				$wpdb->prepare(
+					'INSERT IGNORE INTO %i (event_id, occurrence_id, type_key, kind, name, description, price_minor, currency, capacity, sale_start_utc, sale_end_utc, status, settings, sequence, sold)
+					SELECT event_id, occurrence_id, type_key, kind, name, description, price_minor, currency, capacity, sale_start_utc, sale_end_utc, status, settings, %d, 0 FROM %i WHERE event_id = %d AND type_key = %s AND sequence = %d',
+					$table,
+					$sequence,
+					$table,
+					$type->event_id,
+					$type->type_key,
+					$type->sequence
+				)
+			);
 			$row = $find();
 		}
 		return $row ? TicketType::from_row( $row ) : null;
@@ -120,8 +130,8 @@ final class TicketTypes {
 		global $wpdb;
 		$table = Schema::ticket_types();
 		$out   = array();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND type_key = %s ORDER BY sequence", $event_id, $type_key ) ) as $row ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND type_key = %s ORDER BY sequence', $table, $event_id, $type_key ) ) as $row ) {
 			$out[ (int) $row->id ] = TicketType::from_row( $row );
 		}
 		return $out;
@@ -201,8 +211,8 @@ final class TicketTypes {
 			return true;
 		}
 		$table = Schema::ticket_types();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$changed = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET sold = sold + %d WHERE id = %d AND status = 'active' AND ( capacity IS NULL OR sold + %d <= capacity )", $quantity, $id, $quantity ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$changed = $wpdb->query( $wpdb->prepare( "UPDATE %i SET sold = sold + %d WHERE id = %d AND status = 'active' AND ( capacity IS NULL OR sold + %d <= capacity )", $table, $quantity, $id, $quantity ) );
 		return 1 === (int) $changed;
 	}
 
@@ -213,7 +223,7 @@ final class TicketTypes {
 	public function force_add( int $id, int $quantity ): void {
 		global $wpdb;
 		$table = Schema::ticket_types();
-		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET sold = sold + %d WHERE id = %d", $quantity, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET sold = sold + %d WHERE id = %d', $table, $quantity, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function release( int $id, int $quantity ): void {
@@ -222,8 +232,8 @@ final class TicketTypes {
 			return;
 		}
 		$table = Schema::ticket_types();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET sold = CASE WHEN sold >= %d THEN sold - %d ELSE 0 END WHERE id = %d", $quantity, $quantity, $id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET sold = CASE WHEN sold >= %d THEN sold - %d ELSE 0 END WHERE id = %d', $table, $quantity, $quantity, $id ) );
 
 		/**
 		 * Fires when seats are given back (cancellation, refund, expired hold).
@@ -242,8 +252,8 @@ final class TicketTypes {
 		global $wpdb;
 		$types     = Schema::ticket_types();
 		$attendees = Schema::attendees();
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$attendees} WHERE ticket_type_id = %d AND status = 'going'", $id ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE ticket_type_id = %d AND status = 'going'", $attendees, $id ) );
 		$wpdb->update( $types, array( 'sold' => $count ), array( 'id' => $id ) );
 		// phpcs:enable
 		return $count;

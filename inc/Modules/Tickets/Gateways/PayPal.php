@@ -7,6 +7,7 @@
 
 namespace Feriae\Modules\Tickets\Gateways;
 
+use Feriae\Attendance\Guard;
 use Feriae\Attendance\Money;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
@@ -25,6 +26,18 @@ final class PayPal extends AbstractGateway {
 
 	private const LIVE    = 'https://api-m.paypal.com';
 	private const SANDBOX = 'https://api-m.sandbox.paypal.com';
+
+	/** Webhook events acted on. Others are acknowledged without a signature check. */
+	private const EVENTS = array( 'CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.REFUNDED' );
+
+	/** Headers PayPal sends with every webhook, needed to verify it. */
+	private const SIGNATURE_HEADERS = array( 'paypal-auth-algo', 'paypal-cert-url', 'paypal-transmission-id', 'paypal-transmission-sig', 'paypal-transmission-time' );
+
+	/** PayPal webhook bodies are a few KB; anything far bigger isn't one. */
+	private const MAX_WEBHOOK_BYTES = 131072;
+
+	/** Webhooks verified per IP per minute. Over it, PayPal retries later. */
+	private const WEBHOOK_RATE = 60;
 
 	public function id(): string {
 		return 'paypal';
@@ -140,29 +153,51 @@ final class PayPal extends AbstractGateway {
 	}
 
 	public function handle_webhook( \WP_REST_Request $request ): \WP_REST_Response {
-		$event = json_decode( $request->get_body(), true );
-		if ( ! is_array( $event ) || ! $this->verify_webhook( $request, $event ) ) {
+		// Cheap checks first: verifying a signature is a call to PayPal, and
+		// anyone can POST here.
+		$body = $request->get_body();
+		if ( strlen( $body ) > self::MAX_WEBHOOK_BYTES ) {
+			return new \WP_REST_Response( array( 'ok' => false ), 413 );
+		}
+		foreach ( self::SIGNATURE_HEADERS as $header ) {
+			if ( '' === trim( (string) $request->get_header( $header ) ) ) {
+				return new \WP_REST_Response( array( 'ok' => false ), 400 );
+			}
+		}
+		$event = json_decode( $body, true );
+		if ( ! is_array( $event ) || '' === (string) $this->setting( 'webhook_id' ) ) {
+			return new \WP_REST_Response( array( 'ok' => false ), 400 );
+		}
+		$type = (string) ( $event['event_type'] ?? '' );
+		if ( ! in_array( $type, self::EVENTS, true ) ) {
+			return new \WP_REST_Response( array( 'ok' => true ) ); // Not one we act on: nothing to verify.
+		}
+		if ( Guard::rate_limited( 'paypal_webhook', self::WEBHOOK_RATE, MINUTE_IN_SECONDS ) ) {
+			return new \WP_REST_Response( array( 'ok' => false ), 429 );
+		}
+		if ( ! $this->verify_webhook( $request, $event ) ) {
 			return new \WP_REST_Response( array( 'ok' => false ), 400 );
 		}
 		$resource = $event['resource'] ?? array();
 		$orders   = new Orders();
 		$checkout = new Checkout();
+		$recorded = true;
 
-		switch ( $event['event_type'] ?? '' ) {
+		switch ( $type ) {
 			case 'CHECKOUT.ORDER.APPROVED':
 				// The buyer approved but never returned to the site: capture now.
 				$order = $orders->by_gateway_ref( $this->id(), (string) ( $resource['id'] ?? '' ) );
 				if ( $order && ! $order->is_final() ) {
 					$result = $this->capture( $order );
 					if ( 'paid' === $result->status ) {
-						$checkout->complete( $order, $result->txn );
+						$recorded = $checkout->record_payment( $order, $result->txn );
 					}
 				}
 				break;
 			case 'PAYMENT.CAPTURE.COMPLETED':
 				$order = $orders->by_gateway_ref( $this->id(), (string) ( $resource['supplementary_data']['related_ids']['order_id'] ?? '' ) );
 				if ( $order && ( $resource['custom_id'] ?? '' ) === $order->uuid && Money::to_minor( (string) ( $resource['amount']['value'] ?? '' ), $order->currency ) === $order->total_minor ) {
-					$checkout->complete( $order, (string) ( $resource['id'] ?? '' ) );
+					$recorded = $checkout->record_payment( $order, (string) ( $resource['id'] ?? '' ) );
 				}
 				break;
 			case 'PAYMENT.CAPTURE.DENIED':
@@ -172,13 +207,44 @@ final class PayPal extends AbstractGateway {
 				}
 				break;
 			case 'PAYMENT.CAPTURE.REFUNDED':
-				$order = $this->by_capture( (string) ( $resource['id'] ?? '' ) );
-				if ( $order ) {
-					$checkout->refunded_externally( $order );
+				// The resource is the refund; its "up" link names the capture we stored.
+				$order = $this->by_capture( self::refunded_capture_id( $resource ) );
+				if ( $order && self::refunded_minor( $resource, $order ) >= $order->total_minor ) {
+					$checkout->refunded_externally( $order ); // A partial refund leaves the tickets valid.
 				}
 				break;
 		}
-		return new \WP_REST_Response( array( 'ok' => true ) );
+		// A payment that couldn't be recorded is an error, so PayPal retries.
+		return $recorded ? new \WP_REST_Response( array( 'ok' => true ) ) : new \WP_REST_Response( array( 'ok' => false ), 500 );
+	}
+
+	/**
+	 * The capture a PAYMENT.CAPTURE.REFUNDED refund belongs to, from its
+	 * rel="up" link (…/v2/payments/captures/{id}).
+	 *
+	 * @param array<string, mixed> $refund Refund resource.
+	 */
+	public static function refunded_capture_id( array $refund ): string {
+		foreach ( (array) ( $refund['links'] ?? array() ) as $link ) {
+			if ( 'up' === ( $link['rel'] ?? '' ) && preg_match( '#/v2/payments/captures/([A-Za-z0-9_-]+)/?$#', (string) wp_parse_url( (string) ( $link['href'] ?? '' ), PHP_URL_PATH ), $match ) ) {
+				return $match[1];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * How much of the capture has been refunded so far, in minor units: the
+	 * running total PayPal reports, or this refund's amount.
+	 *
+	 * @param array<string, mixed> $refund Refund resource.
+	 */
+	private static function refunded_minor( array $refund, Order $order ): int {
+		$amount = $refund['seller_payable_breakdown']['total_refunded_amount'] ?? ( $refund['amount'] ?? array() );
+		if ( strtoupper( (string) ( $amount['currency_code'] ?? $order->currency ) ) !== $order->currency ) {
+			return 0;
+		}
+		return Money::to_minor( (string) ( $amount['value'] ?? '' ), $order->currency );
 	}
 
 	public function refund( Order $order ): true|\WP_Error {
@@ -264,7 +330,7 @@ final class PayPal extends AbstractGateway {
 			return null;
 		}
 		$table = \Feriae\Attendance\Schema::orders();
-		$id    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE gateway = 'paypal' AND gateway_txn = %s", $capture_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$id    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE gateway = 'paypal' AND gateway_txn = %s", $table, $capture_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $id ? ( new Orders() )->get( (int) $id ) : null;
 	}
 

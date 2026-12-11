@@ -9,6 +9,8 @@
 
 use Feriae\Frontend\CalendarView;
 
+defined( 'ABSPATH' ) || exit;
+
 $feriae_items = feriae_get_upcoming(
 	max( 1, min( 50, (int) $attributes['count'] ) ),
 	array(
@@ -17,24 +19,21 @@ $feriae_items = feriae_get_upcoming(
 		'prime_images' => (bool) $attributes['showImage'],
 	)
 );
-$feriae_level = max( 2, min( 6, (int) $attributes['headingLevel'] ) );
+// Whitelist the heading tag: anything outside h2-h6 falls back to h2.
+$feriae_heading = 'h' . max( 2, min( 6, (int) $attributes['headingLevel'] ) );
+$feriae_heading = in_array( $feriae_heading, array( 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ? $feriae_heading : 'h2';
+$feriae_show    = array(
+	'image'   => (bool) $attributes['showImage'],
+	'excerpt' => (bool) $attributes['showExcerpt'],
+	'venue'   => (bool) $attributes['showVenue'],
+);
 ?>
 <div <?php echo get_block_wrapper_attributes( array( 'class' => 'feriae-upcoming' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 	<?php if ( $feriae_items ) : ?>
 		<ul class="feriae-upcoming__items">
 			<?php foreach ( $feriae_items as $feriae_occurrence ) : ?>
 				<li>
-					<?php
-					echo CalendarView::list_item( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in list_item().
-						$feriae_occurrence,
-						'h' . $feriae_level,
-						array(
-							'image'   => (bool) $attributes['showImage'],
-							'excerpt' => (bool) $attributes['showExcerpt'],
-							'venue'   => (bool) $attributes['showVenue'],
-						)
-					);
-					?>
+					<?php echo CalendarView::list_item( $feriae_occurrence, $feriae_heading, $feriae_show ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in list_item(); the heading tag is whitelisted above. ?>
 				</li>
 			<?php endforeach; ?>
 		</ul>

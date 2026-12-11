@@ -132,6 +132,9 @@ p {
 	flex-wrap: wrap;
 }
 .bar nav a {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
 	color: var(--hero-ink);
 	text-decoration: none;
 	font-weight: 600;
@@ -139,6 +142,18 @@ p {
 }
 .bar nav a:hover {
 	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+/* Each link shows a WordPress icon in pale ochre, white on hover. */
+.nav-icon {
+	flex: none;
+	width: 1.25em;
+	height: 1.25em;
+	fill: #f3d28a;
+	transition: fill 0.15s;
+}
+.bar nav a:hover .nav-icon {
+	fill: #fff;
 }
 
 /* Hero */
@@ -429,6 +444,37 @@ p {
 	max-width: 42rem;
 }
 
+/* Generous supporters */
+.backer {
+	padding-block: 3.5rem;
+	border-top: 1px solid var(--line);
+	text-align: center;
+}
+.backer h2 {
+	margin-bottom: 1.75rem;
+}
+.backer__list {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 2rem 3rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.backer__logo {
+	display: block;
+	width: 14rem;
+	max-width: 100%;
+	color: var(--ink);
+}
+.backer__logo svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
 /* Closing call to action */
 .cta {
 	background: var(--hero);
@@ -457,7 +503,8 @@ p {
 }
 .foot nav {
 	display: flex;
-	gap: 1.25rem;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {

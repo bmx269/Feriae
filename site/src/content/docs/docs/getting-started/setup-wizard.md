@@ -24,10 +24,6 @@ You can create a dedicated Events post type, add event dates to post types you a
 
 If you tick any existing types, one more switch appears: **Use the event template for events in existing post types**. When on, dated posts in those types use the Single Event template instead of their usual one. It's off by default so existing posts keep their look.
 
-### Importing from another plugin
-
-If the wizard finds events from The Events Calendar, Event Espresso, or Events Manager on your site, this step starts with a notice such as "Moving from Event Espresso?". It says how many events it found. With the [Feriae Migrate](/Feriae/migrate/) add-on active, an **Import from …** link opens its importer; without it, the notice links to **About Feriae Migrate**, and you can set Feriae up now and move the events later. See [Moving from The Events Calendar](/Feriae/docs/migrate/the-events-calendar/) and [Moving from Event Espresso](/Feriae/docs/migrate/event-espresso/).
-
 ## Step 2: Where should the calendar appear?
 
 Choose a **Calendar location**:

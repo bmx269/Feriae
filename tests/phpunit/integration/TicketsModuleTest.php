@@ -142,19 +142,80 @@ final class TicketsModuleTest extends TestCase {
 		$this->assertSame( Order::COMPLETED, ( new Orders() )->get( $result->order->id )->status );
 	}
 
-	public function test_cancelled_return_releases_the_hold(): void {
+	/**
+	 * A Stripe order mid-payment, as placed from this browser.
+	 */
+	private function stripe_pending_order( int $quantity = 2 ) {
 		update_option( AbstractGateway::OPTION, array( 'stripe' => array( 'enabled' => true, 'secret_key' => 'sk_test_x' ) ) );
 		Gateways::reset();
 		$mock = static fn( $pre, $args, $url ) => str_contains( $url, 'stripe.com' ) ? array( 'response' => array( 'code' => 200 ), 'headers' => array(), 'body' => wp_json_encode( array( 'id' => 'cs_c', 'url' => 'https://checkout.stripe.com/x' ) ) ) : $pre;
 		add_filter( 'pre_http_request', $mock, 10, 3 );
-		$adult  = $this->type( 'adult' );
-		$result = ( new Checkout() )->place( $this->event, array( 'name' => 'Ada', 'email' => 'ada@example.com', 'tickets' => array( $adult->id => 2 ), 'gateway' => 'stripe', 'ts' => Guard::sign_timestamp( time() - 10 ) ) );
+		$result = ( new Checkout() )->place( $this->event, array( 'name' => 'Ada', 'email' => 'ada@example.com', 'tickets' => array( $this->type( 'adult' )->id => $quantity ), 'gateway' => 'stripe', 'ts' => Guard::sign_timestamp( time() - 10 ) ) );
 		remove_filter( 'pre_http_request', $mock, 10 );
+		return $result;
+	}
 
+	private function cancel_return( string $uuid ): \WP_REST_Response {
 		$return = new \WP_REST_Request( 'GET', '/feriae/v1/orders/return' );
-		$return->set_query_params( array( 'feriae_order' => $result->order->uuid, 'feriae_checkout' => 'cancel' ) );
-		$this->assertStringContainsString( 'feriae_checkout=cancelled', rest_do_request( $return )->get_headers()['Location'] );
+		$return->set_query_params( array( 'feriae_order' => $uuid, 'feriae_checkout' => 'cancel' ) );
+		return rest_do_request( $return );
+	}
+
+	public function test_cancelled_return_releases_the_hold(): void {
+		$result = $this->stripe_pending_order();
+		$_COOKIE[ 'feriae_order_' . $result->order->uuid ] = $result->token; // The buyer's browser.
+
+		$response = $this->cancel_return( $result->order->uuid );
+		unset( $_COOKIE[ 'feriae_order_' . $result->order->uuid ] );
+
+		$this->assertStringContainsString( 'feriae_checkout=cancelled', $response->get_headers()['Location'] );
 		$this->assertSame( 0, $this->type( 'adult' )->sold );
+		$this->assertSame( Order::CANCELLED, ( new Orders() )->get( $result->order->id )->status );
+	}
+
+	public function test_forged_cancel_return_does_not_release_someone_elses_order(): void {
+		$result = $this->stripe_pending_order();
+
+		$this->cancel_return( $result->order->uuid ); // No order cookie.
+		$_COOKIE[ 'feriae_order_' . $result->order->uuid ] = str_repeat( 'a', 48 ); // Wrong token.
+		$response = $this->cancel_return( $result->order->uuid );
+		unset( $_COOKIE[ 'feriae_order_' . $result->order->uuid ] );
+
+		$this->assertSame( Order::PENDING, ( new Orders() )->get( $result->order->id )->status, 'Still held for the buyer.' );
+		$this->assertSame( 2, $this->type( 'adult' )->sold );
+		$this->assertStringNotContainsString( 'feriae_order_token', $response->get_headers()['Location'] );
+	}
+
+	public function test_responses_carrying_the_order_token_are_not_cached(): void {
+		$result = $this->stripe_pending_order( 1 );
+		$_COOKIE[ 'feriae_order_' . $result->order->uuid ] = $result->token;
+		$return = new \WP_REST_Request( 'GET', '/feriae/v1/orders/return' );
+		$return->set_query_params( array( 'feriae_order' => $result->order->uuid, 'feriae_checkout' => 'success' ) );
+		$headers = rest_do_request( $return )->get_headers();
+		unset( $_COOKIE[ 'feriae_order_' . $result->order->uuid ] );
+
+		$this->assertStringContainsString( 'feriae_order_token=' . $result->token, $headers['Location'] );
+		$this->assertStringContainsString( 'no-store', $headers['Cache-Control'] );
+		$this->assertStringContainsString( 'private', $headers['Cache-Control'] );
+
+		$place = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$this->event}/orders" );
+		$place->set_body_params( array( 'name' => 'Ada', 'email' => 'ada@example.com', 'tickets' => array( $this->type( 'child' )->id => 1 ), 'ts' => Guard::sign_timestamp( time() - 10 ) ) );
+		$placed = rest_do_request( $place );
+		$this->assertStringContainsString( 'feriae_order_token=', $placed->get_data()['redirect'] );
+		$this->assertStringContainsString( 'no-store', $placed->get_headers()['Cache-Control'] );
+	}
+
+	public function test_a_stale_form_timestamp_gets_a_fresh_one(): void {
+		$place = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$this->event}/orders" );
+		$place->set_body_params( array( 'name' => 'Ada', 'email' => 'ada@example.com', 'tickets' => array( $this->type( 'child' )->id => 1 ), 'ts' => Guard::sign_timestamp( time() - Guard::MAX_AGE - 60 ) ) );
+		$stale = rest_do_request( $place );
+
+		$this->assertSame( 422, $stale->get_status() );
+		$this->assertSame( 'stale', $stale->get_data()['code'] );
+		$this->assertTrue( Guard::verify_timestamp( $stale->get_data()['ts'] ), 'The fresh timestamp is accepted straight away.' );
+
+		$place->set_param( 'ts', $stale->get_data()['ts'] );
+		$this->assertSame( 200, rest_do_request( $place )->get_status() );
 	}
 
 	public function test_gateway_settings_never_return_secrets(): void {

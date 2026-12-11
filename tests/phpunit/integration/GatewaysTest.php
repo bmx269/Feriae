@@ -280,9 +280,102 @@ final class GatewaysTest extends TestCase {
 		$this->assertSame( 200, $this->paypal_webhook( $approved )->get_status() );
 		$this->assertSame( Order::COMPLETED, $this->order( $result )->status, 'Captured even though the buyer never came back.' );
 
-		$this->paypal_webhook( array( 'event_type' => 'PAYMENT.CAPTURE.REFUNDED', 'resource' => array( 'id' => 'CAP-1' ) ) );
+		$this->paypal_webhook( $this->paypal_refund( '50.00' ) );
 		$this->assertSame( Order::REFUNDED, $this->order( $result )->status );
 		unset( $GLOBALS['feriae_test_uuid'] );
+	}
+
+	/**
+	 * A PAYMENT.CAPTURE.REFUNDED event as PayPal sends it: the resource is the
+	 * refund, with its own id, and links up to the capture.
+	 */
+	private function paypal_refund( string $refunded_total, string $capture = 'CAP-1' ): array {
+		return array(
+			'event_type' => 'PAYMENT.CAPTURE.REFUNDED',
+			'resource'   => array(
+				'id'                       => 'REF-9',
+				'status'                   => 'COMPLETED',
+				'amount'                   => array( 'currency_code' => 'USD', 'value' => '10.00' ),
+				'seller_payable_breakdown' => array( 'total_refunded_amount' => array( 'currency_code' => 'USD', 'value' => $refunded_total ) ),
+				'links'                    => array(
+					array( 'rel' => 'self', 'href' => 'https://api.sandbox.paypal.com/v2/payments/refunds/REF-9', 'method' => 'GET' ),
+					array( 'rel' => 'up', 'href' => "https://api.sandbox.paypal.com/v2/payments/captures/{$capture}", 'method' => 'GET' ),
+				),
+			),
+		);
+	}
+
+	public function test_paypal_dashboard_refunds_match_the_order_by_capture(): void {
+		$this->paypal_routes();
+		$result = $this->place( 'paypal' );
+		( new Checkout() )->complete( $this->order( $result ), 'CAP-1' );
+
+		$this->paypal_webhook( $this->paypal_refund( '50.00', 'CAP-OTHER' ) );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status, 'Another capture\'s refund.' );
+
+		$this->paypal_webhook( $this->paypal_refund( '10.00' ) );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status, 'A partial refund keeps the tickets.' );
+
+		$this->assertSame( 200, $this->paypal_webhook( $this->paypal_refund( '50.00' ) )->get_status() );
+		$this->assertSame( Order::REFUNDED, $this->order( $result )->status, 'Refunded in full, found by the capture id, not the refund id.' );
+		$this->assertSame( 0, ( new TicketTypes() )->get( $this->type )->sold );
+	}
+
+	private function verify_calls(): int {
+		return count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], 'verify-webhook-signature' ) ) );
+	}
+
+	public function test_paypal_webhook_prechecks_run_before_calling_paypal(): void {
+		$this->paypal_routes();
+		$approved = array( 'event_type' => 'CHECKOUT.ORDER.APPROVED', 'resource' => array( 'id' => 'PP-1' ) );
+
+		$bare = new \WP_REST_Request( 'POST', '/feriae/v1/gateways/paypal/webhook' );
+		$bare->set_body( wp_json_encode( $approved ) );
+		$this->assertSame( 400, Gateways::get( 'paypal' )->handle_webhook( $bare )->get_status(), 'No PayPal transmission headers.' );
+
+		$this->assertSame( 200, $this->paypal_webhook( array( 'event_type' => 'BILLING.PLAN.CREATED', 'resource' => array() ) )->get_status(), 'Events we ignore are acknowledged.' );
+
+		$huge = $approved + array( 'padding' => str_repeat( 'x', 200000 ) );
+		$this->assertSame( 413, $this->paypal_webhook( $huge )->get_status() );
+
+		$this->assertSame( 0, $this->verify_calls(), 'None of those reached PayPal.' );
+	}
+
+	public function test_paypal_webhook_verification_is_rate_limited_per_ip(): void {
+		$this->paypal_routes();
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.77';
+		$approved               = array( 'event_type' => 'CHECKOUT.ORDER.APPROVED', 'resource' => array( 'id' => 'PP-NONE' ) );
+		$statuses               = array();
+		for ( $i = 0; $i < 61; $i++ ) {
+			$statuses[] = $this->paypal_webhook( $approved, 'forged' )->get_status();
+		}
+		$this->assertSame( 400, $statuses[59] );
+		$this->assertSame( 429, $statuses[60] );
+		$this->assertSame( 60, $this->verify_calls() );
+
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.78';
+		$this->assertSame( 400, $this->paypal_webhook( $approved, 'forged' )->get_status(), 'Another IP has its own limit.' );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
+
+	public function test_a_payment_for_an_order_that_expired_meanwhile_is_still_recorded(): void {
+		$this->paypal_routes();
+		$result = $this->place( 'paypal' );
+		( new Checkout() )->release( $this->order( $result ), Order::EXPIRED );
+		$this->assertSame( 0, ( new TicketTypes() )->get( $this->type )->sold );
+
+		$capture = array(
+			'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+			'resource'   => array(
+				'id'                 => 'CAP-1',
+				'custom_id'          => $result->order->uuid,
+				'amount'             => array( 'currency_code' => 'USD', 'value' => '50.00' ),
+				'supplementary_data' => array( 'related_ids' => array( 'order_id' => 'PP-1' ) ),
+			),
+		);
+		$this->assertSame( 200, $this->paypal_webhook( $capture )->get_status() );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status );
+		$this->assertSame( 2, ( new TicketTypes() )->get( $this->type )->sold, 'Seats taken back.' );
 	}
 
 	public function test_paypal_refund_calls_the_captures_api(): void {

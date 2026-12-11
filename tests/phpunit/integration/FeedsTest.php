@@ -28,6 +28,9 @@ final class FeedsTest extends TestCase {
 	/** @var array<int, array<string, mixed>> Requests made. */
 	private array $requests = array();
 
+	/** Addresses containing this make the request throw, as a bug deep in one sync would. */
+	private string $throw_for = '';
+
 	public function set_up(): void {
 		parent::set_up();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -48,6 +51,9 @@ final class FeedsTest extends TestCase {
 	 */
 	public function respond( $pre, array $args, string $url ): array {
 		$this->requests[] = $args + array( 'url' => $url );
+		if ( '' !== $this->throw_for && str_contains( $url, $this->throw_for ) ) {
+			throw new \RuntimeException( 'Something broke.' );
+		}
 		$etag             = '"' . md5( $this->body ) . '"';
 		$unchanged        = ( $args['headers']['If-None-Match'] ?? '' ) === $etag;
 		return array(
@@ -389,5 +395,110 @@ final class FeedsTest extends TestCase {
 		$this->assertSame( 0, Feed::get( $manual->id() )->next(), 'Manual feeds sync only when asked.' );
 		\Feriae\Modules\Feeds\Module::run();
 		$this->assertCount( 2, $this->requests, 'Nothing is due.' );
+	}
+
+	public function test_one_failing_feed_does_not_stop_the_others(): void {
+		$day             = self::day( 2 );
+		$this->body      = self::calendar( array( "UID:ok\r\nDTSTART:{$day}T150000Z\r\nSUMMARY:Fine" ) );
+		$this->throw_for = 'broken.example';
+		$broken          = $this->feed( array( 'url' => 'https://broken.example/a.ics', 'name' => 'A broken', 'frequency' => 'hourly' ) );
+		$fine            = $this->feed( array( 'name' => 'B fine', 'frequency' => 'hourly' ) );
+
+		\Feriae\Modules\Feeds\Module::run();
+
+		$this->assertCount( 1, Importer::event_ids( $fine->id() ), 'The calendar after the broken one still synced.' );
+		$report = Feed::get( $broken->id() )->last();
+		$this->assertFalse( $report['ok'] );
+		$this->assertStringContainsString( 'Something broke.', $report['message'], 'The failure is shown on the calendar.' );
+		$this->assertEqualsWithDelta( time() + HOUR_IN_SECONDS, Feed::get( $broken->id() )->next(), 5, 'Tried again next hour, not on every run.' );
+		$this->assertFalse( Feed::get( $broken->id() )->is_due() );
+	}
+
+	public function test_a_huge_repeat_count_is_capped_on_import(): void {
+		// Long past, so the importer checks whether every date has ended; COUNT+1 overflowed to a float.
+		$ics    = self::calendar( array( "UID:many\r\nDTSTART:20200101T100000Z\r\nDTEND:20200101T110000Z\r\nRRULE:FREQ=YEARLY;COUNT=9223372036854775807\r\nSUMMARY:Many" ) );
+		$report = ( new Importer( 0, Feed::default_post_type(), 'publish', 0, get_current_user_id() ) )->import( ( new Parser() )->parse( $ics ), false );
+
+		$this->assertSame( 1, $report['created'] );
+		$meta = get_post_meta( Importer::event_ids( 0 )[0], Recurrence::META_KEY, true );
+		$this->assertSame( 'FREQ=YEARLY;COUNT=5000', $meta['rrule'] );
+	}
+
+	public function test_events_starting_before_1900_are_left_out_unless_they_repeat_into_it(): void {
+		$day    = self::day( 2 );
+		$ics    = self::calendar(
+			array(
+				"UID:ancient\r\nDTSTART:00010102T120000Z\r\nDTEND:00010102T130000Z\r\nSUMMARY:Ancient",
+				"UID:ancient-repeat\r\nDTSTART:00010102T120000Z\r\nRRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29\r\nSUMMARY:Ancient repeat",
+				"UID:ended\r\nDTSTART;VALUE=DATE:16040512\r\nRRULE:FREQ=YEARLY;COUNT=5\r\nSUMMARY:Ended",
+				"UID:now\r\nDTSTART:{$day}T150000Z\r\nSUMMARY:Now",
+			)
+		);
+		$parser = new Parser();
+		$items  = $parser->parse( $ics );
+		$this->assertSame( array( 'Now' ), array_map( static fn( $item ) => $item->summary, $items ) );
+		$this->assertSame( 3, $parser->skipped, 'Single dates, and repeats that stop long ago or can\'t be followed to today.' );
+
+		( new Importer( 0, Feed::default_post_type(), 'publish', 0, get_current_user_id() ) )->import( $items, false );
+		$starts = array_map( static fn( int $id ) => (string) get_post_meta( $id, '_feriae_start', true ), Importer::event_ids( 0 ) );
+		$this->assertCount( 1, $starts );
+		$this->assertStringStartsWith( self::day( 2, 'Y' ), $starts[0], 'No year-1 start is stored.' );
+	}
+
+	public function test_birthdays_from_1604_keep_repeating(): void {
+		// Apple and Google write birthdays without a year as starting in 1604.
+		$this->body = self::calendar(
+			array(
+				"UID:pat-birthday\r\nDTSTART;VALUE=DATE:16040512\r\nDTEND;VALUE=DATE:16040513\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Pat’s birthday",
+				"UID:sam-birthday\r\nDTSTART;VALUE=DATE:16041231\r\nRRULE:FREQ=YEARLY;COUNT=1000\r\nSUMMARY:Sam’s birthday",
+				"UID:year-one\r\nDTSTART;VALUE=DATE:00010101\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:New year",
+			)
+		);
+		$feed       = $this->feed();
+		$time       = microtime( true );
+		$report     = $feed->sync();
+		$this->assertLessThan( 10.0, microtime( true ) - $time, 'Bounded work, however old the start.' );
+		$this->assertSame( 3, $report['created'] );
+
+		$posts = $this->imported( $feed );
+		$today = new DateTimeImmutable( 'today', new DateTimeZone( 'America/Toronto' ) );
+		$this_year = $today->format( 'Y' );
+
+		$pat   = $posts['Pat’s birthday']->ID;
+		$start = (string) get_post_meta( $pat, '_feriae_start', true );
+		$may12 = $this_year . '-05-12' <= $today->format( 'Y-m-d' ) ? $this_year : (string) ( (int) $this_year - 1 );
+		$this->assertSame( $may12 . '-05-12 00:00:00', $start, 'Starts on its latest birthday, not in 1604.' );
+		$this->assertSame( $may12 . '-05-12 00:00:00', (string) get_post_meta( $pat, '_feriae_end', true ) );
+		$this->assertSame( 'FREQ=YEARLY', get_post_meta( $pat, Recurrence::META_KEY, true )['rrule'] );
+		$dates = array_map( static fn( $row ) => substr( $row->start_local, 0, 10 ), $this->rows( $pat ) );
+		$this->assertContains( ( (int) $may12 + 1 ) . '-05-12', $dates, 'Next year’s birthday is on the calendar.' );
+
+		// COUNT carries on from where it had got to: 1604 to the latest Dec 31 is that many dates.
+		$sam      = $posts['Sam’s birthday']->ID;
+		$sam_year = (int) substr( (string) get_post_meta( $sam, '_feriae_start', true ), 0, 4 );
+		$this->assertSame( $this_year . '-12-31' <= $today->format( 'Y-m-d' ) ? (int) $this_year : (int) $this_year - 1, $sam_year );
+		$this->assertSame( 'FREQ=YEARLY;COUNT=' . ( 1000 - ( $sam_year - 1604 ) ), get_post_meta( $sam, Recurrence::META_KEY, true )['rrule'] );
+
+		$this->assertStringStartsNotWith( '0001', (string) get_post_meta( $posts['New year']->ID, '_feriae_start', true ) );
+	}
+
+	public function test_long_parameter_lists_parse_in_linear_time(): void {
+		$day    = self::day( 3 );
+		$params = str_repeat( ';X-P=a', 100000 );
+		$ics    = self::calendar(
+			array(
+				"UID:p\r\nDTSTART;TZID=\"Europe/Paris\";X-NOTE=\"a;b:c\";VALUE=DATE-TIME:{$day}T090000\r\nSUMMARY{$params}:Many params\r\nLOCATION;ALTREP=\"https://example.org/a;b\";LANGUAGE=en:Hall",
+			)
+		);
+		$ics   = str_replace( "BEGIN:VCALENDAR\r\n", "BEGIN:VCALENDAR\r\nX-A" . str_repeat( ';', 200000 ) . ":v\r\n", $ics );
+		$time  = microtime( true );
+		$items = ( new Parser() )->parse( $ics );
+		$this->assertLessThan( 3.0, microtime( true ) - $time, 'The old lookahead split took about 8 s for 160,000 semicolons.' );
+
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'Many params', $items[0]->summary );
+		$this->assertSame( 'Europe/Paris', $items[0]->timezone(), 'Quoted semicolons and colons stay inside their parameter.' );
+		$this->assertSame( '09:00', $items[0]->start->format( 'H:i' ) );
+		$this->assertSame( 'Hall', $items[0]->location );
 	}
 }

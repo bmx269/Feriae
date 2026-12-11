@@ -1,0 +1,79 @@
+---
+title: Security
+description: How Feriae protects bookings, payments, private links, and password-protected events, and what the 0.2.0 security release changed.
+---
+
+An events plugin takes RSVPs, orders, and payments from people who aren't logged in. Its public forms, private links, and payment notifications are where attacks land, so that's where most of Feriae's safeguards are. This page lists them, then what the 0.2.0 security release fixed.
+
+## Public forms
+
+The RSVP, ticket, and waitlist forms work for visitors who aren't logged in, and with JavaScript off. A WordPress nonce would break on cached pages, so these forms don't use one. Each form has other protections instead:
+
+- **A honeypot field.** Bots that fill every field get a normal-looking reply, and nothing is saved.
+- **A signed timestamp.** Feriae refuses a form sent faster than a person could fill it in, or more than 14 days after the page was made. A stale form gets a fresh timestamp, so the next submit works. Sites with long page caches can change the limit with the `feriae/form_max_age` filter.
+- **Rate limits per address.** Each form allows a few attempts per address in a 10-minute window. RSVP and waitlist attempts count even when they save nothing. IPv6 addresses are grouped by /64, so rotating through one network's addresses doesn't help. Requests that arrive without an address share one limit instead of skipping it. Behind a proxy or CDN, the `feriae/client_ip` filter tells Feriae the visitor's real address.
+- **Replies that don't tell who's registered.** An email address that has already RSVPed or joined a waitlist gets the same reply as a new one. The person's change link goes to their inbox, not to the screen.
+
+None of these forms read the logged-in user. A link on another site can't make someone RSVP or buy tickets under their account.
+
+## Private links
+
+Change links, order links, passes, and waitlist offers each carry a random token of 192 bits. Feriae stores only a hash of the token, so a database leak doesn't hand out working links. Pages and redirects that show a token send `Cache-Control: no-store`, so proxies and browsers don't keep them.
+
+A link only does what its owner could do:
+
+- Cancelling an order from Stripe's or PayPal's return page needs the buyer's order cookie as well as the order number.
+- Once anyone in an RSVP has been checked in, its change link can't change or cancel it. The organizer handles changes at that point.
+- When staff cancel an RSVP, its change link stops working.
+
+## Seats and capacity
+
+Feriae claims seats with one conditional database update that checks what's left, not with "read, then write." Two people can't buy the last seat at once. An RSVP change claims its whole response first, so two changes sent through the same link can't both go through. A ticket type's per-order limit counts the whole order, however the request is written.
+
+## Payments
+
+Card details never reach your site. Buyers pay on Stripe's or PayPal's own page.
+
+- **Stripe notifications** must carry a valid signature for your webhook secret, compared in constant time.
+- **PayPal notifications** must pass PayPal's own signature check. Before calling PayPal, Feriae rejects oversized bodies, requests without PayPal's signature headers, and event types it doesn't use, and it rate-limits the rest.
+- **Late payments** are never lost. If a hold expires as the payment arrives, Feriae still records the payment and takes the seats back. If the event filled up meanwhile, it adds them anyway and flags the order for staff. If a payment can't be recorded at all, the webhook answers with an error so the provider tries again.
+- **Refunds** made in the Stripe or PayPal dashboard update the order. Only a full refund cancels the tickets.
+- **Order records** stay when an event is deleted, if money changed hands. Unpaid and cancelled orders are deleted with the event.
+
+API keys can be set as constants in `wp-config.php`, so they stay out of the database.
+
+## Password-protected events
+
+A password-protected event keeps its details out of every shared view: the calendar, the event popup, the REST API, iCal feeds, Google Calendar links, and block bindings. These show the title and date, not the description, venue, organizers, or sign-up links. Calendar pages are cached and shared between visitors, so it doesn't matter whether the first visitor knew the password. Visitors who enter the password see the full event page as usual.
+
+## Calendar import
+
+Feeds are fetched with `wp_safe_remote_get()`, which refuses private and local network addresses, and are size-limited. Imported text goes through `wp_kses_post()`. Shortcodes are escaped and block markup is removed, so a feed can't run code on your pages. Repeat rules are checked when they're read. A rule that can never match, a huge repeat count, or a very long line can't stall a sync, and one broken feed doesn't stop the others. Each sync checks that the feed's owner may still add events, and limits how many new venues one sync creates.
+
+## Staff tools
+
+Staff routes check `edit_post` on the event itself, not a site-wide capability. An author manages attendees and orders for their own events only. Attendee edits follow the same rules as the public forms: valid status changes only, seats kept consistent, and no cancelling a checked-in attendee without undoing the check-in first. Attendee exports neutralise spreadsheet formulas. Copying a date out of a series gives the copy the editor's own author and publishing rights.
+
+## Development
+
+- A PHPUnit suite of over 400 tests, including 67 security tests, and Playwright end-to-end tests with automated WCAG 2.2 AA checks.
+- Every GitHub Action is pinned to a commit, and workflows get read-only permissions unless a job needs more.
+- Output is escaped where it's printed, and queries pass user input through `$wpdb->prepare()`.
+
+## Hardening in 0.2.0
+
+Version 0.2.0 hardens the plugin, with 67 new security tests that run on every push. Among the changes:
+
+- A password-protected event keeps its excerpt, description, and sign-up links out of the shared calendar cache, the popup, and iCal.
+- An RSVP change claims the whole response first, so two changes sent at once can't hold extra seats. Checked-in responses can't be changed online.
+- The RSVP reply is the same for everyone, so it can't be used to check whether an email address has responded.
+- A ticket type's per-order limit counts every line for that type.
+- Only validated calendar views create cache entries.
+- Calendar import parses long lines in one pass, caps repeat counts, refuses repeat rules that can never match, and fails one feed at a time.
+- iCal parameter values are cleaned and quoted.
+
+The full list is in the 0.2.0 [changelog](https://github.com/bmx269/Feriae/blob/main/readme.txt).
+
+## Reporting a vulnerability
+
+Report security problems privately through GitHub. On the [repository](https://github.com/bmx269/Feriae), open the **Security** tab and choose **Report a vulnerability**. The [security policy](https://github.com/bmx269/Feriae/blob/main/SECURITY.md) explains what to include and what's in scope.

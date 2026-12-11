@@ -20,6 +20,8 @@ import themed from '../assets/screenshots/screenshot-12.png';
 import appearance from '../assets/screenshots/screenshot-14.png';
 import tecLight from '../assets/performance/tec-light.svg';
 import tecDark from '../assets/performance/tec-dark.svg';
+import affinityBridge from '../assets/affinity-bridge.svg?raw';
+import { siteNav } from '../data/nav';
 
 const base = import.meta.env.BASE_URL;
 const docs = `${ base }docs/getting-started/installation/`;
@@ -28,7 +30,7 @@ const demo =
 const github = 'https://github.com/bmx269/Feriae';
 const title = 'Feriae: open-source events for WordPress';
 const description =
-	'Calendar, RSVP, and tickets for WordPress in one free, open-source plugin. Moving from The Events Calendar, Event Espresso, or Events Manager? Feriae Migrate converts your site and keeps your links.';
+	'Calendar, RSVP, and tickets for WordPress in one free, open-source plugin, with every events feature included and no platform fees.';
 const social = new URL( `${ base }social.png`, Astro.site ).href;
 
 const included = [
@@ -44,6 +46,17 @@ const included = [
 	[ 'Series', 'Group events under a series page, with series passes.' ],
 	[ 'Cancelled and postponed', 'Mark an event or one date, with a note. Bookings close and listings say so.' ],
 	[ 'Privacy tools', "Attendee data in WordPress's personal data export and erase." ],
+];
+
+const safeguards = [
+	[ 'Forms that work on cached pages', 'No nonce to go stale. A honeypot, a signed timestamp, and rate limits per address stop bots instead.' ],
+	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens. Only a hash is stored, and no proxy caches the page.' ],
+	[ "No telling who's registered", 'Someone who already RSVPed gets the same reply as a newcomer. Their link goes to their inbox.' ],
+	[ 'No overselling', "Seats are claimed in one conditional database update, so two buyers can't both get the last seat." ],
+	[ 'Payments that add up', 'Stripe and PayPal notifications are verified first. A late payment is still recorded, and paid orders outlive a deleted event.' ],
+	[ 'Protected events stay protected', 'A password-protected event keeps its details out of the calendar, popup, REST API, iCal, and block bindings.' ],
+	[ 'Safe calendar import', 'No private network addresses, no shortcodes or blocks from a feed, and one broken feed never stops the rest.' ],
+	[ 'Staff see their own events', "Attendee and order tools check edit rights on each event, and staff edits follow the same booking rules." ],
 ];
 ---
 
@@ -83,10 +96,12 @@ const included = [
 					<span>Feriae</span>
 				</a>
 				<nav aria-label="Main">
-					<a href="#features">Features</a>
-					<a href="#performance">Performance</a>
-					<a href={ docs }>Docs</a>
-					<a href={ github }>GitHub</a>
+					{ siteNav.map( ( { label, href, icon } ) => (
+						<a href={ href }>
+							<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ icon } />
+							{ label }
+						</a>
+					) ) }
 				</nav>
 			</div>
 		</header>
@@ -214,17 +229,17 @@ const included = [
 			<section class="feature feature--flip">
 				<div class="wrap feature__inner">
 					<div class="feature__copy">
-						<h2>Move over and keep your links</h2>
+						<h2>Set up in three questions</h2>
 						<p>
-							Feriae Migrate, our paid add-on, converts a site running The Events Calendar (with or
-							without Pro, version 6 or older), Event Espresso, or Events Manager. Events, venues, tickets, orders,
-							attendees, and answers convert in place, so existing URLs keep working.
+							After you activate Feriae, a setup wizard asks where events live, where the calendar
+							appears, and which features you want. Every answer can be changed later under
+							Events → Settings.
 						</p>
 						<p>
-							Check the result, and undo it if something looks wrong. The same import runs from
-							WP-CLI for large sites. Buying it funds the free plugin.
+							Modules you leave off don't load, so they add no menus, editor panels, or front-end
+							output.
 						</p>
-						<a class="more" href={ `${ base }migrate/` }>About Feriae Migrate</a>
+						<a class="more" href={ `${ base }docs/getting-started/setup-wizard/` }>The setup wizard</a>
 					</div>
 					<Image
 						class="shot"
@@ -262,8 +277,8 @@ const included = [
 					<h2>Every events feature is in the free plugin</h2>
 					<p class="lede">
 						Features that other events plugins sell as add-ons are modules here, and you switch them
-						on under Events → Settings → Modules. The only paid product is Feriae Migrate, for moving
-						an existing site over, and it pays for Feriae's development.
+						on under Events → Settings → Modules. Nothing is locked, and there are no platform fees on
+						tickets.
 					</p>
 					<ul class="grid">
 						{ included.map( ( [ name, text ] ) => (
@@ -299,6 +314,26 @@ const included = [
 				</div>
 			</section>
 
+			<section id="security" class="included">
+				<div class="wrap">
+					<h2>Built for strangers on the internet</h2>
+					<p class="lede">
+						An events site takes bookings and payments from people who never log in. Feriae treats
+						every public form, private link, and payment notification as untrusted, and checks it
+						before anything changes. Version 0.2.0 hardens the plugin, with 67 new security tests.
+					</p>
+					<ul class="grid">
+						{ safeguards.map( ( [ name, text ] ) => (
+							<li>
+								<h3>{ name }</h3>
+								<p>{ text }</p>
+							</li>
+						) ) }
+					</ul>
+					<p><a class="more" href={ `${ base }security/` }>How Feriae handles security</a></p>
+				</div>
+			</section>
+
 			<section class="devs">
 				<div class="wrap devs__inner">
 					<div>
@@ -330,6 +365,19 @@ foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occ
 				</div>
 			</section>
 
+			<section class="backer" aria-labelledby="supporters">
+				<div class="wrap">
+					<h2 id="supporters">Generous supporters</h2>
+					<ul class="backer__list">
+						<li>
+							<a class="backer__logo" href="https://affinitybridge.com/" aria-label="Affinity Bridge">
+								<Fragment set:html={ affinityBridge } />
+							</a>
+						</li>
+					</ul>
+				</div>
+			</section>
+
 			<section class="cta">
 				<div class="wrap">
 					<h2>See it with your own events</h2>
@@ -348,7 +396,8 @@ foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occ
 				<nav aria-label="Footer">
 					<a href={ docs }>Docs</a>
 					<a href={ github }>GitHub</a>
-					<a href={ `${ github }/issues` }>Report an issue</a>
+					<a href={ `${ base }docs/support/` }>Support and contributing</a>
+					<a href={ `${ github }/issues/new` }>Report a bug</a>
 				</nav>
 			</div>
 		</footer>

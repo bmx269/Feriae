@@ -103,8 +103,8 @@ final class Stripe extends AbstractGateway {
 			case 'checkout.session.completed':
 			case 'checkout.session.async_payment_succeeded':
 				$order = $orders->by_gateway_ref( $this->id(), (string) ( $object['id'] ?? '' ) );
-				if ( $order && 'paid' === ( $object['payment_status'] ?? '' ) && $this->matches( $object, $order ) ) {
-					$checkout->complete( $order, (string) ( $object['payment_intent'] ?? '' ) );
+				if ( $order && 'paid' === ( $object['payment_status'] ?? '' ) && $this->matches( $object, $order ) && ! $checkout->record_payment( $order, (string) ( $object['payment_intent'] ?? '' ) ) ) {
+					return new \WP_REST_Response( array( 'ok' => false ), 500 ); // Not recorded: let Stripe retry.
 				}
 				break;
 			case 'checkout.session.expired':
@@ -200,7 +200,7 @@ final class Stripe extends AbstractGateway {
 			return null;
 		}
 		$table = \Feriae\Attendance\Schema::orders();
-		$id    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE gateway = 'stripe' AND gateway_txn = %s", $intent ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$id    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE gateway = 'stripe' AND gateway_txn = %s", $table, $intent ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $id ? ( new Orders() )->get( (int) $id ) : null;
 	}
 

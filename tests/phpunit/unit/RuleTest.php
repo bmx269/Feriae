@@ -146,7 +146,48 @@ final class RuleTest extends TestCase {
 	}
 
 	public function test_impossible_rule_terminates(): void {
-		$this->assertSame( array(), $this->dates( 'FREQ=MONTHLY;BYMONTH=2;BYMONTHDAY=30', '2026-01-01 09:00:00', '2030-01-01' ) );
+		$this->assertSame( array(), $this->dates( 'FREQ=YEARLY;BYDAY=MO;BYSETPOS=300', '2026-01-01 09:00:00', '2030-01-01' ) );
+	}
+
+	public function test_a_rule_that_never_matches_stops_soon_from_any_start(): void {
+		// No day has a second date in its set. Walking every day from year 1 took seconds.
+		$zone  = new DateTimeZone( 'UTC' );
+		$time  = microtime( true );
+		$dates = Rule::parse( 'FREQ=DAILY;BYSETPOS=2' )->starts( new DateTimeImmutable( '0001-01-01 12:00:00', $zone ), new DateTimeImmutable( '2030-01-01', $zone ) );
+		$this->assertSame( array(), $dates );
+		$this->assertLessThan( 2.0, microtime( true ) - $time, 'Stops after a bounded run of empty periods.' );
+	}
+
+	public function test_expansion_from_a_far_past_start_does_bounded_work(): void {
+		// A valid but sparse rule emits too few dates to reach the cap; the walk still stops.
+		$dates = $this->dates( 'FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29', '0001-01-01 12:00:00', '2030-01-01', 'UTC' );
+		$this->assertNotEmpty( $dates );
+		$this->assertSame( '0004-02-29', $dates[0] );
+		$this->assertLessThan( '0200', substr( (string) end( $dates ), 0, 4 ), 'About 137 years of days at most, not two millennia.' );
+
+		$dates = $this->dates( 'FREQ=YEARLY;BYDAY=MO;BYSETPOS=53', '0001-01-01 12:00:00', '2030-01-01', 'UTC' );
+		$this->assertNotEmpty( $dates );
+		$this->assertLessThan( '0200', substr( (string) end( $dates ), 0, 4 ) );
+
+		// Recent series are unaffected.
+		$this->assertCount( 3, $this->dates( 'FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29', '2020-01-01 09:00:00', '2030-01-01' ) );
+	}
+
+	public function test_a_yearly_rule_from_1604_reaches_today(): void {
+		// Birthday calendars start yearless birthdays in 1604.
+		$zone  = new DateTimeZone( 'America/Toronto' );
+		$dates = Rule::parse( 'FREQ=YEARLY' )->starts( new DateTimeImmutable( '1604-05-12 00:00:00', $zone ), new DateTimeImmutable( 'today +2 years', $zone ) );
+		$years = array_map( static fn( DateTimeImmutable $d ) => (int) $d->format( 'Y' ), $dates );
+		$this->assertSame( 1604, $years[0] );
+		$this->assertContains( (int) gmdate( 'Y' ), $years, 'This year’s date is reached within the caps.' );
+		$this->assertContains( (int) gmdate( 'Y' ) + 1, $years );
+	}
+
+	public function test_count_is_capped(): void {
+		$this->assertSame( Rule::MAX_COUNT, Rule::parse( 'FREQ=DAILY;COUNT=9223372036854775807' )->count );
+		$this->assertSame( Rule::MAX_COUNT, Rule::parse( 'FREQ=DAILY;COUNT=99999999999999999999999' )->count );
+		$this->assertSame( 'FREQ=DAILY;COUNT=' . Rule::MAX_COUNT, (string) Rule::parse( 'FREQ=DAILY;COUNT=9223372036854775807' ) );
+		$this->assertSame( 12, Rule::parse( 'FREQ=DAILY;COUNT=12' )->count );
 	}
 
 	public function test_round_trips_to_a_canonical_string(): void {
@@ -176,6 +217,9 @@ final class RuleTest extends TestCase {
 			'monthday zero'        => array( 'FREQ=MONTHLY;BYMONTHDAY=0' ),
 			'malformed until'      => array( 'FREQ=DAILY;UNTIL=2027-01-01' ),
 			'malformed part'       => array( 'FREQ=DAILY;COUNT' ),
+			'february 30th'        => array( 'FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30' ),
+			'31st of short months' => array( 'FREQ=YEARLY;BYMONTH=4,6,9,11;BYMONTHDAY=31,-31' ),
+			'huge interval'        => array( 'FREQ=DAILY;INTERVAL=9223372036854775807' ),
 		);
 	}
 }

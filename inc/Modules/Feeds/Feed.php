@@ -119,13 +119,17 @@ final class Feed {
 			update_post_meta( $this->id(), self::URL_KEY, self::seal( $url ) );
 			delete_post_meta( $this->id(), self::CACHE ); // A new address: fetch it in full.
 		}
+		$post = array();
 		if ( isset( $data['name'] ) ) {
-			wp_update_post(
-				array(
-					'ID'         => $this->id(),
-					'post_title' => self::name_from( (string) $data['name'], $this->url() ),
-				)
-			);
+			$post['post_title'] = self::name_from( (string) $data['name'], $this->url() );
+		}
+		// An owner who left or lost the right to add events: whoever saves it takes it over.
+		$user = get_current_user_id();
+		if ( $user && $user !== $this->author() && '' !== Importer::author_problem( $this->author(), $this->post_type() ) ) {
+			$post['post_author'] = $user;
+		}
+		if ( $post ) {
+			wp_update_post( array( 'ID' => $this->id() ) + $post );
 		}
 		update_post_meta( $this->id(), self::OPTIONS, self::options( $data + $this->options_meta() ) );
 		$frequency = $this->frequency();
@@ -220,6 +224,10 @@ final class Feed {
 		}
 		try {
 			$result = $this->fetch_and_import( $budget );
+		} catch ( \Throwable $e ) {
+			// One calendar's bad data must not stop the others syncing or leave this one due forever.
+			/* translators: %s: error message */
+			$result = Importer::failure( sprintf( __( 'The calendar couldn’t be imported: %s', 'feriae' ), $e->getMessage() ) );
 		} finally {
 			$this->unlock();
 		}
@@ -246,6 +254,11 @@ final class Feed {
 	 * @return array<string, mixed>
 	 */
 	private function fetch_and_import( int $budget ): array {
+		// Scheduled syncs run without a user: write only as an author who still may.
+		$problem = Importer::author_problem( $this->author(), $this->post_type() );
+		if ( '' !== $problem ) {
+			return Importer::failure( $problem );
+		}
 		$url = $this->url();
 		if ( '' === $url ) {
 			return Importer::failure( __( 'The calendar’s address can’t be read, because the site’s security keys changed. Edit the calendar and enter its address again.', 'feriae' ) );

@@ -36,9 +36,32 @@ final class CalendarCacheTest extends TestCase {
 		$this->new_request();
 	}
 
+	private ?string $request_uri = null;
+
 	public function tear_down(): void {
 		unset( $_GET['feriae_s'] );
+		if ( null !== $this->request_uri ) {
+			foreach ( array_keys( $_GET ) as $key ) {
+				unset( $_GET[ $key ] );
+			}
+			$_SERVER['REQUEST_URI'] = $this->request_uri;
+		}
 		parent::tear_down();
+	}
+
+	/**
+	 * Makes this request one for a path with these query args.
+	 *
+	 * @param array<string, string> $args Query args.
+	 */
+	private function request( string $path, array $args ): void {
+		$this->request_uri ??= (string) ( $_SERVER['REQUEST_URI'] ?? '' );
+		foreach ( array_keys( $_GET ) as $key ) {
+			unset( $_GET[ $key ] );
+		}
+		$_GET                   = $args;
+		$_SERVER['REQUEST_URI'] = $path . ( $args ? '?' . http_build_query( $args ) : '' );
+		$this->new_request();
 	}
 
 	/**
@@ -213,6 +236,45 @@ final class CalendarCacheTest extends TestCase {
 	public function test_searches_are_not_stored(): void {
 		$_GET['feriae_s'] = 'pottery';
 		$this->render( 'list' );
+
+		$this->assertSame( array(), $this->entries() );
+	}
+
+	public function test_other_query_args_share_one_entry(): void {
+		foreach ( array( '1', '2', '3' ) as $n ) {
+			$this->request( '/calendar/', array( 'utm_x' => $n ) );
+			$html = $this->render( 'month' );
+			$this->assertStringContainsString( "/calendar/?utm_x={$n}&#038;feriae_month=", $html, 'Links keep the request\'s own args.' );
+		}
+		$this->only_entry();
+
+		$this->request( '/elsewhere/', array( 'lang' => 'fr' ) );
+		$html = $this->render( 'month' );
+		$this->only_entry();
+		$this->assertStringContainsString( 'href="/elsewhere/?lang=fr&#038;feriae_month=', $html, 'A stored calendar gets this request\'s address.' );
+		$this->assertStringNotContainsString( 'utm_x', $html );
+		$this->assertStringNotContainsString( '__feriae_calendar_base__', $html );
+	}
+
+	public function test_calendar_args_are_keyed_on_what_they_mean(): void {
+		$variants = array(
+			array( 'feriae_month' => 'junk' ),
+			array( 'feriae_month' => 'nope', 'feriae_page' => '1' ),
+			array( 'feriae_month' => 'x', 'feriae_page' => '01', 'feriae_cat' => 'no-such-category', 'feriae_dow' => '0,1,2,3,4,5,6' ),
+		);
+		foreach ( $variants as $args ) {
+			$this->request( '/calendar/', $args );
+			$html = $this->render( 'month' );
+			$this->assertStringNotContainsString( 'junk', $html );
+		}
+		$this->only_entry();
+	}
+
+	public function test_list_pages_past_the_end_are_not_stored(): void {
+		$this->request( '/calendar/', array( 'feriae_page' => '999' ) );
+		$this->render( 'list' );
+		$this->request( '/calendar/', array( 'feriae_page' => '7' ) );
+		$this->render( 'month' );
 
 		$this->assertSame( array(), $this->entries() );
 	}

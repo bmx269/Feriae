@@ -1,48 +1,128 @@
-=== Feriae – Events Calendar, RSVP & Tickets ===
-Contributors: affinitybridge
+=== Feriae ===
+Contributors: bmx269
 Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Fast, open-source events: Calendar, with RSVP and Tickets as modules. Add events to a dedicated post type or the ones you already use.
+Open-source events for WordPress. The calendar is the core; RSVP, tickets, recurring events, and calendar import are free modules you switch on.
 
 == Description ==
 
-Feriae adds events, venues, organizers, and calendar views to WordPress. Calendar is the core; RSVP, Tickets, and more are modules you switch on.
+Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free.
 
-* Use a dedicated Events post type, add event dates to existing post types, or both.
-* Month, week, day, and list views that work without JavaScript and become an agenda list on phones. Multi-day events show as one bar across their days.
-* An event popup like a calendar app's: choose what it shows and in what order (date, place, organizer, cost, description, registration, RSVP, and ticket links), with text or icon labels. It shows the same details calendar apps get from the iCal feed.
-* Appearance settings with a live preview: colors, borders and grid lines, corner shapes, text sizes, the popup's look, and the filter bar's contents and style. Anything left alone follows your theme.
-* Category colours with a legend, in the grid and the list.
-* Recurring events: daily, weekly, monthly, or yearly, with skipped and extra dates.
-* Free RSVP and tickets: capacity limits, guests, waitlists, pay at the door, Stripe, or PayPal, with no platform fees.
-* Edit events in the block editor or the classic editor, with the same event fields in both.
-* iCal feeds and "Add to Google Calendar" links, with each event's description, organizer, and sign-up links.
-* Calendar import: keep events in sync with Google Calendar, Outlook, Apple Calendar, or any iCal feed, or import an .ics file once.
-* Coming from The Events Calendar, Event Espresso, or Events Manager? The setup wizard shows what it found. Feriae Migrate, a separate paid add-on, converts those events, venues, tickets, orders, and attendees in place, keeping their links.
-* Site Editor templates for block themes and fallbacks for classic themes.
-* Tested for WCAG 2.2 AA (automated checks on every view, the popup, and the settings).
-* REST API, Abilities API, Block Bindings, and hooks for developers.
+**[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and you're logged in as an administrator, so you can try the editor and the setup wizard too.
 
-Built for sites with thousands of events: listings run indexed queries against a dedicated table and load everything they show in a fixed number of queries.
+* **Website and docs:** [bmx269.github.io/Feriae](https://bmx269.github.io/Feriae/)
+* **Source code:** [github.com/bmx269/Feriae](https://github.com/bmx269/Feriae)
+* **Security:** [how Feriae protects bookings and payments](https://bmx269.github.io/Feriae/security/)
+
+= Getting started =
+
+1. **Install and activate.** See Installation.
+2. **Run the setup wizard.** It opens after activation. Choose where events live: a dedicated Events post type, post types you already have, or both. Existing posts are never changed.
+3. **Switch on modules.** Under **Events → Settings → Modules**, turn on RSVP, Tickets, Series, or Calendar import. Modules that are off don't load.
+4. **Add an event.** Set its dates, venue, and organizers in the editor sidebar, then add the Calendar block to a page, or use the events archive.
+
+= Features =
+
+* **Events on any post type:** a dedicated Events post type, dates on post types you already have, or both
+* **Calendar views:** month, week, day, and list, with multi-day bars, filters by category, attribute, and day of the week, and search. Views are server-rendered links that work without JavaScript; the Interactivity API upgrades them to in-place navigation
+* **Event popup:** choose what it shows and in what order, with text or icon labels. It shows exactly what calendar apps get from the iCal feed
+* **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, the popup, the list style, and the filter bar, with a live preview. Anything left alone follows your theme
+* **Recurring events:** daily to yearly rules (iCal RRULE), skipped and extra dates, and editing one date or the rest of a series. Cancel or postpone one date or the whole event
+* **Calendar import:** Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync with no API keys. One-off `.ics` files too
+* **RSVP and tickets:** capacity, guests, waitlists, attendee questions with consent boxes, per-date places, passes with QR codes, and door check-in. Pay at the door, with Stripe, or with PayPal, and no platform fees
+* **Your choice of editor:** the block editor (fields in the sidebar) or the classic editor (the same fields in a box)
+* **Fast at library scale:** with 5,000 events a month view costs 2 more queries than a plain page
+* **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens
+* **Open APIs:** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills
+
+= Performance =
+
+We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae, with medians of 15 requests and page caching off. Against The Events Calendar Pro, Feriae ran 26% fewer queries, used 23% less database time, and 30% less memory across six pages. On a home page with no events, The Events Calendar added 43 queries; Feriae added none. Full numbers and method: [Performance](https://bmx269.github.io/Feriae/performance/).
 
 = About the name =
 
-Feriae (pronounced FAIR-ee-eye) is Latin for the days the Romans set aside for festivals and public gatherings. It's also the root of the English word "fair."
+Feriae is pronounced **FAIR-ee-eye**.
+
+In ancient Rome, *feriae* were the days set aside for festivals and public gatherings, when ordinary business paused and people came together. The word is the root of the English "fair" and the Spanish *feria*. A plugin for publishing the days your community gathers seemed a fitting place for it.
+
+= Security =
+
+Feriae takes bookings and payments from people who aren't logged in, so its public forms and private links get the most care:
+
+* Private links for RSVP changes, orders, passes, and waitlist offers use 192-bit random tokens. Only a hash of each token is stored.
+* Public forms have a honeypot, a signed timestamp, and per-address rate limits. Their replies don't reveal whether an email address has already registered.
+* Seats are claimed in a single conditional database update, so two requests at once can't oversell an event or hold the same seats twice.
+* Stripe and PayPal notifications are verified before they change an order. A payment that arrives after its hold expired is still recorded, and flagged for staff if the event filled up meanwhile.
+* A password-protected event stays protected in the calendar, the popup, the REST API, iCal feeds, and block bindings.
+* Imported calendar feeds can't run shortcodes or add blocks, can't reach private network addresses, and have a size limit.
+
+Version 0.2.0 hardens the plugin, with 67 new security tests. Details: https://bmx269.github.io/Feriae/security/. To report a vulnerability, follow SECURITY.md in the source repository.
+
+= Source code =
+
+The plugin ships compiled JavaScript and CSS in its build folder. The source, build tools (@wordpress/scripts), and tests are at https://github.com/bmx269/Feriae. Run `npm install` and `npm run build` to rebuild.
 
 == External services ==
 
+Feriae connects to outside services only for features you switch on.
+
+= Calendar import =
+
 The Calendar import module (off until you switch it on) downloads the iCal addresses you add under Events → Calendar import, such as a Google Calendar, Outlook, or Apple Calendar address, on the schedule you choose. Each request goes only to the address you entered and sends nothing about your site or visitors beyond a standard user agent (plugin version and site address). What those services do with requests is covered by their own terms, for example Google's (https://policies.google.com/terms, https://policies.google.com/privacy) and Microsoft's (https://www.microsoft.com/servicesagreement, https://privacy.microsoft.com/privacystatement).
+
+= Stripe =
+
+If you enable the Stripe payment method in the Tickets module, the plugin connects to the Stripe API (api.stripe.com) when a buyer checks out, to confirm the payment when the buyer returns, and when staff refund an order. It sends the buyer's email address, the event and ticket type names, prices and quantities, the currency, the order's ID, and the addresses on your site to return to. Stripe also sends payment notifications to your site. Stripe's terms: https://stripe.com/legal/ssa. Privacy policy: https://stripe.com/privacy.
+
+= PayPal =
+
+If you enable the PayPal payment method in the Tickets module, the plugin connects to the PayPal API (api-m.paypal.com, or api-m.sandbox.paypal.com in test mode) when a buyer checks out, to capture or refund a payment, and to verify each payment notification PayPal sends to your site. It sends the ticket type names, prices and quantities, the currency, your site's name, the order's ID, and the addresses on your site to return to. PayPal's user agreement: https://www.paypal.com/legalhub/useragreement-full. Privacy statement: https://www.paypal.com/myaccount/privacy/privacyPrevNav.
+
+= Links to Google Calendar and OpenStreetMap =
+
+Event pages and the popup link to Google Calendar ("Add to Google Calendar") and, for a venue's address, to OpenStreetMap. The plugin sends nothing to either service. A visitor who follows one of these links sends that service the event details or address in the link. Google's terms are linked above. OpenStreetMap's: https://osmfoundation.org/wiki/Terms_of_Use and https://osmfoundation.org/wiki/Privacy_Policy.
 
 == Installation ==
 
-1. Install and activate the plugin.
-2. Follow the setup wizard to choose where events live and where the calendar appears.
+1. In **Plugins → Add New Plugin**, search for "Feriae" and install it, or upload the zip under **Plugins → Add New Plugin → Upload Plugin**.
+2. Activate the plugin from the **Plugins** screen.
+3. Follow **Getting started** above. You can change every wizard answer later under **Events → Settings**, and run the wizard again from there.
+
+== Frequently Asked Questions ==
+
+= Is everything free? =
+
+Yes. The calendar, RSVP, tickets, waitlists, recurring events, series, and calendar import are all in this plugin, under the GPL, with no locked features.
+
+= Does Feriae take a fee on ticket sales? =
+
+No. Buyers pay through your own Stripe or PayPal account, or at the door. Stripe and PayPal charge their usual fees; Feriae adds none.
+
+= Will it work with my theme? =
+
+Feriae works with block themes and classic themes. Its blocks follow your theme.json colours and fonts, block themes get templates you can edit in the Site Editor, and classic themes get a PHP template you can override at `your-theme/feriae/archive.php`.
+
+= Can I add events to post types I already have? =
+
+Yes. In the setup wizard or under **Events → Settings**, choose existing post types such as Posts or Pages. A post becomes an event only once you give it a start date, so existing posts are never changed.
+
+= Does the calendar need JavaScript? =
+
+No. Calendar views are ordinary links rendered on the server, so they work without JavaScript and on cached pages. With JavaScript, moving between months happens in place.
+
+= What happens to my events if I delete the plugin? =
+
+Nothing, unless you first turn on **Delete all event data when the plugin is deleted** under **Events → Settings**. Deleting the plugin to reinstall it never loses events. With that setting on, events, venues, organizers, categories, and settings are removed; on existing post types only the event fields go, and the posts stay.
+
+= How do I report a security issue? =
+
+Please report it privately through the **Security** tab of the GitHub repository (https://github.com/bmx269/Feriae/security), not in the support forum. See SECURITY.md in the repository for what to include.
 
 == Screenshots ==
 
@@ -65,5 +145,40 @@ The Calendar import module (off until you switch it on) downloads the iCal addre
 
 == Changelog ==
 
+= 0.2.0 =
+Security release. It hardens bookings, payments, and calendar import, with 67 new security tests, and changes how some forms reply.
+
+Fixed:
+
+* Password-protected events no longer leak their excerpt, description, sign-up links, venue, or organizers through the cached calendar, the popup, the REST API, iCal feeds, Google Calendar links, or block bindings.
+* Two changes made at once through one RSVP link can no longer hold extra seats.
+* An RSVP change link can no longer rebuild a response that has been checked in, or reopen one that staff cancelled.
+* RSVP and waitlist replies no longer reveal whether an email address has already responded, and those attempts count toward the rate limit.
+* A ticket type's per-order maximum can't be bypassed with repeated ticket IDs.
+* Arbitrary query strings no longer create new calendar cache entries.
+* Calendar feeds: a rule that can never match, a huge repeat count, or a very long line no longer stalls or aborts the import. One broken feed no longer stops the others.
+* iCal output strips line breaks from organizer names.
+
+Hardening:
+
+* Cancelling an order from the payment provider's return page needs the buyer's own order cookie.
+* A payment that arrives as its hold expires is always recorded. Webhooks get an error if a payment couldn't be recorded, so Stripe or PayPal retry.
+* PayPal refunds made in the PayPal dashboard now match their order. Partial refunds no longer cancel tickets.
+* PayPal notifications are checked and rate-limited before the plugin calls PayPal to verify them.
+* Responses that carry a private order link are never cached.
+* Forms older than 14 days are refused and given a fresh timestamp (filter: feriae/form_max_age). Rate limits group IPv6 addresses by /64 and no longer skip requests without an address.
+* Permanently deleting an event keeps its paid, refunded, and in-progress orders as financial records.
+* Staff edits to attendees follow the same status and check-in rules as everyone else.
+* Waitlists stop taking sign-ups and making offers once sales or RSVPs close. Erasing a person's data releases seats held for their waitlist offer.
+* Copying a date out of a series gives the copy the editor's own author and publishing rights, and no feed data.
+* Imported feed descriptions can't run shortcodes or add blocks. Feed syncs re-check that the feed's owner may still add events, and limit how many venues one sync creates.
+* Event dates must fall between 1900 and 2200. Saved question sets have size limits. The Abilities API checks venue IDs.
+* Calendar search terms are encoded properly in links.
+
 = 0.1.0 =
 * Initial development release.
+
+== Upgrade Notice ==
+
+= 0.2.0 =
+Security release. Fixes leaks of password-protected event details, an RSVP seat race, and several other issues. Update as soon as you can.

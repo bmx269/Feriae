@@ -40,8 +40,7 @@ final class Waitlist {
 
 	private function find_by( string $column, string|int $value ): ?WaitlistEntry {
 		global $wpdb;
-		$table = Schema::waitlist();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$column} = %s LIMIT 1", (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE %i = %s LIMIT 1', Schema::waitlist(), $column, (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? WaitlistEntry::from_row( $row ) : null;
 	}
 
@@ -50,9 +49,8 @@ final class Waitlist {
 	 */
 	public function active_for_email( int $ticket_type_id, string $email ): ?WaitlistEntry {
 		global $wpdb;
-		$table = Schema::waitlist();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE ticket_type_id = %d AND email = %s AND status IN ('waiting','offered') ORDER BY id LIMIT 1", $ticket_type_id, $email ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE ticket_type_id = %d AND email = %s AND status IN ('waiting','offered') ORDER BY id LIMIT 1", Schema::waitlist(), $ticket_type_id, $email ) );
 		return $row ? WaitlistEntry::from_row( $row ) : null;
 	}
 
@@ -63,9 +61,8 @@ final class Waitlist {
 	 */
 	public function queue( int $ticket_type_id, int $limit = 100 ): array {
 		global $wpdb;
-		$table = Schema::waitlist();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE ticket_type_id = %d AND status = 'waiting' ORDER BY id LIMIT %d", $ticket_type_id, $limit ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE ticket_type_id = %d AND status = 'waiting' ORDER BY id LIMIT %d", Schema::waitlist(), $ticket_type_id, $limit ) );
 		return array_map( array( WaitlistEntry::class, 'from_row' ), $rows );
 	}
 
@@ -74,9 +71,8 @@ final class Waitlist {
 	 */
 	public function position( WaitlistEntry $entry ): int {
 		global $wpdb;
-		$table = Schema::waitlist();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE ticket_type_id = %d AND status = 'waiting' AND id < %d", $entry->ticket_type_id, $entry->id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE ticket_type_id = %d AND status = 'waiting' AND id < %d", Schema::waitlist(), $entry->ticket_type_id, $entry->id ) );
 	}
 
 	/**
@@ -90,17 +86,15 @@ final class Waitlist {
 		if ( '' === $ip_hash ) {
 			return 0;
 		}
-		$table = Schema::waitlist();
 		$since = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE ip_hash = %s AND created_utc >= %s", $ip_hash, $since ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ip_hash = %s AND created_utc >= %s', Schema::waitlist(), $ip_hash, $since ) );
 	}
 
 	public function waiting_count( int $ticket_type_id ): int {
 		global $wpdb;
-		$table = Schema::waitlist();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(quantity), 0) FROM {$table} WHERE ticket_type_id = %d AND status = 'waiting'", $ticket_type_id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(quantity), 0) FROM %i WHERE ticket_type_id = %d AND status = 'waiting'", Schema::waitlist(), $ticket_type_id ) );
 	}
 
 	/**
@@ -117,14 +111,23 @@ final class Waitlist {
 		if ( WaitlistEntry::WAITING !== $to && WaitlistEntry::OFFERED !== $to ) {
 			$extra += array( 'people' => null );
 		}
-		$table = Schema::waitlist();
-		$sets  = array( $wpdb->prepare( 'status = %s', $to ), $wpdb->prepare( 'updated_utc = %s', gmdate( 'Y-m-d H:i:s' ) ) );
-		foreach ( $extra as $column => $value ) {
-			$sets[] = null === $value ? $wpdb->prepare( '%i = NULL', $column ) : $wpdb->prepare( '%i = %s', $column, (string) $value );
+		if ( ! $from ) {
+			return false; // No status to move from; nothing can match.
 		}
-		$in = implode( ', ', array_fill( 0, count( $from ), '%s' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET " . implode( ', ', $sets ) . " WHERE id = %d AND status IN ({$in})", $id, ...$from ) );
+		// One prepare for the whole statement: SET is built from placeholders only
+		// ($sets holds no values), and the values follow in placeholder order.
+		$sets   = array( 'status = %s', 'updated_utc = %s' );
+		$values = array( Schema::waitlist(), $to, gmdate( 'Y-m-d H:i:s' ) );
+		foreach ( $extra as $column => $value ) {
+			$sets[]   = null === $value ? '%i = NULL' : '%i = %s';
+			$values[] = $column;
+			if ( null !== $value ) {
+				$values[] = (string) $value;
+			}
+		}
+		$values = array_merge( $values, array( $id ), $from );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sets is placeholders only; values are in $values.
+		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (' . implode( ', ', array_fill( 0, count( $from ), '%s' ) ) . ')', $values ) );
 	}
 
 	/**
@@ -132,9 +135,8 @@ final class Waitlist {
 	 */
 	public function expired_offer_ids( int $limit = 100 ): array {
 		global $wpdb;
-		$table = Schema::waitlist();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE status = 'offered' AND offer_expires_utc < %s ORDER BY offer_expires_utc LIMIT %d", gmdate( 'Y-m-d H:i:s' ), $limit ) ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM %i WHERE status = 'offered' AND offer_expires_utc < %s ORDER BY offer_expires_utc LIMIT %d", Schema::waitlist(), gmdate( 'Y-m-d H:i:s' ), $limit ) ) );
 	}
 
 	/**
@@ -146,23 +148,28 @@ final class Waitlist {
 	public function query( array $args ): array {
 		global $wpdb;
 		$args  = wp_parse_args( $args, array( 'event_id' => 0, 'status' => '', 'search' => '', 'per_page' => 50, 'page' => 1 ) );
-		$table = Schema::waitlist();
-		$where = array( '1=1' );
+		// WHERE holds placeholders only; every value goes through prepare() below.
+		$where  = array( '1=1' );
+		$values = array( Schema::waitlist() );
 		if ( $args['event_id'] ) {
-			$where[] = $wpdb->prepare( 'event_id = %d', $args['event_id'] );
+			$where[]  = 'event_id = %d';
+			$values[] = $args['event_id'];
 		}
 		if ( $args['status'] ) {
-			$where[] = $wpdb->prepare( 'status = %s', $args['status'] );
+			$where[]  = 'status = %s';
+			$values[] = $args['status'];
 		}
 		if ( '' !== (string) $args['search'] ) {
-			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
-			$where[] = $wpdb->prepare( '(name LIKE %s OR email LIKE %s)', $like, $like );
+			$like     = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
+			$where[]  = '(name LIKE %s OR email LIKE %s)';
+			$values[] = $like;
+			$values[] = $like;
 		}
-		$sql   = "FROM {$table} WHERE " . implode( ' AND ', $where );
-		$limit = $wpdb->prepare( 'LIMIT %d OFFSET %d', max( 1, (int) $args['per_page'] ), max( 0, ( (int) $args['page'] - 1 ) * (int) $args['per_page'] ) );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$rows  = (array) $wpdb->get_results( "SELECT * {$sql} ORDER BY id ASC {$limit}" );
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) {$sql}" );
+		$sql   = 'FROM %i WHERE ' . implode( ' AND ', $where );
+		$paged = array( max( 1, (int) $args['per_page'] ), max( 0, ( (int) $args['page'] - 1 ) * (int) $args['per_page'] ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql holds placeholders only, matched by $values.
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * {$sql} ORDER BY id ASC LIMIT %d OFFSET %d", array_merge( $values, $paged ) ) );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$sql}", $values ) );
 		// phpcs:enable
 		return array(
 			'items' => array_map( array( WaitlistEntry::class, 'from_row' ), $rows ),

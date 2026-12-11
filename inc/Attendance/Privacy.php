@@ -205,6 +205,7 @@ final class Privacy {
 			'ip_hash'    => '',
 			'token_hash' => '',
 		);
+		self::leave_waitlists( $email );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery
 		$attendees = (int) $wpdb->update( Schema::attendees(), $anon + array( 'fields' => '{}', 'updated_utc' => $now ), array( 'email' => $email ) );
 		$orders    = (int) $wpdb->update( Schema::orders(), $anon + array( 'updated_utc' => $now ), array( 'email' => $email ) );
@@ -231,6 +232,25 @@ final class Privacy {
 		return $result;
 	}
 
+	/**
+	 * Takes an email's live waitlist entries off their lists the way leaving
+	 * does, before they're deleted: seats held for an offer go back (and on
+	 * to the next person in line), as when an offer expires or is declined.
+	 * Waiting entries leave first, so seats released by this email's offers
+	 * aren't offered to its other entries.
+	 */
+	private static function leave_waitlists( string $email ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows    = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s AND status IN (%s, %s) ORDER BY id', Schema::waitlist(), $email, WaitlistEntry::WAITING, WaitlistEntry::OFFERED ) );
+		$entries = array_map( array( WaitlistEntry::class, 'from_row' ), $rows );
+		usort( $entries, static fn( WaitlistEntry $a, WaitlistEntry $b ) => (int) ( WaitlistEntry::OFFERED === $a->status ) <=> (int) ( WaitlistEntry::OFFERED === $b->status ) );
+		$service = new WaitlistService();
+		foreach ( $entries as $entry ) {
+			$service->remove( $entry );
+		}
+	}
+
 	public static function policy(): void {
 		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
 			return;
@@ -238,7 +258,7 @@ final class Privacy {
 		wp_add_privacy_policy_content(
 			'Feriae',
 			'<p>' . esc_html__( 'When you RSVP, buy tickets, or join a waitlist for an event, we collect your name and email address, and the answers to any questions the event asks (for example a phone number or a consent). We use them to manage your place at the event and to email you about it. Payments are handled by the payment provider you choose; we don’t receive card details.', 'feriae' ) . '</p>'
-			. '<p>' . esc_html__( 'We keep this information with the event. When an event is deleted, its attendee information is deleted too. You can ask us for a copy of your information or to erase it.', 'feriae' ) . '</p>'
+			. '<p>' . esc_html__( 'We keep this information with the event. When an event is deleted, its attendee information is deleted too, except records of paid or refunded orders, which we keep as financial records. You can ask us for a copy of your information or to erase it.', 'feriae' ) . '</p>'
 		);
 	}
 
@@ -250,10 +270,10 @@ final class Privacy {
 	private static function rows( string $email, int $page ): array {
 		global $wpdb;
 		$offset = max( 0, ( $page - 1 ) * self::PAGE );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$attendees = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Schema::attendees() . ' WHERE email = %s ORDER BY id', $email ) );
-		$orders    = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Schema::orders() . ' WHERE email = %s ORDER BY id', $email ) );
-		$waitlist  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Schema::waitlist() . ' WHERE email = %s ORDER BY id', $email ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$attendees = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id', Schema::attendees(), $email ) );
+		$orders    = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id', Schema::orders(), $email ) );
+		$waitlist  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id', Schema::waitlist(), $email ) );
 		// phpcs:enable
 		foreach ( $attendees as $row ) {
 			$row->kind = 'attendee';

@@ -11,7 +11,8 @@ use Feriae\Attendance\Order;
 
 /**
  * confirmed: done, show tickets. redirect: send the buyer to the provider.
- * Errors: invalid, closed, full, rate_limited, payment_failed.
+ * Errors: invalid, stale (form timestamp too old), closed, full,
+ * rate_limited, payment_failed.
  */
 final class CheckoutResult {
 

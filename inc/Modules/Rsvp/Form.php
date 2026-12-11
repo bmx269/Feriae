@@ -76,7 +76,7 @@ final class Form {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$outcome = sanitize_key( wp_unslash( $_GET['feriae_rsvp'] ?? '' ) );
 		if ( $outcome ) {
-			$ok    = in_array( $outcome, array( 'going', 'not_going', 'exists', 'cancelled', 'waitlisted' ), true );
+			$ok    = in_array( $outcome, array( 'going', 'not_going', 'cancelled', 'waitlisted' ), true );
 			$html .= sprintf( '<p class="feriae-rsvp__notice%s" role="%s" tabindex="-1">%s</p>', $ok ? '' : ' is-error', $ok ? 'status' : 'alert', esc_html( self::outcome_text( $outcome ) ) );
 		}
 		$html .= '<p class="feriae-rsvp__notice feriae-rsvp__live" role="status" aria-live="polite" tabindex="-1" data-wp-text="context.message" data-wp-class--is-error="context.error" data-wp-bind--hidden="!context.message" hidden></p>';
@@ -281,15 +281,20 @@ final class Form {
 
 	public static function outcome_text( string $code ): string {
 		$messages = array(
-			'going'        => __( 'You’re going! We’ve emailed you a confirmation.', 'feriae' ),
-			'not_going'    => __( 'Thanks for letting us know you can’t make it.', 'feriae' ),
-			'exists'       => __( 'You’ve already responded. We’ve emailed you a link to change your RSVP.', 'feriae' ),
+			// The same for a new response and for an address that had already
+			// responded (whose owner is emailed their link), so the outcome
+			// doesn't tell anyone who has responded.
+			'going'        => __( 'Thanks for your RSVP! Check your email for the details.', 'feriae' ),
+			'not_going'    => __( 'Thanks for letting us know. Check your email for the details.', 'feriae' ),
 			'cancelled'    => __( 'Your RSVP has been cancelled.', 'feriae' ),
 			'waitlisted'   => __( 'You’re on the waitlist. We’ll confirm you automatically if a spot opens up.', 'feriae' ),
 			'full'         => __( 'Sorry, there aren’t enough spots left.', 'feriae' ),
 			'closed'       => __( 'RSVPs for this event are closed.', 'feriae' ),
 			'rate_limited' => __( 'Too many responses from your connection. Please try again later.', 'feriae' ),
-			'fields'       => __( 'Please fill in the details for everyone you’re RSVPing for.', 'feriae' ),
+			'stale'        => \Feriae\Attendance\Guard::stale_text(),
+			'fields'      => __( 'Please fill in the details for everyone you’re RSVPing for.', 'feriae' ),
+			'busy'         => __( 'Your RSVP is being updated. Please try again in a moment.', 'feriae' ),
+			'checked_in'   => __( 'You’ve already been checked in, so this RSVP can’t be changed online. Please contact the organizer.', 'feriae' ),
 		);
 		return $messages[ $code ] ?? __( 'Something went wrong. Please check the form and try again.', 'feriae' );
 	}

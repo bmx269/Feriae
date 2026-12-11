@@ -30,6 +30,32 @@ final class Rule {
 
 	private const FREQUENCIES = array( 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY' );
 
+	/** COUNT above this is lowered to it: no expansion returns more dates (see starts()). */
+	public const MAX_COUNT = 5000;
+
+	/** Largest INTERVAL accepted. */
+	public const MAX_INTERVAL = 1000;
+
+	/**
+	 * Work one expansion may do, in days looked at: a daily rule covers about
+	 * 137 years from its first date, and so does a yearly rule that picks weekdays.
+	 */
+	private const MAX_WORK = 50000;
+
+	/**
+	 * Periods in a row without a date after which a rule is taken to have no more:
+	 * over 40 years at INTERVAL=1, past real gaps such as February 29 on a Monday.
+	 */
+	private const MAX_EMPTY_PERIODS = array(
+		'DAILY'   => 15000,
+		'WEEKLY'  => 2200,
+		'MONTHLY' => 500,
+		'YEARLY'  => 100,
+	);
+
+	/** Days in each month in a leap year, for rejecting dates no year has. */
+	private const MONTH_LENGTHS = array( 1 => 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 );
+
 	/**
 	 * @param array<int, array{0: int, 1: string}> $byday      [ordinal (0 = every), day code].
 	 * @param int[]                                $bymonthday Days of the month; negative counts from the end.
@@ -63,7 +89,7 @@ final class Rule {
 				continue;
 			}
 			if ( ! str_contains( $pair, '=' ) ) {
-				throw new InvalidArgumentException( sprintf( 'Malformed part "%s".', $pair ) );
+				throw new InvalidArgumentException( sprintf( 'Malformed part "%s".', esc_html( $pair ) ) );
 			}
 			list( $name, $value ) = explode( '=', $pair, 2 );
 			$parts[ strtoupper( trim( $name ) ) ] = strtoupper( trim( $value ) );
@@ -71,7 +97,7 @@ final class Rule {
 
 		$unsupported = array_diff( array_keys( $parts ), array( 'FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'WKST' ) );
 		if ( $unsupported ) {
-			throw new InvalidArgumentException( sprintf( 'Unsupported rule parts: %s.', implode( ', ', $unsupported ) ) );
+			throw new InvalidArgumentException( sprintf( 'Unsupported rule parts: %s.', esc_html( implode( ', ', $unsupported ) ) ) );
 		}
 		if ( ! in_array( $parts['FREQ'] ?? '', self::FREQUENCIES, true ) ) {
 			throw new InvalidArgumentException( 'FREQ must be DAILY, WEEKLY, MONTHLY, or YEARLY.' );
@@ -81,7 +107,10 @@ final class Rule {
 		}
 
 		$interval = self::positive( $parts['INTERVAL'] ?? '1', 'INTERVAL' );
-		$count    = isset( $parts['COUNT'] ) ? self::positive( $parts['COUNT'], 'COUNT' ) : null;
+		if ( $interval > self::MAX_INTERVAL ) {
+			throw new InvalidArgumentException( sprintf( 'INTERVAL must be at most %d.', (int) self::MAX_INTERVAL ) );
+		}
+		$count = isset( $parts['COUNT'] ) ? min( self::positive( $parts['COUNT'], 'COUNT' ), self::MAX_COUNT ) : null;
 
 		$until = null;
 		if ( isset( $parts['UNTIL'] ) ) {
@@ -95,14 +124,14 @@ final class Rule {
 		if ( isset( $parts['BYDAY'] ) ) {
 			foreach ( explode( ',', $parts['BYDAY'] ) as $item ) {
 				if ( ! preg_match( '/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/', $item, $m ) ) {
-					throw new InvalidArgumentException( sprintf( 'Bad BYDAY value "%s".', $item ) );
+					throw new InvalidArgumentException( sprintf( 'Bad BYDAY value "%s".', esc_html( $item ) ) );
 				}
 				$n = (int) ( $m[1] ?? 0 );
 				if ( 0 !== $n && ! in_array( $parts['FREQ'], array( 'MONTHLY', 'YEARLY' ), true ) ) {
 					throw new InvalidArgumentException( 'Numbered BYDAY values need FREQ=MONTHLY or YEARLY.' );
 				}
 				if ( abs( $n ) > 53 ) {
-					throw new InvalidArgumentException( sprintf( 'Bad BYDAY value "%s".', $item ) );
+					throw new InvalidArgumentException( sprintf( 'Bad BYDAY value "%s".', esc_html( $item ) ) );
 				}
 				$byday[] = array( $n, $m[2] );
 			}
@@ -113,17 +142,41 @@ final class Rule {
 			throw new InvalidArgumentException( 'Bad WKST value.' );
 		}
 
+		$bymonthday = self::numbers( $parts['BYMONTHDAY'] ?? '', 'BYMONTHDAY', 1, 31, true );
+		$bymonth    = self::numbers( $parts['BYMONTH'] ?? '', 'BYMONTH', 1, 12, false );
+		if ( $bymonthday && $bymonth && ! self::has_day( $bymonth, $bymonthday ) ) {
+			throw new InvalidArgumentException( 'BYMONTHDAY names no day in the BYMONTH months, so the rule never repeats.' );
+		}
+
 		return new self(
 			$parts['FREQ'],
 			$interval,
 			$count,
 			$until,
 			$byday,
-			self::numbers( $parts['BYMONTHDAY'] ?? '', 'BYMONTHDAY', 1, 31, true ),
-			self::numbers( $parts['BYMONTH'] ?? '', 'BYMONTH', 1, 12, false ),
+			$bymonthday,
+			$bymonth,
 			self::numbers( $parts['BYSETPOS'] ?? '', 'BYSETPOS', 1, 366, true ),
 			$wkst
 		);
+	}
+
+	/**
+	 * Whether some month in $months, in some year, has one of $days (e.g. no
+	 * February has a 30th).
+	 *
+	 * @param int[] $months Months, 1-12.
+	 * @param int[] $days   Days of the month; negative counts from the end.
+	 */
+	private static function has_day( array $months, array $days ): bool {
+		foreach ( $months as $month ) {
+			foreach ( $days as $day ) {
+				if ( abs( $day ) <= self::MONTH_LENGTHS[ $month ] ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	public function __toString(): string {
@@ -158,6 +211,10 @@ final class Rule {
 	 * Expansion works on calendar dates and then applies the start's wall-clock
 	 * time in its timezone, so a 7pm event stays at 7pm across DST changes.
 	 *
+	 * The work is bounded whatever the start: expansion stops after MAX_WORK
+	 * days looked at, or after MAX_EMPTY_PERIODS periods in a row without a date
+	 * (a rule such as the 300th Monday of each year never matches).
+	 *
 	 * @param int $max Safety cap on the number of dates returned.
 	 * @return DateTimeImmutable[]
 	 */
@@ -168,15 +225,19 @@ final class Rule {
 		$until      = $this->until_in( $tz );
 		$end        = ( $until && $until < $limit ) ? $until : $limit;
 
-		$out     = array();
-		$emitted = 0;
-		// Bounded by $end: every period starts after the previous one, and an empty
-		// period (e.g. BYMONTHDAY=31 in a 30-day month) still advances.
-		for ( $k = 0; ; $k++ ) {
+		$out       = array();
+		$emitted   = 0;
+		$cost      = $this->period_cost();
+		$max_empty = self::MAX_EMPTY_PERIODS[ $this->freq ];
+		$empty     = 0;
+		// Every period starts after the previous one, so $end stops the loop for a
+		// recent start; the work and empty-period caps stop it for any other.
+		for ( $k = 0; ( $k + 1 ) * $cost <= self::MAX_WORK && $empty < $max_empty; $k++ ) {
 			$period = $this->period_start( $dtstart, $k );
 			if ( $period->format( 'Y-m-d' ) > $end->format( 'Y-m-d' ) ) {
 				break;
 			}
+			++$empty;
 			foreach ( $this->apply_setpos( $this->candidates( $period, $dtstart ) ) as $date ) {
 				if ( $date < $first_date ) {
 					continue;
@@ -186,6 +247,7 @@ final class Rule {
 					break 2;
 				}
 				$out[] = $start;
+				$empty = 0;
 				++$emitted;
 				if ( ( null !== $this->count && $emitted >= $this->count ) || $emitted >= $max ) {
 					break 2;
@@ -193,6 +255,25 @@ final class Rule {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Roughly how many days candidates() looks at for one period.
+	 */
+	private function period_cost(): int {
+		switch ( $this->freq ) {
+			case 'DAILY':
+				return 1;
+			case 'WEEKLY':
+				return 7;
+			case 'MONTHLY':
+				return $this->byday ? 31 : 1;
+			default:
+				if ( $this->byday ) {
+					return $this->bymonth ? 31 * count( $this->bymonth ) : 366;
+				}
+				return 12;
+		}
 	}
 
 	/**
@@ -447,7 +528,7 @@ final class Rule {
 
 	private static function positive( string $value, string $name ): int {
 		if ( ! ctype_digit( $value ) || (int) $value < 1 ) {
-			throw new InvalidArgumentException( sprintf( '%s must be a positive whole number.', $name ) );
+			throw new InvalidArgumentException( sprintf( '%s must be a positive whole number.', esc_html( $name ) ) );
 		}
 		return (int) $value;
 	}
@@ -462,11 +543,11 @@ final class Rule {
 		$out = array();
 		foreach ( explode( ',', $value ) as $item ) {
 			if ( ! preg_match( $signed ? '/^[+-]?\d+$/' : '/^\+?\d+$/', $item ) ) {
-				throw new InvalidArgumentException( sprintf( 'Bad %s value "%s".', $name, $item ) );
+				throw new InvalidArgumentException( sprintf( 'Bad %s value "%s".', esc_html( $name ), esc_html( $item ) ) );
 			}
 			$n = (int) $item;
 			if ( abs( $n ) < $min || abs( $n ) > $max ) {
-				throw new InvalidArgumentException( sprintf( '%s values must be between %d and %d.', $name, $min, $max ) );
+				throw new InvalidArgumentException( sprintf( '%s values must be between %d and %d.', esc_html( $name ), (int) $min, (int) $max ) );
 			}
 			$out[] = $n;
 		}

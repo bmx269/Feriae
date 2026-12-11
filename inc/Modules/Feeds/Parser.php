@@ -10,6 +10,8 @@ namespace Feriae\Modules\Feeds;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
+use Feriae\Modules\Recurrence\Rule;
+use InvalidArgumentException;
 
 /**
  * Reads the VEVENTs of an iCalendar document (Google Calendar, Outlook,
@@ -24,6 +26,16 @@ final class Parser {
 
 	/** Events read from one document at most. */
 	public const MAX_EVENTS = 5000;
+
+	/** Parameters read from one property at most; the rest are ignored. */
+	private const MAX_PARAMS = 50;
+
+	/**
+	 * Events that start before this year are left out, unless they repeat into
+	 * it: those start from their latest date instead (Apple and Google write
+	 * 1604 for birthdays with no year).
+	 */
+	private const MIN_YEAR = 1900;
 
 	/** Outlook writes Windows zone names; these are the common ones (intl covers the rest). */
 	private const WINDOWS_ZONES = array(
@@ -54,7 +66,7 @@ final class Parser {
 	/** Calendar name (X-WR-CALNAME), once parsed. */
 	public string $name = '';
 
-	/** VEVENTs left out: no usable start, or past MAX_EVENTS. */
+	/** VEVENTs left out: no usable start (none, or before MIN_YEAR and not repeating into it), or past MAX_EVENTS. */
 	public int $skipped = 0;
 
 	/** @var array<string, string> VTIMEZONE TZID => X-LIC-LOCATION. */
@@ -181,6 +193,15 @@ final class Parser {
 		}
 		$end = ( $end && $end >= $start ) ? $end : $start;
 
+		$rrule = trim( $first( 'RRULE' )[1] ?? '' );
+		if ( (int) $start->format( 'Y' ) < self::MIN_YEAR ) {
+			$rebased = self::rebase( $start, $end, $rrule );
+			if ( ! $rebased ) {
+				return null;
+			}
+			list( $start, $end, $rrule ) = $rebased;
+		}
+
 		$categories = array();
 		foreach ( $props['CATEGORIES'] ?? array() as $prop ) {
 			foreach ( preg_split( '/(?<!\\\\),/', $prop[1] ) as $category ) {
@@ -233,13 +254,47 @@ final class Parser {
 			categories: array_values( array_unique( $categories ) ),
 			status: strtoupper( trim( $first( 'STATUS' )[1] ?? '' ) ),
 			class: strtoupper( trim( $first( 'CLASS' )[1] ?? '' ) ) ?: 'PUBLIC',
-			rrule: trim( $first( 'RRULE' )[1] ?? '' ),
+			rrule: $rrule,
 			rdates: array_values( array_unique( $rdates ) ),
 			exdates: array_values( array_unique( $exdates ) ),
 			recurrence_id: $recurrence_id,
 			lat: $lat,
 			lng: $lng,
 		);
+	}
+
+	/**
+	 * A repeating event from before MIN_YEAR, moved to start on its latest date
+	 * up to today, with COUNT lowered by the dates skipped. The rule's dates
+	 * from there are the same, and the importer never stores a year-1 start or
+	 * expands centuries of past dates. Null when the event doesn't repeat, or
+	 * its dates don't reach MIN_YEAR within what Rule::starts() will expand.
+	 *
+	 * @return array{0: DateTimeImmutable, 1: DateTimeImmutable, 2: string}|null
+	 */
+	private static function rebase( DateTimeImmutable $start, DateTimeImmutable $end, string $rrule ): ?array {
+		if ( '' === $rrule ) {
+			return null;
+		}
+		try {
+			$rule = Rule::parse( $rrule );
+		} catch ( InvalidArgumentException ) {
+			return null;
+		}
+		$now   = new DateTimeImmutable( 'now', $start->getTimezone() );
+		$dates = $rule->starts( $start, $now, PHP_INT_MAX );
+		$last  = end( $dates );
+		if ( ! $last || (int) $last->format( 'Y' ) < self::MIN_YEAR ) {
+			return null;
+		}
+		if ( null !== $rule->count ) {
+			$rule = $rule->with( array( 'count' => max( 1, $rule->count - count( $dates ) + 1 ) ) );
+		}
+		// The walk is capped: if it stopped short of today, more dates follow the last one.
+		if ( count( $rule->starts( $last, $now, 2 ) ) > 1 ) {
+			return null;
+		}
+		return array( $last, $last->add( $start->diff( $end ) ), (string) $rule );
 	}
 
 	/**
@@ -307,25 +362,35 @@ final class Parser {
 
 	/**
 	 * Splits a content line into name, parameters, and value; colons and
-	 * semicolons inside quoted parameter values don't count.
+	 * semicolons inside quoted parameter values don't count. One pass over the
+	 * line, keeping at most MAX_PARAMS parameters.
 	 *
 	 * @return array{0: string, 1: array<string, string>, 2: string}|null
 	 */
 	private static function line( string $raw ): ?array {
 		$quoted = false;
 		$length = strlen( $raw );
-		for ( $i = 0; $i < $length; $i++ ) {
+		$parts  = array(); // The name, then each parameter.
+		$from   = 0;
+		for ( $i = strcspn( $raw, '";:' ); $i < $length; $i += 1 + strcspn( $raw, $quoted ? '"' : '";:', $i + 1 ) ) {
 			if ( '"' === $raw[ $i ] ) {
 				$quoted = ! $quoted;
-			} elseif ( ':' === $raw[ $i ] && ! $quoted ) {
+			} elseif ( ':' === $raw[ $i ] ) {
 				break;
+			} else {
+				if ( count( $parts ) <= self::MAX_PARAMS ) {
+					$parts[] = substr( $raw, $from, $i - $from );
+				}
+				$from = $i + 1;
 			}
 		}
 		if ( $i >= $length ) {
 			return null;
 		}
-		$parts = preg_split( '/;(?=(?:[^"]*"[^"]*")*[^"]*$)/', substr( $raw, 0, $i ) );
-		$name  = strtoupper( trim( (string) array_shift( $parts ) ) );
+		if ( count( $parts ) <= self::MAX_PARAMS ) {
+			$parts[] = substr( $raw, $from, $i - $from );
+		}
+		$name = strtoupper( trim( (string) array_shift( $parts ) ) );
 		if ( ! preg_match( '/^[A-Z0-9-]+$/', $name ) ) {
 			return null;
 		}

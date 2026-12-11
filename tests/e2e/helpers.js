@@ -70,4 +70,26 @@ async function newPost( page, postType ) {
 	await guide.waitFor( { state: 'hidden' } );
 }
 
-module.exports = { rest, day, newPost };
+/**
+ * Waits for running transitions and animations to finish, so an accessibility
+ * scan doesn't read text mid-fade (a popup opening, a list undimming after a
+ * reload) as low contrast. Looping animations, such as spinners, are skipped.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+async function settled( page ) {
+	await page.evaluate( () =>
+		Promise.all(
+			document
+				.getAnimations()
+				.filter(
+					( animation ) =>
+						animation.effect?.getComputedTiming().endTime !==
+						Infinity
+				)
+				.map( ( animation ) => animation.finished )
+		)
+	);
+}
+
+module.exports = { rest, day, newPost, settled };

@@ -86,6 +86,14 @@ store( 'feriae/rsvp', {
 				if ( result.count_text ) {
 					context.countText = result.count_text;
 				}
+				if ( result.ts ) {
+					// The page's form timestamp was too old (a long-cached
+					// page): use the fresh one on the next submit.
+					const stamp = form.querySelector( 'input[name="ts"]' );
+					if ( stamp ) {
+						stamp.value = result.ts;
+					}
+				}
 			} catch ( e ) {
 				context.message = context.fallbackError;
 				context.error = true;
