@@ -1,11 +1,13 @@
 <?php
 /**
  * Plugin Name:       Feriae
+ * Plugin URI:        https://bmx269.github.io/Feriae/
  * Description:       Open-source events for WordPress: Calendar, with RSVP, Tickets, and more as modules. Add events to a dedicated post type or the ones you already use.
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Version:           0.2.0
  * Author:            Affinity Bridge
+ * Author URI:        https://affinitybridge.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       feriae

@@ -24,7 +24,7 @@ Run Plugin Check on the unzipped `dist/feriae.zip`, not the repository, because 
 ## First submission
 
 1. Log in to WordPress.org with the account that will own the plugin, and turn on two-factor authentication. The directory requires it for committers.
-2. Make sure every name under `Contributors:` in `readme.txt` is a WordPress.org username. Today it lists `affinitybridge`.
+2. Make sure every name under `Contributors:` in `readme.txt` is a WordPress.org username. Today it lists `bmx269`, which exists. Add others as `Contributors: bmx269, name`.
 3. Upload `dist/feriae.zip` at https://wordpress.org/plugins/developers/add/. The slug comes from the plugin name. Ask for `feriae` in the form if it suggests something else.
 4. Wait for the review email and reply to it, not by submitting again. Reviewers check the [plugin guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/). Points they're likely to look at for Feriae:
    - **Third-party services.** Stripe, PayPal, and calendar feeds are disclosed under External services in `readme.txt`, with what's sent and when.

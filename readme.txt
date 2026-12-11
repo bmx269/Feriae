@@ -1,5 +1,5 @@
-=== Feriae – Events Calendar, RSVP & Tickets ===
-Contributors: affinitybridge
+=== Feriae ===
+Contributors: bmx269
 Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
 Tested up to: 7.2
@@ -74,8 +74,45 @@ Event pages and the popup link to Google Calendar ("Add to Google Calendar") and
 
 == Installation ==
 
-1. Install and activate the plugin.
-2. Follow the setup wizard to choose where events live and where the calendar appears.
+1. In **Plugins → Add New Plugin**, search for "Feriae" and install it, or upload the zip under **Plugins → Add New Plugin → Upload Plugin**.
+2. Activate the plugin. The setup wizard opens and asks where events live, where the calendar appears, and which modules you want.
+3. Add an event under **Events → Add New**, then view the events archive or add the Calendar block to a page.
+
+You can change every answer later under **Events → Settings**, and run the wizard again from there.
+
+== Frequently Asked Questions ==
+
+= Is everything free? =
+
+Yes. The calendar, RSVP, tickets, waitlists, recurring events, series, and calendar import are all in this plugin, under the GPL, with no locked features. The only paid product is Feriae Migrate, a separate add-on that converts sites from other events plugins.
+
+= Does Feriae take a fee on ticket sales? =
+
+No. Buyers pay through your own Stripe or PayPal account, or at the door. Stripe and PayPal charge their usual fees; Feriae adds none.
+
+= Will it work with my theme? =
+
+Feriae works with block themes and classic themes. Its blocks follow your theme.json colours and fonts, block themes get templates you can edit in the Site Editor, and classic themes get a PHP template you can override at `your-theme/feriae/archive.php`.
+
+= Can I add events to post types I already have? =
+
+Yes. In the setup wizard or under **Events → Settings**, choose existing post types such as Posts or Pages. A post becomes an event only once you give it a start date, so existing posts are never changed.
+
+= Does the calendar need JavaScript? =
+
+No. Calendar views are ordinary links rendered on the server, so they work without JavaScript and on cached pages. With JavaScript, moving between months happens in place.
+
+= I use The Events Calendar, Event Espresso, or Events Manager. Can I switch? =
+
+The setup wizard shows what it finds from those plugins. Feriae Migrate, a separate paid add-on, converts their events, venues, tickets, orders, and attendees in place, keeping their links, and can undo the conversion. Old links of imported events keep redirecting even after the add-on is removed.
+
+= What happens to my events if I delete the plugin? =
+
+Nothing, unless you first turn on **Delete all event data when the plugin is deleted** under **Events → Settings**. Deleting the plugin to reinstall it never loses events. With that setting on, events, venues, organizers, categories, and settings are removed; on existing post types only the event fields go, and the posts stay.
+
+= How do I report a security issue? =
+
+Please report it privately through the **Security** tab of the GitHub repository (https://github.com/bmx269/Feriae/security), not in the support forum. See SECURITY.md in the repository for what to include.
 
 == Screenshots ==
 
