@@ -41,7 +41,7 @@ const included = [
 	[ 'Tickets', 'Several types per event. Pay at the door, Stripe, or PayPal, with no platform fees.' ],
 	[ 'Waitlists', 'A full event takes names and confirms them when a place frees up.' ],
 	[ 'Attendee questions', 'Ten field types and consent boxes, per RSVP or ticket type, with answers in the CSV.' ],
-	[ 'Passes and check-in', 'A QR pass per person, and a door screen for phones, cameras, and handheld scanners.' ],
+	[ 'Passes and check-in', 'A guest list per date to tap people in, and a QR pass per person for phones, cameras, and handheld scanners.' ],
 	[ 'Calendar import', 'Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync. No API keys.' ],
 	[ 'Series', 'Group events under a series page, with series passes.' ],
 	[ 'Cancelled and postponed', 'Mark an event or one date, with a note. Bookings close and listings say so.' ],
@@ -214,7 +214,7 @@ const safeguards = [
 						</p>
 						<p>
 							When an event fills up it offers a waitlist and confirms people as places free up.
-							Everyone gets a pass with a QR code, and the check-in screen works on a phone.
+							At the door, staff tap people in from each date's guest list on a phone, or scan the QR code on their pass.
 						</p>
 						<a class="more" href={ `${ base }docs/registration/tickets-and-payments/` }>Tickets and payments</a>
 					</div>
