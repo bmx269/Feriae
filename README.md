@@ -62,6 +62,8 @@ The same calendar with and without these options, all set under **Events → Set
 | List view with each event **filled in its category colour** (or a coloured date tile, or a stripe) | **Appearance settings** beside a live preview of your calendar; changes show before you save |
 | ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
 | **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
+| ![A calendar block's Styles tab with its own accent and today colours](.wordpress-org/screenshot-17.png) | ![The check-in guest list for one date](.wordpress-org/screenshot-18.png) |
+| **One block, its own look**: each Calendar, Upcoming Events, and Event Details block has the Appearance options in its **Styles** tab | **Check-in**: pick a date, then tap people in from its guest list, parties together. A pass scan finds them faster |
 
 ## Performance
 
@@ -188,7 +190,7 @@ foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occ
 }
 ```
 
-The full list of hooks and APIs is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#extension-apis).
+The full list of hooks and APIs is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#extension-apis). For a complete add-on to copy, see [examples/feriae-online-events](examples/feriae-online-events/).
 
 ## Releasing
 

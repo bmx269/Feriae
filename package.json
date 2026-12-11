@@ -13,7 +13,7 @@
 		"lint:php": "composer lint",
 		"plugin-zip": "wp-scripts plugin-zip",
 		"playground": "wp-playground-cli server --blueprint=blueprint.json --mount=.:/wordpress/wp-content/plugins/feriae",
-		"make-pot": "wp i18n make-pot . languages/feriae.pot --exclude=node_modules,vendor,src,site",
+		"make-pot": "wp i18n make-pot . languages/feriae.pot --exclude=node_modules,vendor,src,site,examples",
 		"bench": "wp-playground-cli server --blueprint=dev/bench-blueprint.json --mount=.:/wordpress/wp-content/plugins/feriae",
 		"test:php": "vendor/bin/phpunit",
 		"test:e2e": "playwright test",

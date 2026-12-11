@@ -2,7 +2,7 @@
 title: REST API
 description: Feriae's feriae/v1 routes, their parameters, and who can call them.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Feriae registers its own routes under the `feriae/v1` namespace (so `/wp-json/feriae/v1/...`) and exposes its content types and meta through core's `/wp/v2/` routes. Authentication is WordPress's own: cookie auth with a `wp_rest` nonce from the admin and editor, or application passwords from outside. Some routes are listed under the module that registers them, and they exist only while that module is on.

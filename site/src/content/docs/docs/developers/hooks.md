@@ -38,6 +38,7 @@ add_action( 'feriae/modules_booted', function ( array $booted ) {
 | --- | --- | --- | --- |
 | `feriae/event_post_types` | filter | `string[] $types` | The post types that can hold event data. |
 | `feriae/meta_fields` | filter | `array $fields`, `string $post_type` | Meta registered on a plugin post type: meta key => `register_post_meta()` args. Add your own fields here to get REST exposure and sanitising. Series use the same filter for series meta. |
+| `feriae/editor/enqueue` | action | `string $editor`, `string $post_type` | Fires after Feriae's editor script loads, in the block editor (`'block'`) and the classic editor's Event details box (`'classic'`). Enqueue scripts that fill the [editor slots](/Feriae/docs/developers/abilities-and-bindings/#editor-slotfills) here. |
 
 ```php
 add_filter( 'feriae/meta_fields', function ( array $fields, string $post_type ) {
