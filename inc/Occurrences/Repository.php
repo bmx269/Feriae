@@ -109,11 +109,17 @@ final class Repository {
 			$rows  = $cached['rows'];
 			$total = $cached['total'];
 		} else {
-			list( $sql, $order, $limit, $per_page ) = $this->build_sql( $args, $post_types );
+			list( $sql, $values, $order, $per_page ) = $this->build_sql( $args, $post_types );
+			$limit = '';
+			$paged = array();
+			if ( $per_page > 0 ) {
+				$limit = ' LIMIT %d OFFSET %d';
+				$paged = array( $per_page, max( 0, ( (int) $args['page'] - 1 ) * $per_page ) );
+			}
 
-			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-			$rows  = (array) $wpdb->get_results( "SELECT o.* {$sql} ORDER BY o.start_utc {$order}, o.id {$order} {$limit}" );
-			$total = ( $per_page > 0 && $args['count'] ) ? (int) $wpdb->get_var( "SELECT COUNT(*) {$sql}" ) : count( $rows );
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql and $limit hold placeholders only, matched by $values and $paged; $order is ASC or DESC.
+			$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT o.* {$sql} ORDER BY o.start_utc {$order}, o.id {$order}{$limit}", array_merge( $values, $paged ) ) );
+			$total = ( $per_page > 0 && $args['count'] ) ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$sql}", $values ) ) : count( $rows );
 			// phpcs:enable
 
 			wp_cache_set(
@@ -141,19 +147,24 @@ final class Repository {
 	}
 
 	/**
+	 * The FROM/WHERE clause holds placeholders and fixed SQL only: every value,
+	 * table name included, is in the values list, in placeholder order, for
+	 * one $wpdb->prepare() by the caller.
+	 *
 	 * @param array<string, mixed> $args       Parsed arguments.
 	 * @param string[]             $post_types Post types.
-	 * @return array{0: string, 1: string, 2: string, 3: int} FROM/WHERE clause, order, limit, per page.
+	 * @return array{0: string, 1: array<int, int|string>, 2: string, 3: int} FROM/WHERE clause, its values, order (ASC or DESC), per page.
 	 */
 	private function build_sql( array $args, array $post_types ): array {
 		global $wpdb;
 
-		$table = Installer::occurrences_table();
-		$from  = "FROM {$table} o";
-		$where = array(
+		$from   = 'FROM %i o';
+		$joins  = array( Installer::occurrences_table() );
+		$where  = array(
 			"o.status = 'publish'",
-			"o.post_type IN ('" . implode( "','", array_map( 'esc_sql', $post_types ) ) . "')",
+			'o.post_type IN (' . self::placeholders( $post_types, '%s' ) . ')',
 		);
+		$values = array_values( array_map( 'strval', $post_types ) );
 
 		foreach ( array(
 			'ends_after'    => 'o.end_utc >= %s',
@@ -161,7 +172,8 @@ final class Repository {
 			'starts_before' => 'o.start_utc < %s',
 		) as $key => $clause ) {
 			if ( null !== $args[ $key ] ) {
-				$where[] = $wpdb->prepare( $clause, self::to_utc_string( $args[ $key ] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$where[]  = $clause;
+				$values[] = self::to_utc_string( $args[ $key ] );
 			}
 		}
 
@@ -170,7 +182,8 @@ final class Repository {
 			// before `to`. No occurrence is longer than the max duration, so anything
 			// overlapping must also start after (from - max duration): a bounded range.
 			$floor   = gmdate( Meta::DATETIME_FORMAT, strtotime( $args['local_from'] . ' UTC' ) - self::max_duration() - DAY_IN_SECONDS );
-			$where[] = $wpdb->prepare( 'o.start_local BETWEEN %s AND %s AND o.end_local >= %s', $floor, $args['local_to'], $args['local_from'] );
+			$where[] = 'o.start_local BETWEEN %s AND %s AND o.end_local >= %s';
+			array_push( $values, $floor, $args['local_to'], $args['local_from'] );
 		}
 
 		if ( ! $args['include_hidden'] ) {
@@ -178,66 +191,76 @@ final class Repository {
 		}
 
 		if ( $args['venue'] ) {
-			$where[] = $wpdb->prepare(
-				"o.event_id IN (SELECT vm.post_id FROM {$wpdb->postmeta} vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value = %s)",
-				(string) absint( $args['venue'] )
-			);
+			$where[] = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value = %s)";
+			array_push( $values, $wpdb->postmeta, (string) absint( $args['venue'] ) );
 		}
 
 		if ( $args['series'] ) {
-			$where[] = $wpdb->prepare(
-				"o.event_id IN (SELECT sm.post_id FROM {$wpdb->postmeta} sm WHERE sm.meta_key = '_feriae_series_id' AND sm.meta_value = %s)",
-				(string) absint( $args['series'] )
-			);
+			$where[] = "o.event_id IN (SELECT sm.post_id FROM %i sm WHERE sm.meta_key = '_feriae_series_id' AND sm.meta_value = %s)";
+			array_push( $values, $wpdb->postmeta, (string) absint( $args['series'] ) );
 		}
 
 		$weekdays = array_values( array_unique( array_filter( array_map( 'intval', (array) $args['weekdays'] ), static fn( $d ) => $d >= 0 && $d <= 6 ) ) );
 		if ( $weekdays && count( $weekdays ) < 7 ) {
 			// DAYOFWEEK is 1 (Sunday) to 7.
-			$where[] = '( DAYOFWEEK( o.start_local ) - 1 ) IN (' . implode( ',', $weekdays ) . ')';
+			$where[] = '( DAYOFWEEK( o.start_local ) - 1 ) IN (' . self::placeholders( $weekdays, '%d' ) . ')';
+			$values  = array_merge( $values, $weekdays );
 		}
+
+		// Each clause is added with its values, so placeholders and values stay in step.
+		$in_terms = static function ( ?array $tt_ids ) use ( &$where, &$values, $wpdb ): void {
+			if ( null === $tt_ids ) {
+				return;
+			}
+			if ( ! $tt_ids ) {
+				$where[] = '1 = 0';
+				return;
+			}
+			$tt_ids  = array_values( $tt_ids );
+			$where[] = 'o.event_id IN (SELECT tr.object_id FROM %i tr WHERE tr.term_taxonomy_id IN (' . self::placeholders( $tt_ids, '%d' ) . '))';
+			$values  = array_merge( $values, array( $wpdb->term_relationships ), $tt_ids );
+		};
 
 		foreach ( (array) $args['terms'] as $taxonomy => $term_ids ) {
-			$tt_ids = self::term_tt_ids( (string) $taxonomy, (array) $term_ids );
-			if ( null !== $tt_ids ) {
-				$where[] = $tt_ids
-					? "o.event_id IN (SELECT tr.object_id FROM {$wpdb->term_relationships} tr WHERE tr.term_taxonomy_id IN (" . implode( ',', $tt_ids ) . '))'
-					: '1 = 0';
-			}
+			$in_terms( self::term_tt_ids( (string) $taxonomy, (array) $term_ids ) );
 		}
 
-		$event_ids = array_filter( array_map( 'absint', (array) $args['event_ids'] ) );
+		$event_ids = array_values( array_filter( array_map( 'absint', (array) $args['event_ids'] ) ) );
 		if ( $event_ids ) {
-			$where[] = 'o.event_id IN (' . implode( ',', $event_ids ) . ')';
+			$where[] = 'o.event_id IN (' . self::placeholders( $event_ids, '%d' ) . ')';
+			$values  = array_merge( $values, $event_ids );
 		}
 
-		$term_taxonomy_ids = self::category_tt_ids( (array) $args['categories'] );
-		if ( null !== $term_taxonomy_ids ) {
-			$where[] = $term_taxonomy_ids
-				? "o.event_id IN (SELECT tr.object_id FROM {$wpdb->term_relationships} tr WHERE tr.term_taxonomy_id IN (" . implode( ',', $term_taxonomy_ids ) . '))'
-				: '1 = 0';
-		}
+		$in_terms( self::category_tt_ids( (array) $args['categories'] ) );
 
 		if ( '' !== (string) $args['search'] ) {
-			$from   .= " INNER JOIN {$wpdb->posts} p ON p.ID = o.event_id";
+			$from   .= ' INNER JOIN %i p ON p.ID = o.event_id';
+			$joins[] = $wpdb->posts;
 			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
-			$body    = $wpdb->prepare( '(p.post_excerpt LIKE %s OR p.post_content LIKE %s)', $like, $like );
+			$body    = '(p.post_excerpt LIKE %s OR p.post_content LIKE %s)';
 			if ( empty( $args['include_protected'] ) ) {
 				// The text of a password-protected event is only for visitors who
 				// entered the password; a public search must not match it.
 				$body = "(p.post_password = '' AND {$body})";
 			}
-			$where[] = '(' . $wpdb->prepare( 'p.post_title LIKE %s', $like ) . " OR {$body})";
+			$where[] = "(p.post_title LIKE %s OR {$body})";
+			array_push( $values, $like, $like, $like );
 		}
 
 		$order    = 'DESC' === strtoupper( (string) $args['order'] ) ? 'DESC' : 'ASC';
 		$per_page = (int) $args['per_page'];
-		$limit    = '';
-		if ( $per_page > 0 ) {
-			$limit = $wpdb->prepare( 'LIMIT %d OFFSET %d', $per_page, max( 0, ( (int) $args['page'] - 1 ) * $per_page ) );
-		}
 
-		return array( $from . ' WHERE ' . implode( ' AND ', $where ), $order, $limit, $per_page );
+		return array( $from . ' WHERE ' . implode( ' AND ', $where ), array_merge( $joins, $values ), $order, $per_page );
+	}
+
+	/**
+	 * "%d,%d,…": one placeholder per item, for an IN () list.
+	 *
+	 * @param array<mixed> $items       List items.
+	 * @param string       $placeholder %d or %s.
+	 */
+	private static function placeholders( array $items, string $placeholder ): string {
+		return implode( ',', array_fill( 0, count( $items ), $placeholder ) );
 	}
 
 	/**
@@ -280,8 +303,7 @@ final class Repository {
 
 	public function get( int $occurrence_id ): ?Occurrence {
 		global $wpdb;
-		$table = Installer::occurrences_table();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $occurrence_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Installer::occurrences_table(), $occurrence_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Occurrence::from_row( $row ) : null;
 	}
 
@@ -309,8 +331,7 @@ final class Repository {
 	public function on_date( int $event_id, string $date ): ?Occurrence {
 		global $wpdb;
 		Sync::instance()->flush();
-		$table = Installer::occurrences_table();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND start_local BETWEEN %s AND %s ORDER BY start_local LIMIT 1", $event_id, $date . ' 00:00:00', $date . ' 23:59:59' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND start_local BETWEEN %s AND %s ORDER BY start_local LIMIT 1', Installer::occurrences_table(), $event_id, $date . ' 00:00:00', $date . ' 23:59:59' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Occurrence::from_row( $row ) : null;
 	}
 
@@ -320,8 +341,7 @@ final class Repository {
 	public function by_sequence( int $event_id, int $sequence ): ?Occurrence {
 		global $wpdb;
 		Sync::instance()->flush();
-		$table = Installer::occurrences_table();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND sequence = %d", $event_id, $sequence ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND sequence = %d', Installer::occurrences_table(), $event_id, $sequence ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Occurrence::from_row( $row ) : null;
 	}
 
@@ -364,9 +384,8 @@ final class Repository {
 		$event_ids = array_values( array_unique( array_filter( array_map( 'absint', $event_ids ) ) ) );
 		$missing   = array_values( array_diff( $event_ids, array_keys( $this->event_memo ) ) );
 		if ( $missing ) {
-			$table = Installer::occurrences_table();
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-			$rows = (array) $wpdb->get_results( "SELECT * FROM {$table} WHERE event_id IN (" . implode( ',', $missing ) . ') ORDER BY start_utc ASC' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id IN (' . implode( ',', array_fill( 0, count( $missing ), '%d' ) ) . ') ORDER BY start_utc ASC', array_merge( array( Installer::occurrences_table() ), $missing ) ) );
 			$now  = gmdate( Meta::DATETIME_FORMAT );
 			$pick = array_fill_keys( $missing, null );
 			foreach ( $rows as $row ) {
@@ -468,8 +487,7 @@ final class Repository {
 	 */
 	public static function next_end(): ?int {
 		global $wpdb;
-		$table = Installer::occurrences_table();
-		$end   = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(end_utc) FROM {$table} WHERE status = 'publish' AND end_utc >= %s", self::now() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$end = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(end_utc) FROM %i WHERE status = 'publish' AND end_utc >= %s", Installer::occurrences_table(), self::now() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		if ( ! $end ) {
 			return null;
 		}

@@ -85,6 +85,13 @@ final class BlockBindings {
 		if ( ! $event ) {
 			return null;
 		}
+		// A post password hides the event's details, as the event-details
+		// block hides them (EventDetails::render()) and core hides the body.
+		// Every key, add-ons' too: nothing bound reaches the page until the
+		// password is entered.
+		if ( post_password_required( $event->post ) && ! current_user_can( 'edit_post', $post_id ) ) {
+			return '';
+		}
 		$occurrence = feriae()->occurrences()->requested( $post_id );
 		$venue      = $event->venue();
 

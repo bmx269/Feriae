@@ -77,6 +77,14 @@ const { state } = store( 'feriae/tickets', {
 					body: JSON.stringify( data ),
 				} );
 				const result = yield response.json();
+				if ( result.ts ) {
+					// The page's form timestamp was too old (a long-cached
+					// page): use the fresh one on the next submit.
+					const stamp = form.querySelector( 'input[name="ts"]' );
+					if ( stamp ) {
+						stamp.value = result.ts;
+					}
+				}
 				context.message = result.message || context.fallbackError;
 				context.error = ! result.ok;
 				if ( result.ok ) {
@@ -136,6 +144,14 @@ const { state } = store( 'feriae/tickets', {
 					// To the payment provider, or to the confirmation.
 					window.location.assign( result.redirect );
 					return;
+				}
+				if ( result.ts ) {
+					// The page's form timestamp was too old (a long-cached
+					// page): use the fresh one on the next submit.
+					const stamp = form.querySelector( 'input[name="ts"]' );
+					if ( stamp ) {
+						stamp.value = result.ts;
+					}
 				}
 				context.message = result.message || context.fallbackError;
 				context.error = true;

@@ -57,20 +57,20 @@ final class Command {
 	public function stats(): void {
 		global $wpdb;
 		$table = Installer::occurrences_table();
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-		WP_CLI::log( sprintf( 'Occurrences: %d', (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ) );
-		WP_CLI::log( sprintf( 'Published:   %d', (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'publish'" ) ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		WP_CLI::log( sprintf( 'Occurrences: %d', (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ) ) );
+		WP_CLI::log( sprintf( 'Published:   %d', (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'publish'", $table ) ) ) );
 		WP_CLI::log( sprintf( 'Longest occurrence: %.1f days', Repository::max_duration() / DAY_IN_SECONDS ) );
 
 		$now     = Repository::now();
 		$month   = current_datetime()->modify( 'first day of this month' )->format( 'Y-m-d 00:00:00' );
 		$floor   = gmdate( 'Y-m-d H:i:s', strtotime( $month . ' UTC' ) - Repository::max_duration() - DAY_IN_SECONDS );
 		$queries = array(
-			'upcoming' => "SELECT id FROM {$table} WHERE status = 'publish' AND end_utc >= '{$now}' AND hide_from_listings = 0 ORDER BY start_utc LIMIT 10",
-			'month'    => "SELECT id FROM {$table} WHERE status = 'publish' AND start_local BETWEEN '{$floor}' AND DATE_ADD('{$month}', INTERVAL 42 DAY) AND end_local >= '{$month}'",
+			'upcoming' => $wpdb->prepare( "EXPLAIN SELECT id FROM %i WHERE status = 'publish' AND end_utc >= %s AND hide_from_listings = 0 ORDER BY start_utc LIMIT 10", $table, $now ),
+			'month'    => $wpdb->prepare( "EXPLAIN SELECT id FROM %i WHERE status = 'publish' AND start_local BETWEEN %s AND DATE_ADD(%s, INTERVAL 42 DAY) AND end_local >= %s", $table, $floor, $month, $month ),
 		);
 		foreach ( $queries as $label => $sql ) {
-			$plan = $wpdb->get_results( "EXPLAIN {$sql}", ARRAY_A );
+			$plan = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared just above.
 			WP_CLI::log( "\n{$label}:" );
 			if ( $plan ) {
 				WP_CLI\Utils\format_items( 'table', $plan, array_keys( $plan[0] ) );

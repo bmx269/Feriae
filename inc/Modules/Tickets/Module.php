@@ -247,13 +247,13 @@ final class Module extends AbstractModule {
 			);
 		}
 
-		$table = Schema::ticket_types();
-		$like  = $wpdb->esc_like( self::KEY_PREFIX ) . '%';
-		$sql   = $wpdb->prepare( "UPDATE {$table} SET status = 'archived' WHERE event_id = %d AND kind = 'paid' AND type_key LIKE %s", $event_id, $like ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$keep = array_values( array_map( 'strval', $keep ) );
+		$sql  = "UPDATE %i SET status = 'archived' WHERE event_id = %d AND kind = 'paid' AND type_key LIKE %s";
 		if ( $keep ) {
-			$sql .= " AND type_key NOT IN ('" . implode( "','", array_map( 'esc_sql', $keep ) ) . "')";
+			$sql .= ' AND type_key NOT IN (' . implode( ',', array_fill( 0, count( $keep ), '%s' ) ) . ')';
 		}
-		$wpdb->query( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is placeholders only, matched by the values.
+		$wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::ticket_types(), $event_id, $wpdb->esc_like( self::KEY_PREFIX ) . '%' ), $keep ) ) );
 	}
 
 	public function register_assets(): void {
@@ -346,19 +346,20 @@ final class Module extends AbstractModule {
 		$result   = ( new Checkout() )->place(
 			$event_id,
 			array(
-				'name'    => wp_unslash( $_POST['name'] ?? '' ),
-				'email'   => wp_unslash( $_POST['email'] ?? '' ),
+				'name'    => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
+				'email'   => sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
 				'sequence' => absint( $_POST['sequence'] ?? 0 ),
 				'tickets' => array_map( 'absint', (array) wp_unslash( $_POST['tickets'] ?? array() ) ),
-				'attendees' => wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ),
+				'attendees' => map_deep( wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ), 'sanitize_textarea_field' ),
 				'gateway' => sanitize_key( wp_unslash( $_POST['gateway'] ?? '' ) ),
 				'waitlist_token' => sanitize_text_field( wp_unslash( $_POST['waitlist_token'] ?? '' ) ),
-				'website' => wp_unslash( $_POST['website'] ?? '' ),
+				'website' => empty( $_POST['website'] ) ? '' : 'filled', // Honeypot: only whether it was filled matters.
 				'ts'      => sanitize_text_field( wp_unslash( $_POST['ts'] ?? '' ) ),
 				'ip'      => \Feriae\Attendance\Guard::client_ip(),
 			)
 		);
 		// phpcs:enable
+		nocache_headers(); // A confirmation redirect carries the private order token.
 		if ( $result->ok ) {
 			self::remember_order( $result );
 			wp_redirect( $result->redirect, 303 ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- provider checkout URLs are external.

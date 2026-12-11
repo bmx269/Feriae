@@ -91,6 +91,23 @@ final class CalendarEntryTest extends TestCase {
 		$this->assertStringContainsString( 'URL:' . $popup['url'], $ics );
 	}
 
+	public function test_organizer_name_cannot_break_the_feed_line(): void {
+		// Entities survive kses in a title and decode to real line breaks.
+		$organizer = self::factory()->post->create( array( 'post_type' => 'feriae_organizer', 'post_title' => 'Pat&#13;&#10;X-INJECTED: Lee', 'post_status' => 'publish' ) );
+		update_post_meta( $organizer, '_feriae_email', 'pat@example.org' );
+		$event = $this->make_event( array( '_feriae_organizer_ids' => array( $organizer ) ) );
+
+		$ics = Writer::calendar( array( $this->occurrence( $event ) ) );
+		$this->assertDoesNotMatchRegularExpression( '/\r(?!\n)|(?<!\r)\n/', $ics, 'Only CRLF line endings.' );
+		$lines = explode( "\r\n", str_replace( "\r\n ", '', $ics ) ); // Unfolded.
+		$this->assertContains( 'ORGANIZER;CN="Pat X-INJECTED: Lee":mailto:pat@example.org', $lines, $ics );
+		$this->assertSame( array(), preg_grep( '/^X-INJECTED/', $lines ) );
+
+		$this->assertSame( '"a b c d"', Writer::param( "a\tb\x0Bc\x7F \"d\"" ) );
+		$this->assertSame( '"Kids; families: all, welcome"', Writer::param( 'Kids; families: all, welcome' ), 'Quoted, so ; : and , are allowed.' );
+		$this->assertSame( '"Tom & Jerry"', Writer::param( 'Tom &amp; Jerry' ) );
+	}
+
 	public function test_registration_rsvp_and_ticket_links_in_popup_and_feeds(): void {
 		$event = $this->make_event(
 			array(
@@ -141,5 +158,45 @@ final class CalendarEntryTest extends TestCase {
 		$this->assertLessThan( 1600, mb_strlen( $query['details'] ) );
 		$this->assertStringEndsWith( feriae_occurrence_url( $this->occurrence( $event ) ), $query['details'], 'Cut short with a link to the rest.' );
 		$this->assertSame( 'Hall, Vancouver', $query['location'] );
+	}
+
+	public function test_protected_event_sends_calendar_apps_only_what_the_popup_shows(): void {
+		$event      = $this->make_event(
+			array(
+				'_feriae_cost' => '25',
+				'_feriae_url'  => 'https://tickets.example.org/talk',
+			),
+			array( 'post_password' => 'secret' )
+		);
+		$occurrence = $this->occurrence( $event );
+		$entry      = CalendarEntry::for( $occurrence );
+
+		$this->assertStringContainsString( 'Talk', $entry['title'], 'Title stays.' );
+		$this->assertSame( '', $entry['venue'] );
+		$this->assertSame( '', $entry['address'] );
+		$this->assertSame( '', $entry['location'] );
+		$this->assertNull( $entry['geo'] );
+		$this->assertSame( array(), $entry['organizers'] );
+		$this->assertSame( feriae_occurrence_url( $occurrence ), $entry['url'], 'The event’s own page.' );
+
+		$ics = str_replace( "\r\n ", '', Writer::calendar( array( $occurrence ) ) ); // Unfold.
+		$this->assertStringContainsString( 'SUMMARY:' . Writer::text( $entry['title'] ), $ics );
+		$this->assertStringContainsString( 'DTSTART:', $ics );
+		$this->assertStringContainsString( 'URL:' . $entry['url'], $ics );
+		foreach ( array( 'LOCATION', 'GEO', 'ORGANIZER', 'DESCRIPTION' ) as $property ) {
+			$this->assertStringNotContainsString( "\r\n{$property}", $ics, "No {$property} for a protected event." );
+		}
+		foreach ( array( 'Hall', 'Vancouver', 'Pat Lee', 'pat@example.org', 'tickets.example.org' ) as $detail ) {
+			$this->assertStringNotContainsString( $detail, $ics );
+		}
+
+		$google = \Feriae\Modules\ICal\Module::google_url( $occurrence, feriae_get_event( $event ) );
+		parse_str( (string) wp_parse_url( $google, PHP_URL_QUERY ), $query );
+		$this->assertSame( $entry['title'], $query['text'] );
+		$this->assertSame( '', $query['location'] ?? '' );
+		$this->assertSame( '', $query['details'] ?? '' );
+		foreach ( array( 'Hall', 'Vancouver', 'Pat', 'tickets.example.org' ) as $detail ) {
+			$this->assertStringNotContainsString( $detail, rawurldecode( $google ) );
+		}
 	}
 }

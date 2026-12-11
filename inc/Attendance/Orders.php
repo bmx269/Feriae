@@ -49,8 +49,7 @@ final class Orders {
 		if ( '' === $ref ) {
 			return null;
 		}
-		$table = Schema::orders();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE gateway = %s AND gateway_ref = %s LIMIT 1", $gateway, $ref ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE gateway = %s AND gateway_ref = %s LIMIT 1', Schema::orders(), $gateway, $ref ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Order::from_row( $row ) : null;
 	}
 
@@ -58,10 +57,21 @@ final class Orders {
 		return strlen( $token ) < 20 ? null : $this->find_by( 'token_hash', Guard::hash_token( $token ) );
 	}
 
+	/**
+	 * Whether $token is this order's private token (compared in constant time).
+	 */
+	public function token_matches( Order $order, string $token ): bool {
+		global $wpdb;
+		if ( strlen( $token ) < 20 ) {
+			return false;
+		}
+		$hash = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT token_hash FROM %i WHERE id = %d', Schema::orders(), $order->id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return '' !== $hash && hash_equals( $hash, Guard::hash_token( $token ) );
+	}
+
 	private function find_by( string $column, string|int $value ): ?Order {
 		global $wpdb;
-		$table = Schema::orders();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$column} = %s LIMIT 1", (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE %i = %s LIMIT 1', Schema::orders(), $column, (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Order::from_row( $row ) : null;
 	}
 
@@ -86,14 +96,23 @@ final class Orders {
 	 */
 	public function transition( int $id, array $from, string $to, array $extra = array() ): bool {
 		global $wpdb;
-		$table = Schema::orders();
-		$in    = "'" . implode( "','", array_map( 'esc_sql', $from ) ) . "'";
-		$sets  = array( $wpdb->prepare( 'status = %s', $to ), $wpdb->prepare( 'updated_utc = %s', gmdate( 'Y-m-d H:i:s' ) ) );
-		foreach ( $extra as $column => $value ) {
-			$sets[] = null === $value ? "{$column} = NULL" : $wpdb->prepare( "{$column} = %s", (string) $value ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $from ) {
+			return false; // No status to move from; nothing can match.
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET " . implode( ', ', $sets ) . " WHERE id = %d AND status IN ({$in})", $id ) );
+		// One prepare for the whole statement: SET is built from placeholders only
+		// ($sets holds no values), and the values follow in placeholder order.
+		$sets   = array( 'status = %s', 'updated_utc = %s' );
+		$values = array( Schema::orders(), $to, gmdate( 'Y-m-d H:i:s' ) );
+		foreach ( $extra as $column => $value ) {
+			$sets[]   = null === $value ? '%i = NULL' : '%i = %s';
+			$values[] = $column;
+			if ( null !== $value ) {
+				$values[] = (string) $value;
+			}
+		}
+		$values = array_merge( $values, array( $id ), $from );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sets is placeholders only; values are in $values.
+		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (' . implode( ', ', array_fill( 0, count( $from ), '%s' ) ) . ')', $values ) );
 	}
 
 	/**
@@ -101,8 +120,7 @@ final class Orders {
 	 */
 	public function items( int $order_id ): array {
 		global $wpdb;
-		$table = Schema::order_items();
-		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE order_id = %d ORDER BY id", $order_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE order_id = %d ORDER BY id', Schema::order_items(), $order_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
@@ -112,9 +130,8 @@ final class Orders {
 	 */
 	public function expired_ids( int $limit = 50 ): array {
 		global $wpdb;
-		$table = Schema::orders();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE status = %s AND expires_utc IS NOT NULL AND expires_utc < %s ORDER BY expires_utc LIMIT %d", Order::PENDING, gmdate( 'Y-m-d H:i:s' ), $limit ) ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE status = %s AND expires_utc IS NOT NULL AND expires_utc < %s ORDER BY expires_utc LIMIT %d', Schema::orders(), Order::PENDING, gmdate( 'Y-m-d H:i:s' ), $limit ) ) );
 	}
 
 	/**
@@ -135,23 +152,27 @@ final class Orders {
 				'page'     => 1,
 			)
 		);
-		$table = Schema::orders();
-		$where = array( '1=1' );
+		// WHERE holds placeholders only; every value goes through prepare() below.
+		$where  = array( '1=1' );
+		$values = array( Schema::orders() );
 		if ( $args['event_id'] ) {
-			$where[] = $wpdb->prepare( 'event_id = %d', $args['event_id'] );
+			$where[]  = 'event_id = %d';
+			$values[] = $args['event_id'];
 		}
 		if ( $args['status'] ) {
-			$where[] = $wpdb->prepare( 'status = %s', $args['status'] );
+			$where[]  = 'status = %s';
+			$values[] = $args['status'];
 		}
 		if ( '' !== (string) $args['search'] ) {
 			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
-			$where[] = $wpdb->prepare( '(name LIKE %s OR email LIKE %s OR uuid = %s OR gateway_ref = %s)', $like, $like, (string) $args['search'], (string) $args['search'] );
+			$where[] = '(name LIKE %s OR email LIKE %s OR uuid = %s OR gateway_ref = %s)';
+			array_push( $values, $like, $like, (string) $args['search'], (string) $args['search'] );
 		}
-		$sql   = "FROM {$table} WHERE " . implode( ' AND ', $where );
-		$limit = $wpdb->prepare( 'LIMIT %d OFFSET %d', max( 1, (int) $args['per_page'] ), max( 0, ( (int) $args['page'] - 1 ) * (int) $args['per_page'] ) );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$rows  = (array) $wpdb->get_results( "SELECT * {$sql} ORDER BY id DESC {$limit}" );
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) {$sql}" );
+		$sql   = 'FROM %i WHERE ' . implode( ' AND ', $where );
+		$paged = array( max( 1, (int) $args['per_page'] ), max( 0, ( (int) $args['page'] - 1 ) * (int) $args['per_page'] ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql holds placeholders only, matched by $values.
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * {$sql} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( $values, $paged ) ) );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$sql}", $values ) );
 		// phpcs:enable
 		return array(
 			'items' => array_map( array( Order::class, 'from_row' ), $rows ),

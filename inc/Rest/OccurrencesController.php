@@ -7,6 +7,7 @@
 
 namespace Feriae\Rest;
 
+use Feriae\Content\CalendarEntry;
 use Feriae\Content\Event;
 use Feriae\Content\PostTypes;
 use Feriae\Occurrences\Occurrence;
@@ -178,7 +179,7 @@ final class OccurrencesController {
 			'post_type'  => $event ? $event->post->post_type : '',
 			'title'      => $event ? get_the_title( $event->post ) : '',
 			'link'       => $event ? feriae_occurrence_url( $occurrence ) : '',
-			'excerpt'    => $event ? get_the_excerpt( $event->post ) : '',
+			'excerpt'    => $event ? CalendarEntry::excerpt( $event->post ) : '',
 			'start'      => $occurrence->start->format( DATE_ATOM ),
 			'end'        => $occurrence->end->format( DATE_ATOM ),
 			'start_utc'  => $occurrence->start_utc()->format( 'Y-m-d\TH:i:s\Z' ),

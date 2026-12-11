@@ -20,7 +20,7 @@ test.describe( 'RSVP', () => {
 		await rsvp.getByRole( 'button', { name: 'RSVP' } ).click();
 
 		const message = rsvp.locator( '.feriae-rsvp__live' );
-		await expect( message ).toHaveText( /You’re going, party of 2/ );
+		await expect( message ).toHaveText( /Thanks for your RSVP/ );
 		await expect( message ).toBeFocused();
 		await expect( rsvp.locator( '.feriae-rsvp__form' ) ).toBeHidden();
 		await expect( rsvp.locator( '.feriae-rsvp__count' ) ).toHaveText(
@@ -48,7 +48,7 @@ test.describe( 'RSVP', () => {
 
 		await expect( page ).toHaveURL( /feriae_rsvp=going/ );
 		await expect( rsvp.getByRole( 'status' ).first() ).toHaveText(
-			/You’re going!/
+			/Thanks for your RSVP/
 		);
 		await expect( rsvp.getByText( 'This event is full.' ) ).toBeVisible();
 		await expect(
@@ -68,8 +68,9 @@ test.describe( 'RSVP', () => {
 		await humanPause( page );
 		await rsvp.getByRole( 'button', { name: 'RSVP' } ).click();
 
+		// Told the same as a new response; only the address's owner is told more, by email.
 		await expect( rsvp.locator( '.feriae-rsvp__live' ) ).toHaveText(
-			/already responded/
+			/Check your email/
 		);
 	} );
 

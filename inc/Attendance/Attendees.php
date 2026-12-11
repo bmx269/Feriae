@@ -14,6 +14,19 @@ namespace Feriae\Attendance;
 final class Attendees {
 
 	/**
+	 * Statuses of a group's rows while one request changes or cancels it
+	 * (see claim_group()), by the status each row had.
+	 */
+	public const CLAIMED = array(
+		Attendee::GOING     => 'chg_going',
+		Attendee::NOT_GOING => 'chg_not_going',
+		Attendee::CANCELLED => 'chg_cancelled',
+	);
+
+	/** Seconds after which a claim is treated as abandoned. */
+	public const CLAIM_TTL = 300;
+
+	/**
 	 * Inserts `count` people for one response or order line. The first row is
 	 * the respondent; extra rows are their guests ("Guest of …") unless
 	 * $same_name (tickets bought by one person keep the buyer's name).
@@ -62,25 +75,106 @@ final class Attendees {
 	 */
 	public function group( string $group_uuid ): array {
 		global $wpdb;
-		$table = Schema::attendees();
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE group_uuid = %s ORDER BY id", $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE group_uuid = %s ORDER BY id', Schema::attendees(), $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return array_map( array( Attendee::class, 'from_row' ), (array) $rows );
-	}
-
-	public function delete_group( string $group_uuid ): void {
-		global $wpdb;
-		$wpdb->delete( Schema::attendees(), array( 'group_uuid' => $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
 	 * The respondent's existing (not cancelled) group for an RSVP, by email.
+	 * Only a group's lead row (its first) counts: guests' addresses are typed
+	 * in by whoever responded, unverified, so they don't make a response the
+	 * guest's own.
 	 */
 	public function find_group_by_email( int $ticket_type_id, string $email ): ?string {
 		global $wpdb;
 		$table = Schema::attendees();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$group = $wpdb->get_var( $wpdb->prepare( "SELECT group_uuid FROM {$table} WHERE ticket_type_id = %d AND email = %s AND status <> %s ORDER BY id DESC LIMIT 1", $ticket_type_id, $email, Attendee::CANCELLED ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$group = $wpdb->get_var( $wpdb->prepare( 'SELECT a.group_uuid FROM %i a WHERE a.ticket_type_id = %d AND a.email = %s AND a.status NOT IN (%s, %s) AND a.id = ( SELECT MIN(b.id) FROM %i b WHERE b.group_uuid = a.group_uuid ) ORDER BY a.id DESC LIMIT 1', $table, $ticket_type_id, $email, Attendee::CANCELLED, self::CLAIMED[ Attendee::CANCELLED ], $table ) );
 		return $group ?: null;
+	}
+
+	/**
+	 * Claims a group for one change or cancel: marks every row as being
+	 * changed in one conditional UPDATE, so of two concurrent requests with
+	 * the same link only one gets the rows. A claim left by a request that
+	 * died midway can be taken over after CLAIM_TTL seconds.
+	 *
+	 * @return int|null Seats (going rows) the claim holds, or null when another request holds the group.
+	 */
+	public function claim_group( string $group_uuid ): ?int {
+		global $wpdb;
+		$table = Schema::attendees();
+		$now   = time();
+		$args  = array_merge(
+			array( $table ),
+			self::case_values( self::CLAIMED ),
+			array(
+				gmdate( 'Y-m-d H:i:s', $now ),
+				$group_uuid,
+				Attendee::GOING,
+				Attendee::NOT_GOING,
+				Attendee::CANCELLED,
+				self::CLAIMED[ Attendee::GOING ],
+				self::CLAIMED[ Attendee::NOT_GOING ],
+				self::CLAIMED[ Attendee::CANCELLED ],
+				gmdate( 'Y-m-d H:i:s', $now - self::CLAIM_TTL ),
+			)
+		);
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- case_sql() is placeholders only, filled by case_values().
+		$moved = (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = ' . self::case_sql( self::CLAIMED ) . ', updated_utc = %s WHERE group_uuid = %s AND ( status IN (%s, %s, %s) OR ( status IN (%s, %s, %s) AND updated_utc < %s ) )', $args ) );
+		// Counted from the stored rows this call now holds, not from what the caller read earlier.
+		$seats = $moved ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE group_uuid = %s AND status = %s', $table, $group_uuid, self::CLAIMED[ Attendee::GOING ] ) ) : 0;
+		// phpcs:enable
+		return $moved ? $seats : null;
+	}
+
+	/**
+	 * Gives a claimed group back unchanged (the change was refused).
+	 */
+	public function unclaim_group( string $group_uuid ): void {
+		global $wpdb;
+		$back = array_flip( self::CLAIMED );
+		$args = array_merge( array( Schema::attendees() ), self::case_values( $back ), array( gmdate( 'Y-m-d H:i:s' ), $group_uuid ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- case_sql() is placeholders only, filled by case_values().
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = ' . self::case_sql( $back ) . ', updated_utc = %s WHERE group_uuid = %s', $args ) );
+	}
+
+	/**
+	 * "CASE status WHEN %s THEN %s … ELSE status END", one WHEN per entry
+	 * of $map (from => to); case_values() supplies its values in order.
+	 *
+	 * @param array<string, string> $map Current status => new status.
+	 */
+	private static function case_sql( array $map ): string {
+		return 'CASE status' . str_repeat( ' WHEN %s THEN %s', count( $map ) ) . ' ELSE status END';
+	}
+
+	/**
+	 * @param array<string, string> $map Current status => new status.
+	 * @return string[] from, to, from, to, …
+	 */
+	private static function case_values( array $map ): array {
+		$values = array();
+		foreach ( $map as $from => $to ) {
+			$values[] = (string) $from;
+			$values[] = (string) $to;
+		}
+		return $values;
+	}
+
+	/**
+	 * Deletes rows by id (a changed response's old rows, once its new ones exist).
+	 *
+	 * @param int[] $ids Row ids.
+	 */
+	public function delete_rows( array $ids ): void {
+		global $wpdb;
+		$ids = array_filter( array_map( 'absint', $ids ) );
+		if ( ! $ids ) {
+			return;
+		}
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( Schema::attendees() ), $ids ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function find_group_by_token( string $token ): ?string {
@@ -88,22 +182,8 @@ final class Attendees {
 		if ( strlen( $token ) < 20 ) {
 			return null;
 		}
-		$table = Schema::attendees();
-		$group = $wpdb->get_var( $wpdb->prepare( "SELECT group_uuid FROM {$table} WHERE token_hash = %s LIMIT 1", self::hash_token( $token ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$group = $wpdb->get_var( $wpdb->prepare( 'SELECT group_uuid FROM %i WHERE token_hash = %s LIMIT 1', Schema::attendees(), self::hash_token( $token ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $group ?: null;
-	}
-
-	/**
-	 * Moves a group's rows from one status to another in one conditional
-	 * UPDATE, so of two concurrent requests only one sees the rows move.
-	 *
-	 * @return int How many rows this call moved.
-	 */
-	public function move_group_status( string $group_uuid, string $from, string $to ): int {
-		global $wpdb;
-		$table = Schema::attendees();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, updated_utc = %s WHERE group_uuid = %s AND status = %s", $to, gmdate( 'Y-m-d H:i:s' ), $group_uuid, $from ) );
 	}
 
 	public function set_group_status( string $group_uuid, string $status ): void {
@@ -113,20 +193,57 @@ final class Attendees {
 
 	/**
 	 * Checks someone in unless they already are, in one conditional UPDATE,
-	 * so two scanners at the door can't both succeed.
+	 * so two scanners at the door can't both succeed. Only a "going" row can
+	 * be checked in, so a response being changed at that moment (see
+	 * claim_group()) isn't.
 	 *
 	 * @return bool Whether this call checked them in.
 	 */
 	public function check_in( int $id ): bool {
 		global $wpdb;
-		$table = Schema::attendees();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET checked_in_utc = %s WHERE id = %d AND checked_in_utc IS NULL", gmdate( 'Y-m-d H:i:s' ), $id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET checked_in_utc = %s WHERE id = %d AND checked_in_utc IS NULL AND status = %s', Schema::attendees(), gmdate( 'Y-m-d H:i:s' ), $id, Attendee::GOING ) );
 	}
 
 	public function set_checked_in( int $id, bool $checked_in ): bool {
 		global $wpdb;
 		return false !== $wpdb->update( Schema::attendees(), array( 'checked_in_utc' => $checked_in ? gmdate( 'Y-m-d H:i:s' ) : null ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Moves one row from one status to another in one conditional UPDATE, so
+	 * a change made meanwhile (a response being changed through its link,
+	 * someone checked in at the door) isn't overwritten. A row leaving
+	 * "going" must not be checked in, unless $undo_check_in clears the
+	 * check-in in the same statement.
+	 *
+	 * @return bool Whether this call moved the row.
+	 */
+	public function transition( int $id, string $from, string $to, bool $undo_check_in = false ): bool {
+		global $wpdb;
+		// Fixed SQL fragments, no values.
+		$set   = $undo_check_in ? ', checked_in_utc = NULL' : '';
+		$where = Attendee::GOING === $from && Attendee::GOING !== $to && ! $undo_check_in ? ' AND checked_in_utc IS NULL' : '';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $set and $where are the fixed fragments above.
+		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s, updated_utc = %s{$set} WHERE id = %d AND status = %s{$where}", Schema::attendees(), $to, gmdate( 'Y-m-d H:i:s' ), $id, $from ) );
+	}
+
+	/**
+	 * Ends a response's private change link: the link finds nothing any more,
+	 * so it can neither change nor cancel the response. Used when staff
+	 * cancel someone, so the link can't undo that.
+	 */
+	public function revoke_link( string $group_uuid ): void {
+		global $wpdb;
+		$wpdb->update( Schema::attendees(), array( 'token_hash' => '' ), array( 'group_uuid' => $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * The hash of a response's private link ('' once revoked).
+	 */
+	public function token_hash( string $group_uuid ): string {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT token_hash FROM %i WHERE group_uuid = %s ORDER BY id LIMIT 1', Schema::attendees(), $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function set_status( int $id, string $status ): bool {
@@ -144,22 +261,19 @@ final class Attendees {
 		if ( '' === $code ) {
 			return null;
 		}
-		$table = Schema::attendees();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE security_code = %s LIMIT 1", $code ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE security_code = %s LIMIT 1', Schema::attendees(), $code ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Attendee::from_row( $row ) : null;
 	}
 
 	public function find_by_uuid( string $uuid ): ?Attendee {
 		global $wpdb;
-		$table = Schema::attendees();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE uuid = %s LIMIT 1", $uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE uuid = %s LIMIT 1', Schema::attendees(), $uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Attendee::from_row( $row ) : null;
 	}
 
 	public function get( int $id ): ?Attendee {
 		global $wpdb;
-		$table = Schema::attendees();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Schema::attendees(), $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $row ? Attendee::from_row( $row ) : null;
 	}
 
@@ -171,10 +285,9 @@ final class Attendees {
 		if ( '' === $ip_hash ) {
 			return 0;
 		}
-		$table = Schema::attendees();
 		$since = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT group_uuid) FROM {$table} WHERE ip_hash = %s AND created_utc >= %s", $ip_hash, $since ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT group_uuid) FROM %i WHERE ip_hash = %s AND created_utc >= %s', Schema::attendees(), $ip_hash, $since ) );
 	}
 
 	/**
@@ -200,37 +313,45 @@ final class Attendees {
 				'order'      => 'DESC',
 			)
 		);
-		$table = Schema::attendees();
-		$where = array( '1=1' );
+		// WHERE holds placeholders and fixed SQL only; every value goes into $values.
+		$where  = array( '1=1' );
+		$values = array( Schema::attendees() );
 		if ( $args['event_id'] ) {
-			$where[] = $wpdb->prepare( 'event_id = %d', $args['event_id'] );
+			$where[]  = 'event_id = %d';
+			$values[] = $args['event_id'];
 		}
-		$ids = array_filter( array_map( 'absint', (array) $args['event_ids'] ) );
+		$ids = array_values( array_filter( array_map( 'absint', (array) $args['event_ids'] ) ) );
 		if ( $ids ) {
-			$where[] = 'event_id IN (' . implode( ',', $ids ) . ')';
+			$where[] = 'event_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+			$values  = array_merge( $values, $ids );
 		}
 		if ( $args['status'] ) {
-			$where[] = $wpdb->prepare( 'status = %s', $args['status'] );
+			$where[]  = 'status = %s';
+			$values[] = $args['status'];
 		}
 		if ( null !== $args['checked_in'] ) {
 			$where[] = $args['checked_in'] ? 'checked_in_utc IS NOT NULL' : 'checked_in_utc IS NULL';
 		}
 		if ( null !== $args['sequence'] && $args['event_id'] ) {
-			$where[] = $wpdb->prepare( 'ticket_type_id IN (SELECT id FROM %i WHERE event_id = %d AND sequence = %d)', Schema::ticket_types(), $args['event_id'], $args['sequence'] );
+			$where[] = 'ticket_type_id IN (SELECT id FROM %i WHERE event_id = %d AND sequence = %d)';
+			array_push( $values, Schema::ticket_types(), $args['event_id'], $args['sequence'] );
 		}
 		if ( '' !== (string) $args['search'] ) {
 			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
-			$where[] = $wpdb->prepare( '(name LIKE %s OR email LIKE %s OR security_code = %s)', $like, $like, (string) $args['search'] );
+			$where[] = '(name LIKE %s OR email LIKE %s OR security_code = %s)';
+			array_push( $values, $like, $like, (string) $args['search'] );
 		}
+		// Column and direction come from whitelists.
 		$orderby  = in_array( $args['orderby'], array( 'created_utc', 'name', 'email', 'status', 'checked_in_utc' ), true ) ? $args['orderby'] : 'created_utc';
 		$order    = 'ASC' === strtoupper( (string) $args['order'] ) ? 'ASC' : 'DESC';
-		$sql      = "FROM {$table} WHERE " . implode( ' AND ', $where );
+		$sql      = 'FROM %i WHERE ' . implode( ' AND ', $where );
 		$per_page = (int) $args['per_page'];
-		$limit    = $per_page > 0 ? $wpdb->prepare( 'LIMIT %d OFFSET %d', $per_page, max( 0, ( (int) $args['page'] - 1 ) * $per_page ) ) : '';
+		$limit    = $per_page > 0 ? ' LIMIT %d OFFSET %d' : '';
+		$paged    = $per_page > 0 ? array( $per_page, max( 0, ( (int) $args['page'] - 1 ) * $per_page ) ) : array();
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$rows  = (array) $wpdb->get_results( "SELECT * {$sql} ORDER BY {$orderby} {$order}, id {$order} {$limit}" );
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) {$sql}" );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql and $limit hold placeholders only, matched by $values and $paged; $order is ASC or DESC.
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * {$sql} ORDER BY %i {$order}, id {$order}{$limit}", array_merge( $values, array( $orderby ), $paged ) ) );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$sql}", $values ) );
 		// phpcs:enable
 
 		return array(
@@ -247,10 +368,14 @@ final class Attendees {
 	 */
 	public function counts( int $event_id, int $ticket_type_id = 0 ): array {
 		global $wpdb;
-		$table = Schema::attendees();
-		$type  = $ticket_type_id ? $wpdb->prepare( ' AND ticket_type_id = %d', $ticket_type_id ) : '';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(status = 'going') AS going, SUM(status = 'not_going') AS not_going, SUM(status = 'going' AND checked_in_utc IS NOT NULL) AS checked_in FROM {$table} WHERE event_id = %d{$type}", $event_id ) );
+		$sql  = "SELECT SUM(status = 'going') AS going, SUM(status = 'not_going') AS not_going, SUM(status = 'going' AND checked_in_utc IS NOT NULL) AS checked_in FROM %i WHERE event_id = %d";
+		$args = array( Schema::attendees(), $event_id );
+		if ( $ticket_type_id ) {
+			$sql   .= ' AND ticket_type_id = %d';
+			$args[] = $ticket_type_id;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql holds placeholders only, matched by $args.
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, $args ) );
 		return array(
 			'going'      => (int) ( $row->going ?? 0 ),
 			'not_going'  => (int) ( $row->not_going ?? 0 ),

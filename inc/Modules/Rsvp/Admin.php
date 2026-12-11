@@ -77,8 +77,8 @@ final class Admin {
 	public static function events(): array {
 		global $wpdb;
 		$table = \Feriae\Attendance\Schema::ticket_types();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT DISTINCT event_id FROM {$table} ORDER BY event_id DESC LIMIT 500" ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT event_id FROM %i ORDER BY event_id DESC LIMIT 500', $table ) ) );
 		if ( $ids ) {
 			_prime_post_caches( $ids, false, false );
 		}

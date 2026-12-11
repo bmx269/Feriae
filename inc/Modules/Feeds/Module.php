@@ -78,7 +78,7 @@ final class Module extends AbstractModule {
 	public static function uninstall(): void {
 		wp_clear_scheduled_hook( self::CRON_HOOK );
 		Feed::uninstall();
-		foreach ( Importer::META_KEYS as $key ) {
+		foreach ( array( ...Importer::META_KEYS, Importer::VENUE_KEY ) as $key ) {
 			delete_post_meta_by_key( $key );
 		}
 	}

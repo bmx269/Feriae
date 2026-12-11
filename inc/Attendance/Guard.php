@@ -9,25 +9,88 @@ namespace Feriae\Attendance;
 
 /**
  * Shared by the RSVP and ticket forms. No nonces (they break on cached
- * pages); instead a honeypot, a signed timestamp that rejects instant
- * submissions, and a per-IP rate limit on hashed IPs.
+ * pages); instead a honeypot, a signed timestamp that rejects instant (and
+ * very old) submissions, and a per-IP rate limit on hashed IPs.
  */
 final class Guard {
 
 	public const MIN_FILL = 2; // Seconds.
+
+	/**
+	 * Oldest form timestamp accepted. The timestamp is printed into the page,
+	 * so a full-page cache serves it as old as the cached copy, and the
+	 * visitor's tab may stay open for days on top of that. Two weeks outlasts
+	 * the default lifetime of the common page caches (LiteSpeed's is a week)
+	 * while still stopping a bot from reusing one harvested timestamp forever.
+	 * Filter with feriae/form_max_age; 0 turns the limit off.
+	 */
+	public const MAX_AGE = 14 * DAY_IN_SECONDS;
+
+	/** Bucket used when the visitor IP is missing or not an IP address. */
+	private const UNKNOWN_IP = 'unknown';
 
 	public static function sign_timestamp( ?int $time = null ): string {
 		$time ??= time();
 		return $time . '.' . substr( hash_hmac( 'sha256', (string) $time, wp_salt( 'nonce' ) ), 0, 16 );
 	}
 
+	/**
+	 * A genuine timestamp from a form that was open at least MIN_FILL seconds
+	 * and at most the maximum age.
+	 */
 	public static function verify_timestamp( string $value ): bool {
-		$parts = explode( '.', $value );
-		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
+		$time = self::signed_time( $value );
+		if ( null === $time ) {
 			return false;
 		}
+		$age = time() - $time;
+		return $age >= self::MIN_FILL && ! self::too_old( $age );
+	}
+
+	/**
+	 * Whether a genuine timestamp failed only because it is too old: the form
+	 * came from a page cached (or left open) longer than the maximum age.
+	 * Forms can then hand the visitor a fresh one instead of a dead end.
+	 */
+	public static function timestamp_expired( string $value ): bool {
+		$time = self::signed_time( $value );
+		return null !== $time && self::too_old( time() - $time );
+	}
+
+	/**
+	 * A timestamp for a form whose own one expired (see timestamp_expired()),
+	 * already past the minimum fill time so the visitor can resubmit at once.
+	 * Public form endpoints send it with a "stale" reply.
+	 */
+	public static function fresh_timestamp(): string {
+		return self::sign_timestamp( time() - self::MIN_FILL );
+	}
+
+	/**
+	 * The message for a form whose timestamp expired.
+	 */
+	public static function stale_text(): string {
+		return __( 'This page was open for a long time. Please submit the form again.', 'feriae' );
+	}
+
+	private static function signed_time( string $value ): ?int {
+		$parts = explode( '.', $value );
+		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
+			return null;
+		}
 		$expected = substr( hash_hmac( 'sha256', $parts[0], wp_salt( 'nonce' ) ), 0, 16 );
-		return hash_equals( $expected, $parts[1] ) && time() - (int) $parts[0] >= self::MIN_FILL;
+		return hash_equals( $expected, $parts[1] ) ? (int) $parts[0] : null;
+	}
+
+	private static function too_old( int $age ): bool {
+		/**
+		 * Filters the oldest form timestamp, in seconds, that public forms
+		 * accept. 0 accepts any age.
+		 *
+		 * @param int $max_age Seconds. Default two weeks.
+		 */
+		$max = (int) apply_filters( 'feriae/form_max_age', self::MAX_AGE );
+		return $max > 0 && $age > $max;
 	}
 
 	/**
@@ -44,12 +107,91 @@ final class Guard {
 		return true;
 	}
 
+	/**
+	 * Records a form attempt from one (hashed) IP that created no row (an
+	 * address that already responded, a full event), so the per-IP limits,
+	 * which count rows, can count it too. Kept for $window seconds from the
+	 * first attempt.
+	 */
+	public static function note_attempt( string $scope, string $ip_hash, int $window ): void {
+		if ( '' === $ip_hash ) {
+			return;
+		}
+		$key   = self::attempts_key( $scope, $ip_hash );
+		$state = get_transient( $key );
+		$until = is_array( $state ) && (int) ( $state['until'] ?? 0 ) > time() ? (int) $state['until'] : time() + $window;
+		$count = is_array( $state ) && $until === (int) ( $state['until'] ?? 0 ) ? (int) ( $state['count'] ?? 0 ) : 0;
+		set_transient(
+			$key,
+			array(
+				'count' => $count + 1,
+				'until' => $until,
+			),
+			max( 1, $until - time() )
+		);
+	}
+
+	/**
+	 * Attempts recorded by note_attempt() in the current window.
+	 */
+	public static function attempts( string $scope, string $ip_hash ): int {
+		if ( '' === $ip_hash ) {
+			return 0;
+		}
+		$state = get_transient( self::attempts_key( $scope, $ip_hash ) );
+		return is_array( $state ) && (int) ( $state['until'] ?? 0 ) > time() ? (int) ( $state['count'] ?? 0 ) : 0;
+	}
+
+	private static function attempts_key( string $scope, string $ip_hash ): string {
+		return 'feriae_tries_' . md5( $scope . '|' . $ip_hash );
+	}
+
 	public static function is_bot( array $input ): bool {
 		return '' !== trim( (string) ( $input['website'] ?? '' ) );
 	}
 
+	/**
+	 * The hashed rate-limit bucket for a visitor IP. Never empty: a missing or
+	 * malformed address shares one "unknown" bucket rather than escaping the
+	 * limits.
+	 */
 	public static function hash_ip( string $ip ): string {
-		return '' === $ip ? '' : hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) );
+		return hash_hmac( 'sha256', self::ip_bucket( $ip ), wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * The rate-limit bucket for an IP: an IPv4 address as is, an IPv6 address
+	 * by its /64 network (one subscriber usually holds a whole /64, so the
+	 * full address would give them billions of buckets), anything else
+	 * "unknown".
+	 */
+	public static function ip_bucket( string $ip ): string {
+		$ip = trim( $ip );
+		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+			return $ip;
+		}
+		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return self::UNKNOWN_IP;
+		}
+		$packed = (string) inet_pton( $ip );
+		if ( str_starts_with( $packed, str_repeat( "\0", 10 ) . "\xff\xff" ) ) {
+			return (string) inet_ntop( substr( $packed, 12 ) ); // IPv4-mapped (::ffff:192.0.2.1).
+		}
+		return inet_ntop( substr( $packed, 0, 8 ) . str_repeat( "\0", 8 ) ) . '/64';
+	}
+
+	/**
+	 * Counts one request from the visitor's IP under $scope and says whether
+	 * the IP is over $limit for the current $window. For endpoints that create
+	 * no row the per-IP limits could count.
+	 */
+	public static function rate_limited( string $scope, int $limit, int $window ): bool {
+		$ip_hash = self::hash_ip( self::client_ip() );
+		if ( self::attempts( $scope, $ip_hash ) >= $limit ) {
+			return true;
+		}
+		self::note_attempt( $scope, $ip_hash, $window );
+		return false;
 	}
 
 	public static function new_token(): string {
@@ -64,7 +206,10 @@ final class Guard {
 		$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
 
 		/**
-		 * Filters the visitor IP used for rate limiting (e.g. behind a proxy).
+		 * Filters the visitor IP used for rate limiting. Behind a reverse
+		 * proxy or CDN, REMOTE_ADDR is the proxy's, so every visitor shares
+		 * one limit until this returns the real client address (from a header
+		 * only your proxy can set). IPv6 addresses are limited per /64.
 		 *
 		 * @param string $ip IP address.
 		 */

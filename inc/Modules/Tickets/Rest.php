@@ -160,20 +160,38 @@ final class Rest {
 			'closed'         => 403,
 			'rate_limited'   => 429,
 			'invalid'        => 422,
+			'stale'          => 422,
 			'payment_failed' => 502,
 		);
-		return new WP_REST_Response( $result->to_array(), $result->ok ? 200 : ( $codes[ $result->code ] ?? 400 ) );
+		$data = $result->to_array();
+		if ( 'stale' === $result->code ) {
+			// The form's timestamp came from a page cached too long: hand the
+			// script a fresh one (already past the minimum fill time) to resubmit with.
+			$data['ts'] = Guard::fresh_timestamp();
+		}
+		// The reply's redirect can hold the private order token.
+		return self::no_store( new WP_REST_Response( $data, $result->ok ? 200 : ( $codes[ $result->code ] ?? 400 ) ) );
 	}
 
 	/**
 	 * The provider sends the buyer here. Confirm with the provider, then send
 	 * the buyer to the event page with the outcome.
+	 *
+	 * Anyone can build this URL from an order's uuid, so only outcomes the
+	 * provider confirms (paid, declined) act on the query string alone. A
+	 * cancel is just a query flag, so it releases the hold only for the
+	 * browser that placed the order (its order cookie); anyone else's cancel
+	 * leaves the order to finish or expire on its own.
 	 */
 	public function return_from_gateway( WP_REST_Request $request ): WP_REST_Response {
-		$order = ( new Orders() )->by_uuid( sanitize_text_field( (string) $request['feriae_order'] ) );
+		$orders = new Orders();
+		$order  = $orders->by_uuid( sanitize_text_field( (string) $request['feriae_order'] ) );
 		if ( ! $order ) {
 			return $this->redirect( home_url( '/' ) );
 		}
+		$cookie   = 'feriae_order_' . $order->uuid;
+		$token    = isset( $_COOKIE[ $cookie ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ $cookie ] ) ) : '';
+		$is_buyer = $orders->token_matches( $order, $token );
 		$checkout = new Checkout();
 		$gateway  = Gateways::get( $order->gateway );
 		$state    = 'pending';
@@ -181,20 +199,22 @@ final class Rest {
 		if ( Order::COMPLETED === $order->status ) {
 			$state = 'done';
 		} elseif ( $gateway && ! $order->is_final() ) {
-			$query  = array_map( 'sanitize_text_field', array_map( 'strval', $request->get_query_params() ) );
-			$result = $gateway->handle_return( $order, $query );
+			$query     = array_map( 'sanitize_text_field', array_map( 'strval', $request->get_query_params() ) );
+			$cancelled = 'cancel' === ( $query['feriae_checkout'] ?? '' );
+			$result    = $gateway->handle_return( $order, $query );
 			if ( 'paid' === $result->status ) {
 				$checkout->complete( $order, $result->txn );
 				$state = 'done';
 			} elseif ( 'failed' === $result->status ) {
-				$checkout->release( $order, 'cancel' === ( $query['feriae_checkout'] ?? '' ) ? Order::CANCELLED : Order::FAILED );
-				$state = 'cancel' === ( $query['feriae_checkout'] ?? '' ) ? 'cancelled' : 'failed';
+				if ( ! $cancelled || $is_buyer ) {
+					$checkout->release( $order, $cancelled ? Order::CANCELLED : Order::FAILED );
+				}
+				$state = $cancelled ? 'cancelled' : 'failed';
 			}
 		}
 
-		$token = isset( $_COOKIE[ 'feriae_order_' . $order->uuid ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ 'feriae_order_' . $order->uuid ] ) ) : '';
-		$args  = array( 'feriae_checkout' => $state );
-		if ( $token && ( new Orders() )->by_token( $token )?->id === $order->id ) {
+		$args = array( 'feriae_checkout' => $state );
+		if ( $is_buyer ) {
 			$args['feriae_order_token'] = $token;
 		}
 		return $this->redirect( add_query_arg( $args, Checkout::order_page( $order ) ) . '#tickets' );
@@ -223,7 +243,8 @@ final class Rest {
 			static fn( Order $o ) => array_merge(
 				$o->to_array(),
 				array(
-					'event_title'   => html_entity_decode( get_the_title( $o->event_id ), ENT_QUOTES ),
+					// A kept order of a deleted event shows the title saved when it was deleted.
+					'event_title'   => get_post( $o->event_id ) ? html_entity_decode( get_the_title( $o->event_id ), ENT_QUOTES ) : (string) ( $o->meta['event_title'] ?? '' ),
 					'gateway_label' => Gateways::get( $o->gateway )?->label() ?? ( 'free' === $o->gateway ? __( 'Free', 'feriae' ) : $o->gateway ),
 					'oversold'      => ! empty( $o->meta['oversold'] ),
 				)
@@ -322,9 +343,27 @@ final class Rest {
 		return $this->get_gateways();
 	}
 
+	/**
+	 * The redirect can carry the buyer's private order token, so no cache
+	 * (browser, proxy, or page cache) may keep it.
+	 */
 	private function redirect( string $url ): WP_REST_Response {
 		$response = new WP_REST_Response( null, 302 );
+		self::no_store( $response );
 		$response->header( 'Location', $url );
+		return $response;
+	}
+
+	/**
+	 * Marks a response that carries a private order token as uncacheable.
+	 */
+	public static function no_store( WP_REST_Response $response ): WP_REST_Response {
+		foreach ( wp_get_nocache_headers() as $name => $value ) {
+			if ( $value ) {
+				$response->header( $name, $value );
+			}
+		}
+		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
 		return $response;
 	}
 }

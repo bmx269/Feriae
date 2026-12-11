@@ -199,12 +199,12 @@ final class Schema {
 
 	public static function uninstall(): void {
 		global $wpdb;
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::waitlist() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::order_items() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::orders() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::attendees() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::ticket_types() );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::waitlist() ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::order_items() ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::orders() ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::attendees() ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::ticket_types() ) );
 		// phpcs:enable
 		delete_option( self::VERSION_OPTION );
 	}

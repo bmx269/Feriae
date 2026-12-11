@@ -222,11 +222,19 @@ final class Rest {
 
 		$codes = array(
 			'full'         => 409,
+			'busy'         => 409,
+			'checked_in'   => 409,
 			'closed'       => 403,
 			'disabled'     => 404,
 			'rate_limited' => 429,
 			'invalid'      => 422,
+			'stale'        => 422,
 		);
+		if ( 'stale' === $result->code ) {
+			// The form's timestamp came from a page cached too long: hand the
+			// script a fresh one to resubmit with.
+			$data['ts'] = \Feriae\Attendance\Guard::fresh_timestamp();
+		}
 		return new WP_REST_Response( $data, $result->ok ? 200 : ( $codes[ $result->code ] ?? 400 ) );
 	}
 
@@ -297,26 +305,103 @@ final class Rest {
 		return $response;
 	}
 
+	/**
+	 * Staff edits go through the same rules as everyone else's: only the
+	 * status changes below, seats reserved and released with them, and
+	 * check-ins only for people going.
+	 *
+	 * - going → cancelled: frees the seat. Not while checked in, unless the
+	 *   same request undoes the check-in (checked_in false).
+	 * - not going → cancelled; not going or cancelled → going (RSVPs only,
+	 *   if there's room). A cancelled ticket comes back only through a new
+	 *   order, and a ticket waiting for payment or refunded belongs to its
+	 *   order, so neither changes here.
+	 * - Cancelling someone also ends their response's private change link,
+	 *   so it can't re-open what staff cancelled.
+	 */
 	public function update_attendee( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$id       = (int) $request['id'];
 		$attendee = $this->attendees->get( $id );
 		$types    = new TicketTypes();
+		$type     = $types->get( $attendee->ticket_type_id );
+		$to       = $request->has_param( 'status' ) ? (string) $request['status'] : $attendee->status;
+		$check_in = $request->has_param( 'checked_in' ) ? (bool) $request['checked_in'] : null;
+		$undo     = false === $check_in && null !== $attendee->checked_in_utc;
 
-		if ( $request->has_param( 'checked_in' ) ) {
-			$this->attendees->set_checked_in( $id, (bool) $request['checked_in'] );
+		if ( $to !== $attendee->status ) {
+			$error = self::transition_error( $attendee, $to, $type, null !== $attendee->checked_in_utc && ! $undo );
+			if ( $error ) {
+				return $error;
+			}
 		}
-		if ( $request->has_param( 'status' ) && $request['status'] !== $attendee->status ) {
-			if ( Attendee::GOING === $request['status'] ) {
-				if ( ! $types->reserve( $attendee->ticket_type_id, 1 ) ) {
-					return new WP_Error( 'feriae_full', __( 'There are no spots left.', 'feriae' ), array( 'status' => 409 ) );
+		if ( true === $check_in && Attendee::GOING !== $to ) {
+			return new WP_Error( 'feriae_not_going', __( 'Only people who are going can be checked in.', 'feriae' ), array( 'status' => 409 ) );
+		}
+
+		if ( Attendee::CANCELLED === $to ) {
+			// First, so a change already under way through the link fails (see Service::respond()).
+			$this->attendees->revoke_link( $attendee->group_uuid );
+		}
+		if ( $to !== $attendee->status ) {
+			if ( Attendee::GOING === $to && ! $types->reserve( $attendee->ticket_type_id, 1 ) ) {
+				return new WP_Error( 'feriae_full', __( 'There are no spots left.', 'feriae' ), array( 'status' => 409 ) );
+			}
+			if ( ! $this->attendees->transition( $id, $attendee->status, $to, $undo ) ) {
+				if ( Attendee::GOING === $to ) {
+					$types->release( $attendee->ticket_type_id, 1 );
 				}
-			} elseif ( Attendee::GOING === $attendee->status ) {
+				return new WP_Error( 'feriae_changed', __( 'This attendee was changed meanwhile (checked in, or their response updated). Reload and try again.', 'feriae' ), array( 'status' => 409 ) );
+			}
+			if ( Attendee::GOING === $attendee->status ) {
 				$types->release( $attendee->ticket_type_id, 1 );
 			}
-			$this->attendees->set_status( $id, (string) $request['status'] );
+			$undo = false; // Done with the status change.
 		}
 
-		return new WP_REST_Response( $this->attendees->get( $id )->to_array() );
+		if ( true === $check_in ) {
+			// Keeps the first check-in time; refused if they stopped going meanwhile.
+			$this->attendees->check_in( $id );
+		} elseif ( $undo ) {
+			$this->attendees->set_checked_in( $id, false );
+		}
+
+		$fresh = $this->attendees->get( $id );
+		if ( true === $check_in && null === $fresh->checked_in_utc ) {
+			return new WP_Error( 'feriae_not_going', __( 'Only people who are going can be checked in.', 'feriae' ), array( 'status' => 409 ) );
+		}
+		return new WP_REST_Response( $fresh->to_array() );
+	}
+
+	/**
+	 * Why staff can't move an attendee to $to, or null when they can.
+	 */
+	private static function transition_error( Attendee $attendee, string $to, ?\Feriae\Attendance\TicketType $type, bool $checked_in ): ?WP_Error {
+		$invalid = static fn( string $message ) => new WP_Error( 'feriae_invalid_transition', $message, array( 'status' => 409 ) );
+		$is_rsvp = $type && 'rsvp' === $type->kind;
+		$from    = $attendee->status;
+
+		if ( in_array( $from, Attendees::CLAIMED, true ) ) {
+			return new WP_Error( 'feriae_changed', __( 'This response is being changed right now. Reload and try again.', 'feriae' ), array( 'status' => 409 ) );
+		}
+		if ( Attendee::CANCELLED === $to ) {
+			if ( ! in_array( $from, array( Attendee::GOING, Attendee::NOT_GOING ), true ) ) {
+				return $invalid( __( 'Only a confirmed booking can be cancelled here. Bookings waiting for payment, and refunds, are handled on their order.', 'feriae' ) );
+			}
+			if ( $checked_in ) {
+				return new WP_Error( 'feriae_checked_in', __( 'This person has already been checked in. Undo the check-in first.', 'feriae' ), array( 'status' => 409 ) );
+			}
+			return null;
+		}
+		if ( Attendee::GOING === $to ) {
+			if ( ! $is_rsvp ) {
+				return $invalid( __( 'A ticket can only be confirmed by its order (a cancelled ticket needs a new order).', 'feriae' ) );
+			}
+			if ( ! in_array( $from, array( Attendee::NOT_GOING, Attendee::CANCELLED ), true ) ) {
+				return $invalid( __( 'This RSVP can’t be changed to going.', 'feriae' ) );
+			}
+			return null;
+		}
+		return $invalid( __( 'That status change isn’t allowed.', 'feriae' ) );
 	}
 
 	public static function capability(): string {

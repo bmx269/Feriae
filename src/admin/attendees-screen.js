@@ -238,7 +238,9 @@ export default function AttendeesScreen( { root } ) {
 				label: __( 'Cancel RSVP', 'feriae' ),
 				supportsBulk: true,
 				isDestructive: true,
-				isEligible: ( item ) => item.status === 'going',
+				// Someone already checked in needs their check-in undone first.
+				isEligible: ( item ) =>
+					item.status === 'going' && ! item.checked_in,
 				callback: ( items ) => update( items, { status: 'cancelled' } ),
 			},
 		],

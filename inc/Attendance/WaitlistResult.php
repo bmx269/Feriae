@@ -8,7 +8,10 @@
 namespace Feriae\Attendance;
 
 /**
- * Codes: waitlisted, exists, left (success); invalid, disabled, available.
+ * Codes: waitlisted, left (success); invalid, stale (form timestamp too old),
+ * disabled, closed, available, rate_limited.
+ * A join for an address already on the list answers "waitlisted", as a new
+ * join does.
  */
 final class WaitlistResult {
 
@@ -30,6 +33,9 @@ final class WaitlistResult {
 	}
 
 	/**
+	 * The public reply. No place in line: an address already on the list
+	 * gets the same reply as a new join, so a join can't reveal who is on it.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function to_array(): array {
@@ -37,7 +43,6 @@ final class WaitlistResult {
 			'ok'       => $this->ok,
 			'code'     => $this->code,
 			'message'  => $this->message,
-			'position' => $this->position ?: null,
 		);
 	}
 }

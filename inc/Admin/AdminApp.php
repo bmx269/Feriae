@@ -166,7 +166,7 @@ final class AdminApp {
 	}
 
 	public function render_app(): void {
-		$screen = self::SETUP_SLUG === ( $_GET['page'] ?? '' ) ? 'setup' : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$screen = self::SETUP_SLUG === sanitize_text_field( wp_unslash( $_GET['page'] ?? '' ) ) ? 'setup' : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		printf(
 			'<div id="feriae-admin" class="feriae-admin" data-screen="%s"><noscript>%s</noscript></div>',
 			esc_attr( $screen ),

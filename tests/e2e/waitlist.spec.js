@@ -26,7 +26,11 @@ test.describe( 'Waitlist', () => {
 		await rsvp.getByRole( 'button', { name: 'Join the waitlist' } ).click();
 
 		const message = rsvp.locator( '.feriae-rsvp__live' );
-		await expect( message ).toHaveText( /on the waitlist \(#1\)/ );
+		// The place in line goes in the email only; the reply is the same for
+		// an address already on the list.
+		await expect( message ).toHaveText(
+			'You’re on the waitlist. Check your email for the details.'
+		);
 		await expect( message ).toBeFocused();
 
 		await page.goto(

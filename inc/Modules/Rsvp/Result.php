@@ -9,7 +9,8 @@ namespace Feriae\Modules\Rsvp;
 
 /**
  * Outcome of respond()/cancel(). `code` is machine-readable: going, not_going,
- * exists, cancelled (success) or invalid, closed, full, disabled, rate_limited.
+ * cancelled (success) or invalid, stale (form timestamp too old), closed,
+ * full, disabled, rate_limited, busy, checked_in.
  */
 final class Result {
 

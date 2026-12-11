@@ -8,6 +8,7 @@
 namespace Feriae\Frontend;
 
 use DateTimeImmutable;
+use Feriae\Content\CalendarEntry;
 use Feriae\Content\EventStatus;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
@@ -31,6 +32,24 @@ final class CalendarView {
 
 	/** Whether the calendar being rendered depends on the current time. See expires(). */
 	private static bool $moves_with_time = false;
+
+	/** Whether a view that pages found the requested page. See render(). */
+	private static bool $page_exists = false;
+
+	/**
+	 * Stands in for the page address in links while a calendar renders, so the
+	 * rendered HTML (and its cache entry) is the same whatever path or other
+	 * query args the request had. render() puts the real address back.
+	 */
+	private const BASE = '/__feriae_calendar_base__';
+
+	/**
+	 * The calendar query args of the calendar being rendered, normalised
+	 * (query_args()); links keep these. Null outside render().
+	 *
+	 * @var array<string, mixed>|null
+	 */
+	private static ?array $current = null;
 
 	/**
 	 * @param array<string, mixed> $attributes Block attributes.
@@ -70,17 +89,17 @@ final class CalendarView {
 	public function render(): string {
 		++self::$instance;
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation params.
-		$params = array_intersect_key( wp_unslash( $_GET ), array_flip( self::params() ) );
-		$key    = 'cal:' . md5(
+		$state = $this->state();
+		$query = self::query_args( $state );
+		// Keyed on what the calendar shows, never on the raw request: other query
+		// args and unparsed values would let anyone store endless copies. Links
+		// carry a placeholder for the page address (BASE), filled in per request.
+		$key = 'cal:' . md5(
 			wp_json_encode(
 				array(
 					$this->attributes,
-					$params,
+					$query,
 					self::$instance,
-					// The base every link and the filter form are built from (path plus
-					// any non-calendar query args), so cached links match the request.
-					remove_query_arg( self::params() ),
 					get_locale(),
 					// The today marker and default month or day. Entries also expire
 					// when an "upcoming" list next changes; see expires().
@@ -105,18 +124,30 @@ final class CalendarView {
 		// Without an object cache, entries are database rows: don't store one per
 		// free-text search, which anyone can vary endlessly.
 		$persistent = wp_using_ext_object_cache();
-		if ( ! $persistent && '' !== trim( (string) ( $params['feriae_s'] ?? '' ) ) ) {
+		if ( ! $persistent && '' !== $state['search'] ) {
 			$use_cache = false;
 		}
 		if ( $use_cache ) {
 			$html = $persistent ? wp_cache_get( $key, Repository::CACHE_GROUP ) : get_transient( self::transient( $key ) );
 			if ( is_string( $html ) ) {
-				return $html;
+				return self::with_base( $html );
 			}
 		}
 
+		$outer                 = self::$current;
+		self::$current         = $query;
 		self::$moves_with_time = false;
-		$html                  = $this->render_uncached();
+		self::$page_exists     = false;
+		try {
+			$html = $this->render_uncached( $state );
+		} finally {
+			self::$current = $outer;
+		}
+		// Page numbers have no upper bound: only store pages that exist. A view
+		// that ignores pages leaves this unset, and stores page 1 only.
+		if ( $state['page'] > 1 && ! self::$page_exists ) {
+			$use_cache = false;
+		}
 		if ( $use_cache ) {
 			$ttl = self::expires() - time();
 			if ( $persistent ) {
@@ -125,7 +156,21 @@ final class CalendarView {
 				set_transient( self::transient( $key ), $html, $ttl );
 			}
 		}
-		return $html;
+		return self::with_base( $html );
+	}
+
+	/**
+	 * Puts this request's address (path plus any non-calendar query args)
+	 * where rendered links have the BASE placeholder.
+	 */
+	private static function with_base( string $html ): string {
+		$base = rtrim( remove_query_arg( self::params() ), '?' );
+		$url  = esc_url( $base );
+		return str_replace(
+			array( self::BASE . '?', self::BASE ),
+			array( $url . ( str_contains( $base, '?' ) ? '&#038;' : '?' ), $url ),
+			$html
+		);
 	}
 
 	private static function transient( string $key ): string {
@@ -145,7 +190,12 @@ final class CalendarView {
 		return max( time() + 1, $until );
 	}
 
-	private function render_uncached(): string {
+	/**
+	 * The view, date, page, and filters this request asks for, validated.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function state(): array {
 		$views   = self::views();
 		$enabled = array_values( array_intersect( (array) ( $this->attributes['views'] ?? array( 'month', 'list' ) ), array_keys( $views ) ) ) ?: array( 'month' );
 		$wanted  = (string) ( $this->attributes['defaultView'] ?? '' ) ?: (string) feriae()->settings()->get( 'default_view' );
@@ -155,15 +205,15 @@ final class CalendarView {
 		$requested = sanitize_key( wp_unslash( $_GET['feriae_view'] ?? '' ) );
 		$state     = array(
 			'view'       => in_array( $requested, $enabled, true ) ? $requested : $default,
-			'month'      => self::parse_month( (string) wp_unslash( $_GET['feriae_month'] ?? '' ) ),
-			'date'       => self::parse_date( (string) wp_unslash( $_GET['feriae_date'] ?? '' ) ),
+			'month'      => self::parse_month( sanitize_text_field( wp_unslash( $_GET['feriae_month'] ?? '' ) ) ),
+			'date'       => self::parse_date( sanitize_text_field( wp_unslash( $_GET['feriae_date'] ?? '' ) ) ),
 			'page'       => max( 1, absint( $_GET['feriae_page'] ?? 1 ) ),
 			'past'       => ! empty( $_GET['feriae_past'] ),
 			'categories' => array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) ),
 			'enabled'    => $enabled,
 			'category'   => null,
 			'search'     => mb_substr( sanitize_text_field( wp_unslash( $_GET['feriae_s'] ?? '' ) ), 0, 100 ),
-			'weekdays'   => self::requested_weekdays( wp_unslash( $_GET['feriae_dow'] ?? array() ) ),
+			'weekdays'   => self::requested_weekdays( map_deep( wp_unslash( $_GET['feriae_dow'] ?? array() ), 'sanitize_text_field' ) ),
 			'terms'      => self::requested_terms(),
 		);
 		$state['category'] = $this->requested_category( sanitize_title( wp_unslash( $_GET['feriae_cat'] ?? '' ) ), $state['categories'] );
@@ -172,6 +222,40 @@ final class CalendarView {
 			$state['categories'] = array( $state['category']->term_id );
 		}
 		// phpcs:enable
+		return $state;
+	}
+
+	/**
+	 * The calendar query args a request with this state has, in one form for
+	 * each state: what links keep, and what the render cache is keyed on.
+	 * Month and view stay only when the request named them.
+	 *
+	 * @param array<string, mixed> $state View state (state()).
+	 * @return array<string, mixed>
+	 */
+	private static function query_args( array $state ): array {
+		$args = array(
+			'feriae_view'  => isset( $_GET['feriae_view'] ) ? $state['view'] : null, // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			'feriae_month' => isset( $_GET['feriae_month'] ) ? $state['month']->format( 'Y-m' ) : null, // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			'feriae_date'  => $state['date']?->format( 'Y-m-d' ),
+			'feriae_page'  => $state['page'] > 1 ? $state['page'] : null,
+			'feriae_past'  => $state['past'] ? '1' : null,
+			'feriae_cat'   => $state['category']?->slug,
+			'feriae_s'     => '' !== $state['search'] ? $state['search'] : null,
+			'feriae_dow'   => $state['weekdays'] ? $state['weekdays'] : null,
+		);
+		foreach ( $state['terms'] as $taxonomy => $ids ) {
+			$args[ $taxonomy ] = array_map( static fn( int $id ) => get_term( $id, $taxonomy )->slug, $ids );
+		}
+		return array_filter( $args, static fn( $v ) => null !== $v );
+	}
+
+	/**
+	 * @param array<string, mixed> $state View state (state()).
+	 */
+	private function render_uncached( array $state ): string {
+		$views   = self::views();
+		$enabled = $state['enabled'];
 
 		$region = 'feriae-calendar-' . self::$instance;
 
@@ -664,8 +748,9 @@ final class CalendarView {
 			$title              = __( 'Upcoming events', 'feriae' );
 		}
 
-		$result = feriae()->occurrences()->query( $args );
-		$tag    = $view->heading_tag();
+		$result            = feriae()->occurrences()->query( $args );
+		self::$page_exists = $state['page'] <= max( 1, $result['pages'] );
+		$tag               = $view->heading_tag();
 		$items  = $result['items'];
 		if ( $state['past'] ) {
 			// Fetched newest first, so each page holds the events just before the next; shown in date order.
@@ -810,8 +895,10 @@ final class CalendarView {
 		if ( $venue ) {
 			$html .= '<p class="feriae-event-card__venue">' . esc_html( get_the_title( $venue ) ) . '</p>';
 		}
-		if ( $options['excerpt'] && has_excerpt( $event->post ) ) {
-			$html .= '<p class="feriae-event-card__excerpt">' . esc_html( get_the_excerpt( $event->post ) ) . '</p>';
+		// Rendered lists are cached and shared: never the text of a protected event.
+		$excerpt = $options['excerpt'] && has_excerpt( $event->post ) ? CalendarEntry::excerpt( $event->post ) : '';
+		if ( '' !== $excerpt ) {
+			$html .= '<p class="feriae-event-card__excerpt">' . esc_html( $excerpt ) . '</p>';
 		}
 		$html .= '</div>' . $image . '</article>';
 
@@ -874,6 +961,15 @@ final class CalendarView {
 			'title' => $entry['title'],
 			'url'   => $entry['url'],
 		);
+		// A password-protected event's page shows none of its details until
+		// the password is entered (EventDetails::render()). The popup is
+		// public and cached, so it can't know who entered it: it keeps to what
+		// the calendar itself shows (title, date, status, categories, image)
+		// and leaves out the details behind the password. Its description and
+		// sign-up links are already empty (CalendarEntry::is_protected()).
+		if ( \Feriae\Content\CalendarEntry::is_protected( $event->post ) ) {
+			$shown = array_diff_key( $shown, array_flip( array( 'venue', 'address', 'organizers', 'cost', 'website' ) ) );
+		}
 
 		foreach ( array_keys( $shown ) as $key ) {
 			switch ( $key ) {
@@ -1127,7 +1223,9 @@ final class CalendarView {
 	private static function requested_terms(): array {
 		$out = array();
 		foreach ( array_keys( \Feriae\Content\Attributes::all() ) as $taxonomy ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			// Each slug goes through sanitize_title() below. A general sanitizer here would
+			// split nothing yet and strip the %xx octets of non-ASCII slugs.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$value = wp_unslash( $_GET[ $taxonomy ] ?? array() );
 			$slugs = array_map( 'sanitize_title', is_array( $value ) ? $value : explode( ',', (string) $value ) );
 			$ids   = array();
@@ -1249,7 +1347,7 @@ final class CalendarView {
 			'<form class="feriae-calendar__filters%s" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter">',
 			'pills' === ( Appearance::values()['choice_style'] ?? '' ) ? ' is-pills' : '',
 			esc_attr__( 'Filter events', 'feriae' ),
-			esc_url( remove_query_arg( self::params() ) )
+			esc_url( self::base() )
 		);
 		// Keep the current view, month, date, and past/upcoming; filtering starts again at page 1.
 		$keep = array(
@@ -1382,17 +1480,34 @@ final class CalendarView {
 	 * @param array<string, mixed> $params Params to set.
 	 */
 	public static function url( array $params ): string {
-		$keep = array();
-		foreach ( self::params() as $key ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET[ $key ] ) && 'feriae_page' !== $key ) {
-				$value        = wp_unslash( $_GET[ $key ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				$keep[ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( $value );
+		$keep = self::$current;
+		if ( null === $keep ) {
+			$keep = array();
+			foreach ( self::params() as $key ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( isset( $_GET[ $key ] ) ) {
+					$value        = wp_unslash( $_GET[ $key ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+					$keep[ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( $value );
+				}
 			}
 		}
+		unset( $keep['feriae_page'] );
 		$params = array_merge( $keep, $params );
-		$url    = remove_query_arg( self::params() );
-		return add_query_arg( array_filter( $params, static fn( $v ) => null !== $v ), $url );
+		// add_query_arg() doesn't encode values: free text must be, or "&", "#",
+		// "+" and the like in a search end it or change it. (Slugs and dates
+		// are URL-safe already; a term slug is stored percent-encoded.)
+		if ( isset( $params['feriae_s'] ) && is_string( $params['feriae_s'] ) ) {
+			$params['feriae_s'] = rawurlencode( $params['feriae_s'] );
+		}
+		return add_query_arg( array_filter( $params, static fn( $v ) => null !== $v ), self::base() );
+	}
+
+	/**
+	 * What links and the filter form are built on: the BASE placeholder while
+	 * a calendar renders, else the current address without calendar args.
+	 */
+	private static function base(): string {
+		return null !== self::$current ? self::BASE : remove_query_arg( self::params() );
 	}
 
 	/**
@@ -1440,7 +1555,11 @@ final class CalendarView {
 
 	private static function parse_date( string $value ): ?DateTimeImmutable {
 		$date = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ? DateTimeImmutable::createFromFormat( '!Y-m-d', $value, wp_timezone() ) : false;
-		return $date ?: null;
+		if ( ! $date ) {
+			return null;
+		}
+		// The same range as month navigation.
+		return max( self::range_start(), min( self::range_end()->modify( 'last day of this month' ), $date ) );
 	}
 
 	private static function range_start(): DateTimeImmutable {

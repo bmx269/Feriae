@@ -88,6 +88,43 @@ final class WaitlistFormsTest extends TestCase {
 		$this->assertSame( 404, rest_do_request( $leave )->get_status(), 'Tokens work once.' );
 	}
 
+	public function test_a_stale_waitlist_timestamp_gets_a_fresh_one(): void {
+		$event = $this->upcoming();
+		update_post_meta( $event, Tickets::META_KEY, array( array( 'key' => 'vip', 'name' => 'VIP', 'price' => '50', 'capacity' => 1, 'waitlist' => true ) ) );
+		$type = ( new TicketTypes() )->find( $event, Tickets::KEY_PREFIX . 'vip' );
+		( new Checkout() )->place( $event, array( 'name' => 'A', 'email' => 'a@example.com', 'tickets' => array( $type->id => 1 ), 'gateway' => 'manual', 'ts' => Guard::sign_timestamp( time() - 10 ) ) );
+
+		$join = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$event}/waitlist" );
+		$join->set_body_params( array( 'ticket_type_id' => $type->id, 'name' => 'W', 'email' => 'w@example.com', 'quantity' => 1, 'ts' => Guard::sign_timestamp( time() - Guard::MAX_AGE - 60 ) ) );
+		$stale = rest_do_request( $join );
+
+		$this->assertSame( 422, $stale->get_status() );
+		$this->assertSame( 'stale', $stale->get_data()['code'] );
+		$this->assertSame( \Feriae\Attendance\WaitlistController::result_text( 'stale' ), $stale->get_data()['message'], 'The no-JS page says the same.' );
+		$this->assertTrue( Guard::verify_timestamp( $stale->get_data()['ts'] ), 'The fresh timestamp is accepted straight away.' );
+		$this->assertSame( 0, ( new WaitlistService() )->waiting_count( $type->id ) );
+
+		$join->set_param( 'ts', $stale->get_data()['ts'] );
+		$this->assertSame( 'waitlisted', rest_do_request( $join )->get_data()['code'] );
+		$this->assertSame( 1, ( new WaitlistService() )->waiting_count( $type->id ) );
+	}
+
+	public function test_a_stale_rsvp_waitlist_timestamp_gets_a_fresh_one(): void {
+		$event = $this->upcoming();
+		update_post_meta( $event, Rsvp::META_KEY, array( 'enabled' => true, 'capacity' => 1, 'max_per_response' => 3, 'waitlist' => true ) );
+		( new Rsvp() )->respond( $event, array( 'name' => 'A', 'email' => 'a@example.com', 'ts' => Guard::sign_timestamp( time() - 10 ) ) );
+
+		$request = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$event}/rsvp" );
+		$request->set_body_params( array( 'name' => 'B', 'email' => 'b@example.com', 'status' => 'waitlist', 'quantity' => 1, 'ts' => Guard::sign_timestamp( time() - Guard::MAX_AGE - 60 ) ) );
+		$stale = rest_do_request( $request );
+		$this->assertSame( 422, $stale->get_status() );
+		$this->assertSame( 'stale', $stale->get_data()['code'] );
+		$this->assertTrue( Guard::verify_timestamp( $stale->get_data()['ts'] ) );
+
+		$request->set_param( 'ts', $stale->get_data()['ts'] );
+		$this->assertSame( 'waitlisted', rest_do_request( $request )->get_data()['code'] );
+	}
+
 	public function test_sold_out_tickets_offer_a_waitlist_form_and_rest_join(): void {
 		$event = $this->upcoming();
 		update_post_meta( $event, Tickets::META_KEY, array( array( 'key' => 'vip', 'name' => 'VIP', 'price' => '50', 'capacity' => 1, 'waitlist' => true ) ) );

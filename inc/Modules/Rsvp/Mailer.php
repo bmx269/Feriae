@@ -40,8 +40,7 @@ final class Mailer {
 			sprintf( __( 'Hi %s,', 'feriae' ), $lead->name ),
 			'',
 			$going
-				/* translators: 1: number of people, 2: event title */
-				? sprintf( _n( 'You’re confirmed for %2$s.', 'You’re confirmed for %2$s, party of %1$d.', count( $people ), 'feriae' ), count( $people ), $title )
+				? self::confirmed_line( count( $people ), $title )
 				/* translators: %s: event title */
 				: sprintf( __( 'We’ve noted that you can’t make it to %s.', 'feriae' ), $title ),
 			'',
@@ -87,6 +86,20 @@ final class Mailer {
 	public static function manage_url( int $event_id, string $token, ?Occurrence $occurrence = null ): string {
 		$url = $occurrence ? feriae_occurrence_url( $occurrence ) : get_permalink( $event_id );
 		return add_query_arg( 'feriae_rsvp_token', rawurlencode( $token ), $url ) . '#rsvp';
+	}
+
+	/**
+	 * "You're confirmed for …". A party of one gets its own string without
+	 * the count; larger parties use _n() with the count in every form, since
+	 * some languages use the singular form for numbers other than one.
+	 */
+	private static function confirmed_line( int $count, string $title ): string {
+		if ( 1 === $count ) {
+			/* translators: %s: event title */
+			return sprintf( __( 'You’re confirmed for %s.', 'feriae' ), $title );
+		}
+		/* translators: 1: number of people, 2: event title */
+		return sprintf( _n( 'You’re confirmed for %2$s, party of %1$d.', 'You’re confirmed for %2$s, party of %1$d.', $count, 'feriae' ), $count, $title );
 	}
 
 	/**

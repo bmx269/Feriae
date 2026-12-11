@@ -227,14 +227,14 @@ final class Module extends AbstractModule {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- public form, protected by honeypot, signed timestamp, and rate limit (nonces break on cached pages).
 		$event_id = absint( $_POST['event_id'] ?? 0 );
 		$input    = array(
-			'name'     => wp_unslash( $_POST['name'] ?? '' ),
-			'email'    => wp_unslash( $_POST['email'] ?? '' ),
+			'name'     => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
+			'email'    => sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
 			'status'   => sanitize_key( wp_unslash( $_POST['status'] ?? 'going' ) ),
 			'quantity' => absint( $_POST['quantity'] ?? 1 ),
 			'sequence' => absint( $_POST['sequence'] ?? 0 ),
-			'attendees' => wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ),
+			'attendees' => map_deep( wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ), 'sanitize_textarea_field' ),
 			'token'    => sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) ),
-			'website'  => wp_unslash( $_POST['website'] ?? '' ),
+			'website' => empty( $_POST['website'] ) ? '' : 'filled', // Honeypot: only whether it was filled matters.
 			'ts'       => sanitize_text_field( wp_unslash( $_POST['ts'] ?? '' ) ),
 			'ip'       => self::client_ip(),
 		);

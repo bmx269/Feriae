@@ -61,8 +61,8 @@ final class Checkout {
 			return array();
 		}
 		$table = Schema::ticket_types();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND sequence = 0 AND kind = 'paid' AND status = 'active' ORDER BY id", $event_id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE event_id = %d AND sequence = 0 AND kind = 'paid' AND status = 'active' ORDER BY id", $table, $event_id ) );
 		$out  = array();
 		foreach ( $rows as $row ) {
 			$type = $this->types->for_date( TicketType::from_row( $row ), $sequence );
@@ -121,6 +121,10 @@ final class Checkout {
 			return CheckoutResult::error( 'invalid', __( 'Please try again.', 'feriae' ) );
 		}
 		if ( ! Guard::verify_timestamp( (string) ( $input['ts'] ?? '' ) ) ) {
+			if ( Guard::timestamp_expired( (string) ( $input['ts'] ?? '' ) ) ) {
+				// From a page cached or left open too long: the form gets a fresh timestamp.
+				return CheckoutResult::error( 'stale', __( 'This page was open for a long time. Please submit the form again.', 'feriae' ) );
+			}
 			return CheckoutResult::error( 'invalid', __( 'Please wait a moment and submit the form again.', 'feriae' ) );
 		}
 
@@ -154,14 +158,19 @@ final class Checkout {
 		} else {
 			$types = $this->ticket_types( $event_id, false, absint( $input['sequence'] ?? 0 ) );
 		}
-		$count    = 0;
-		$total    = 0;
+		// One line per ticket type: keys that name the same type ("5", "05")
+		// are added together, so max_per_order applies to the order's total.
+		$requested = array();
 		foreach ( (array) ( $input['tickets'] ?? array() ) as $type_id => $quantity ) {
 			$quantity = (int) $quantity;
-			if ( $quantity <= 0 ) {
-				continue;
+			if ( $quantity > 0 ) {
+				$requested[ (int) $type_id ] = ( $requested[ (int) $type_id ] ?? 0 ) + $quantity;
 			}
-			$type = $types[ (int) $type_id ] ?? null;
+		}
+		$count = 0;
+		$total = 0;
+		foreach ( $requested as $type_id => $quantity ) {
+			$type = $types[ $type_id ] ?? null;
 			if ( ! $type ) {
 				return CheckoutResult::error( 'invalid', __( 'One of those tickets is no longer available.', 'feriae' ) );
 			}
@@ -323,35 +332,28 @@ final class Checkout {
 	 * the order is flagged for the organiser if not.
 	 */
 	public function complete( Order $order, string $txn = '' ): bool {
-		$fresh = $this->orders->get( $order->id );
+		// Completion, expiry, failure, and cancellation are each a conditional
+		// UPDATE from the status this request read, so only one of them wins.
+		// If another request moved the order in between (the hold expired just
+		// as the payment arrived), read it again and take the path for its new
+		// status: a payment is never left on an order that stays expired.
+		$fresh = null;
+		for ( $attempt = 0; $attempt < 3 && ! $fresh; $attempt++ ) {
+			$read = $this->orders->get( $order->id );
+			if ( ! $read || ! in_array( $read->status, array( Order::PENDING, Order::UNPAID, Order::EXPIRED, Order::FAILED, Order::CANCELLED ), true ) ) {
+				return false; // Gone, or already completed (or refunded) by another request.
+			}
+			if ( $this->orders->transition( $read->id, array( $read->status ), Order::COMPLETED, array( 'gateway_txn' => $txn, 'expires_utc' => null ) ) ) {
+				$fresh = $read;
+			}
+		}
 		if ( ! $fresh ) {
 			return false;
 		}
+
+		// A late payment: its hold was released, so take the seats back.
 		if ( in_array( $fresh->status, array( Order::EXPIRED, Order::FAILED, Order::CANCELLED ), true ) ) {
-			$oversold = false;
-			foreach ( $this->orders->items( $fresh->id ) as $item ) {
-				if ( ! $this->types->reserve( (int) $item->ticket_type_id, (int) $item->quantity ) ) {
-					$this->types->force_add( (int) $item->ticket_type_id, (int) $item->quantity );
-					$oversold = true;
-				}
-			}
-			$meta = $fresh->meta;
-			if ( $oversold ) {
-				$meta['oversold'] = true;
-			}
-			if ( ! $this->orders->transition( $fresh->id, array( $fresh->status ), Order::COMPLETED, array( 'gateway_txn' => $txn, 'expires_utc' => null, 'meta' => wp_json_encode( $meta ) ) ) ) {
-				return false;
-			}
-			if ( $oversold ) {
-				/**
-				 * Fires when a late payment completed an order whose seats had been resold.
-				 *
-				 * @param Order $order Order.
-				 */
-				do_action( 'feriae/tickets/oversold', $this->orders->get( $fresh->id ) );
-			}
-		} elseif ( ! $this->orders->transition( $fresh->id, array( Order::PENDING, Order::UNPAID ), Order::COMPLETED, array( 'gateway_txn' => $txn, 'expires_utc' => null ) ) ) {
-			return false; // Already completed (or refunded) by another request.
+			$this->retake_seats( $fresh );
 		}
 
 		$this->attendees->set_group_status( $fresh->uuid, Attendee::GOING );
@@ -367,6 +369,47 @@ final class Checkout {
 		 */
 		do_action( 'feriae/tickets/order_completed', $order );
 		return true;
+	}
+
+	/**
+	 * Records a payment the provider confirmed (from a webhook). True when the
+	 * order is paid now or already was (a repeated delivery, or refunded
+	 * since); false when the payment couldn't be recorded, so the webhook can
+	 * answer with an error and the provider retries instead of being told all
+	 * is well.
+	 */
+	public function record_payment( Order $order, string $txn ): bool {
+		if ( $this->complete( $order, $txn ) ) {
+			return true;
+		}
+		$fresh = $this->orders->get( $order->id );
+		return $fresh && in_array( $fresh->status, array( Order::COMPLETED, Order::REFUNDED ), true );
+	}
+
+	/**
+	 * Takes back the seats of an order completed after its hold was released.
+	 * If they were resold, it adds them anyway (money is never kept without a
+	 * ticket) and flags the order for the organiser.
+	 */
+	private function retake_seats( Order $order ): void {
+		$oversold = false;
+		foreach ( $this->orders->items( $order->id ) as $item ) {
+			if ( ! $this->types->reserve( (int) $item->ticket_type_id, (int) $item->quantity ) ) {
+				$this->types->force_add( (int) $item->ticket_type_id, (int) $item->quantity );
+				$oversold = true;
+			}
+		}
+		if ( ! $oversold ) {
+			return;
+		}
+		$this->orders->update( $order->id, array( 'meta' => array_merge( $this->orders->get( $order->id )?->meta ?? array(), array( 'oversold' => true ) ) ) );
+
+		/**
+		 * Fires when a late payment completed an order whose seats had been resold.
+		 *
+		 * @param Order $order Order.
+		 */
+		do_action( 'feriae/tickets/oversold', $this->orders->get( $order->id ) );
 	}
 
 	/**
@@ -467,8 +510,8 @@ final class Checkout {
 			return 0;
 		}
 		$table = Schema::orders();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE ip_hash = %s AND created_utc >= %s", $ip_hash, gmdate( 'Y-m-d H:i:s', time() - self::RATE_SPAN ) ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ip_hash = %s AND created_utc >= %s', $table, $ip_hash, gmdate( 'Y-m-d H:i:s', time() - self::RATE_SPAN ) ) );
 	}
 
 	/**

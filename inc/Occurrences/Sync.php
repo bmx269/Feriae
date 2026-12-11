@@ -166,8 +166,8 @@ final class Sync {
 
 		$table  = Installer::occurrences_table();
 		$wanted = $this->generator->generate( $event );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$existing = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d", $event_id ), ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$existing = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d', $table, $event_id ), ARRAY_A );
 
 		$by_sequence = array();
 		foreach ( $existing as $row ) {
@@ -205,8 +205,8 @@ final class Sync {
 		}
 
 		if ( $by_sequence ) {
-			$ids = implode( ',', array_map( static fn( $r ) => (int) $r['id'], $by_sequence ) );
-			$wpdb->query( "DELETE FROM {$table} WHERE id IN ({$ids})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			$ids = array_values( array_map( static fn( $r ) => (int) $r['id'], $by_sequence ) );
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( $table ), $ids ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$changed = true;
 		}
 
@@ -247,15 +247,17 @@ final class Sync {
 		if ( ! $types ) {
 			return 0;
 		}
-		$in    = "'" . implode( "','", array_map( 'esc_sql', $types ) ) . "'";
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type IN ({$in}) AND post_status NOT IN ('auto-draft','inherit')" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$types = array_values( $types );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$total = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type IN (' . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ") AND post_status NOT IN ('auto-draft','inherit')", array_merge( array( $wpdb->posts ), $types ) ) );
 
 		update_option( self::MAX_DURATION_OPTION, 0 );
 		$done    = 0;
 		$last_id = 0;
 		do {
 			// Keyset pagination: stable and fast at any offset.
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ({$in}) AND post_status NOT IN ('auto-draft','inherit') AND ID > %d ORDER BY ID LIMIT %d", $last_id, $batch ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN (' . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ") AND post_status NOT IN ('auto-draft','inherit') AND ID > %d ORDER BY ID LIMIT %d", array_merge( array( $wpdb->posts ), $types, array( $last_id, $batch ) ) ) );
 			if ( ! $ids ) {
 				break;
 			}

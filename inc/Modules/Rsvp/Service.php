@@ -176,9 +176,13 @@ final class Service {
 
 		// Bots fill hidden fields; humans can't. Pretend it worked.
 		if ( '' !== trim( (string) ( $input['website'] ?? '' ) ) ) {
-			return Result::ok( 'going', __( 'Thanks! Your RSVP is confirmed.', 'feriae' ) );
+			return Result::ok( Attendee::GOING, self::received_text( Attendee::GOING ) );
 		}
 		if ( ! self::verify_timestamp( (string) ( $input['ts'] ?? '' ) ) ) {
+			if ( \Feriae\Attendance\Guard::timestamp_expired( (string) ( $input['ts'] ?? '' ) ) ) {
+				// From a page cached or left open too long: the form gets a fresh timestamp.
+				return Result::error( 'stale', \Feriae\Attendance\Guard::stale_text() );
+			}
 			return Result::error( 'invalid', __( 'Please wait a moment and submit the form again.', 'feriae' ) );
 		}
 
@@ -237,55 +241,77 @@ final class Service {
 			}
 		}
 
-		$ip_hash = self::hash_ip( (string) ( $input['ip'] ?? '' ) );
-		if ( ! $group && $this->attendees->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) >= self::RATE ) {
-			return Result::error( 'rate_limited', __( 'Too many responses from your connection. Please try again later.', 'feriae' ) );
-		}
+		$changing    = null !== $group;
+		$seats_after = Attendee::GOING === $status ? $qty : 0;
+		$ip_hash     = self::hash_ip( (string) ( $input['ip'] ?? '' ) );
+		if ( ! $changing ) {
+			// Rows this IP created, plus its attempts that created none.
+			$recent = $this->attendees->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) + \Feriae\Attendance\Guard::attempts( 'rsvp', $ip_hash );
+			if ( $recent >= self::RATE ) {
+				return Result::error( 'rate_limited', __( 'Too many responses from your connection. Please try again later.', 'feriae' ) );
+			}
 
-		// A new response for an email that already responded: don't let whoever
-		// typed it change someone else's RSVP. Email the owner a fresh link instead.
-		if ( ! $group ) {
+			// A new response for an email that already responded: don't let whoever
+			// typed it change someone else's RSVP. Email the owner a fresh link instead.
 			$existing = $this->attendees->find_group_by_email( $type->id, $email );
 			if ( $existing ) {
-				// Creates no row, so the per-IP limit can't see it: resend at
-				// most once per window, keeping the owner's current link otherwise.
-				if ( \Feriae\Attendance\Guard::resend_allowed( 'rsvp:' . $existing ) ) {
+				\Feriae\Attendance\Guard::note_attempt( 'rsvp', $ip_hash, self::RATE_SPAN );
+				// Resend at most once per window, keeping the owner's current link
+				// otherwise. Not for a response whose link staff ended by cancelling
+				// someone in it: a fresh link would re-open what they cancelled.
+				if ( '' !== $this->attendees->token_hash( $existing ) && \Feriae\Attendance\Guard::resend_allowed( 'rsvp:' . $existing ) ) {
 					$token = self::new_token();
 					$this->rotate_token( $existing, $token );
 					$this->mailer->manage_link( $event_id, $this->attendees->group( $existing ), $token );
 				}
-				return Result::ok( 'exists', __( 'You’ve already responded. We’ve emailed you a link to change your RSVP.', 'feriae' ) );
+				// Reply as a new response would, so the form can't be used to
+				// find out who has responded.
+				$remaining = $type->remaining();
+				if ( $seats_after > 0 && null !== $remaining && $remaining < $seats_after ) {
+					return self::full( $remaining );
+				}
+				return Result::ok( $status, self::received_text( $status ) );
 			}
 		}
 
-		// Take this response's seats back in one conditional UPDATE: of two
-		// concurrent changes or cancels with the same link, only one moves the
-		// rows, so seats are released once.
-		$moved       = $group ? $this->attendees->move_group_status( $group, Attendee::GOING, Attendee::CANCELLED ) : 0;
-		$seats_after = Attendee::GOING === $status ? $qty : 0;
-		$delta       = $seats_after - $moved;
+		// Claim the response before any seat arithmetic: of two concurrent
+		// changes or cancels with the same link, only one gets its rows, and
+		// the other changes nothing.
+		$held = $changing ? $this->attendees->claim_group( $group ) : 0;
+		if ( null === $held ) {
+			return self::busy();
+		}
+		// Staff may have cancelled someone (which ends the link) since the
+		// link was looked up: checked now that this call holds the rows.
+		if ( $changing && ! $this->link_still_valid( $group, $token ) ) {
+			$this->attendees->unclaim_group( $group );
+			return self::link_gone();
+		}
+		$old_rows = $changing ? $this->attendees->group( $group ) : array();
+		// Rebuilding a response that's been through the door would issue
+		// fresh check-in codes for seats already used.
+		if ( self::any_checked_in( $old_rows ) ) {
+			$this->attendees->unclaim_group( $group );
+			return self::checked_in();
+		}
 
+		$delta = $seats_after - $held;
 		if ( $delta > 0 && ! $this->types->reserve( $type->id, $delta ) ) {
-			if ( $moved > 0 ) {
-				$this->attendees->move_group_status( $group, Attendee::CANCELLED, Attendee::GOING );
+			if ( $changing ) {
+				$this->attendees->unclaim_group( $group );
+			} else {
+				\Feriae\Attendance\Guard::note_attempt( 'rsvp', $ip_hash, self::RATE_SPAN );
 			}
-			$remaining = $this->types->get( $type->id )?->remaining() ?? 0;
-			return Result::error(
-				'full',
-				$remaining > 0
-					/* translators: %d: seats left */
-					? sprintf( _n( 'Only %d spot is left.', 'Only %d spots are left.', $remaining, 'feriae' ), $remaining )
-					: __( 'Sorry, this event is full.', 'feriae' )
-			);
+			return self::full( $this->types->get( $type->id )?->remaining() ?? 0 );
 		}
 		if ( $delta < 0 ) {
 			$this->types->release( $type->id, -$delta );
 		}
 
-		if ( $group ) {
-			// Changing a response: keep the same private link.
-			$token_hash = $this->current_token_hash( $group );
-			$this->attendees->delete_group( $group );
+		if ( $changing ) {
+			// Changing a response: keep the same private link. The new rows go
+			// in before the old ones go, so the link always finds the response.
+			$token_hash = $this->attendees->token_hash( $group );
 		} else {
 			$token      = self::new_token();
 			$token_hash = Attendees::hash_token( $token );
@@ -305,9 +331,10 @@ final class Service {
 			false,
 			$answers['people']
 		);
+		$this->attendees->delete_rows( array_map( static fn( Attendee $a ) => $a->id, $old_rows ) );
 
 		$people = $this->attendees->group( $group );
-		$this->mailer->confirmation( $event_id, $people, $token, '' !== (string) ( $input['token'] ?? '' ) );
+		$this->mailer->confirmation( $event_id, $people, $token, $changing );
 
 		/**
 		 * Fires after an RSVP is created or changed.
@@ -317,6 +344,10 @@ final class Service {
 		 */
 		do_action( 'feriae/rsvp/responded', $people, $event_id );
 
+		if ( ! $changing ) {
+			// Same wording as for an address that already responded (see above).
+			return Result::ok( $status, self::received_text( $status ), $group );
+		}
 		$message = Attendee::GOING === $status
 			? ( 1 === $qty
 				? __( 'You’re going! We’ve emailed you a confirmation.', 'feriae' )
@@ -333,11 +364,22 @@ final class Service {
 	public function cancel( string $token ): Result {
 		$group = $this->attendees->find_group_by_token( $token );
 		if ( ! $group ) {
-			return Result::error( 'invalid', __( 'That link is no longer valid.', 'feriae' ) );
+			return self::link_gone();
 		}
 		$people = $this->attendees->group( $group );
-		// Release only the seats this call moved out of "going" (see respond()).
-		$seats = $this->attendees->move_group_status( $group, Attendee::GOING, Attendee::CANCELLED );
+		// Release only the seats this call claimed (see respond()).
+		$seats = $this->attendees->claim_group( $group );
+		if ( null === $seats ) {
+			return self::busy();
+		}
+		if ( ! $this->link_still_valid( $group, $token ) ) {
+			$this->attendees->unclaim_group( $group );
+			return self::link_gone();
+		}
+		if ( self::any_checked_in( $this->attendees->group( $group ) ) ) {
+			$this->attendees->unclaim_group( $group );
+			return self::checked_in();
+		}
 		if ( $seats > 0 ) {
 			$this->types->release( $people[0]->ticket_type_id, $seats );
 		}
@@ -345,6 +387,50 @@ final class Service {
 
 		do_action( 'feriae/rsvp/cancelled', $people, $people[0]->event_id );
 		return Result::ok( 'cancelled', __( 'Your RSVP has been cancelled.', 'feriae' ), $group );
+	}
+
+	/**
+	 * What a new response is told, whether or not the address had already
+	 * responded (that's only said in the email to the address).
+	 */
+	private static function received_text( string $status ): string {
+		return Attendee::GOING === $status
+			? __( 'Thanks for your RSVP! Check your email for the details.', 'feriae' )
+			: __( 'Thanks for letting us know. Check your email for the details.', 'feriae' );
+	}
+
+	private static function full( int $remaining ): Result {
+		return Result::error(
+			'full',
+			$remaining > 0
+				/* translators: %d: seats left */
+				? sprintf( _n( 'Only %d spot is left.', 'Only %d spots are left.', $remaining, 'feriae' ), $remaining )
+				: __( 'Sorry, this event is full.', 'feriae' )
+		);
+	}
+
+	private static function link_gone(): Result {
+		return Result::error( 'invalid', __( 'That link is no longer valid.', 'feriae' ) );
+	}
+
+	private static function busy(): Result {
+		return Result::error( 'busy', __( 'Your RSVP is being updated. Please try again in a moment.', 'feriae' ) );
+	}
+
+	private static function checked_in(): Result {
+		return Result::error( 'checked_in', __( 'You’ve already been checked in, so this RSVP can’t be changed online. Please contact the organizer.', 'feriae' ) );
+	}
+
+	/**
+	 * @param Attendee[] $people Response rows.
+	 */
+	private static function any_checked_in( array $people ): bool {
+		foreach ( $people as $person ) {
+			if ( null !== $person->checked_in_utc ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -374,10 +460,13 @@ final class Service {
 		$wpdb->update( \Feriae\Attendance\Schema::attendees(), array( 'token_hash' => Attendees::hash_token( $token ) ), array( 'group_uuid' => $group ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
-	private function current_token_hash( string $group ): string {
-		global $wpdb;
-		$table = \Feriae\Attendance\Schema::attendees();
-		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT token_hash FROM {$table} WHERE group_uuid = %s LIMIT 1", $group ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	/**
+	 * Whether a private link still opens its response: staff cancelling
+	 * someone ends it (Attendees::revoke_link()).
+	 */
+	private function link_still_valid( string $group, string $token ): bool {
+		$hash = $this->attendees->token_hash( $group );
+		return '' !== $hash && hash_equals( $hash, Attendees::hash_token( $token ) );
 	}
 
 	public static function new_token(): string {

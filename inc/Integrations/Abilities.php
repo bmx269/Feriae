@@ -9,6 +9,7 @@ namespace Feriae\Integrations;
 
 use Feriae\Content\EventStatus;
 use Feriae\Content\Meta;
+use Feriae\Content\PostTypes;
 use Feriae\Occurrences\Repository;
 use Feriae\Rest\OccurrencesController;
 use WP_Error;
@@ -265,6 +266,11 @@ final class Abilities {
 		}
 		$end = Meta::sanitize_datetime( $input['end'] ?? '' ) ?: $start;
 
+		$venue_id = absint( $input['venue_id'] ?? 0 );
+		if ( $venue_id && ! self::usable_venue( $venue_id ) ) {
+			return new WP_Error( 'feriae_invalid_venue', __( 'No venue with that id, or you can’t use it.', 'feriae' ), array( 'status' => 400 ) );
+		}
+
 		$status = ( 'publish' === ( $input['status'] ?? '' ) && current_user_can( $type->cap->publish_posts ) ) ? 'publish' : 'draft';
 
 		$id = wp_insert_post(
@@ -278,7 +284,7 @@ final class Abilities {
 					'_feriae_end'      => $end,
 					'_feriae_all_day'  => ! empty( $input['all_day'] ),
 					'_feriae_timezone' => Meta::sanitize_timezone( $input['timezone'] ?? '' ),
-					'_feriae_venue_id' => absint( $input['venue_id'] ?? 0 ),
+					'_feriae_venue_id' => $venue_id,
 				),
 			),
 			true
@@ -292,6 +298,18 @@ final class Abilities {
 			'edit_url' => (string) get_edit_post_link( $id, 'raw' ),
 			'link'     => (string) get_permalink( $id ),
 		);
+	}
+
+	/**
+	 * A venue the current user may attach to an event: an existing venue post
+	 * (not trashed) they can read.
+	 */
+	private static function usable_venue( int $venue_id ): bool {
+		$venue = get_post( $venue_id );
+		return $venue
+			&& PostTypes::VENUE === $venue->post_type
+			&& ! in_array( $venue->post_status, array( 'trash', 'auto-draft', 'inherit' ), true )
+			&& current_user_can( 'read_post', $venue_id );
 	}
 
 	/**

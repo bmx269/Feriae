@@ -73,10 +73,11 @@ final class WaitlistTest extends TestCase {
 
 		$joined = $this->respond( $event, 'b@example.com', 1, 'waitlist' );
 		$this->assertSame( 'waitlisted', $joined->code );
-		$this->assertStringContainsString( '#1', $joined->message );
+		$this->assertSame( WaitlistService::joined_text(), $joined->message, 'The place in line is only in the email.' );
 		$this->assertStringContainsString( 'You’re #1 on the waitlist', $this->last_email()->body );
 
-		$this->assertStringContainsString( '#2', $this->respond( $event, 'c@example.com', 1, 'waitlist' )->message );
+		$this->respond( $event, 'c@example.com', 1, 'waitlist' );
+		$this->assertStringContainsString( 'You’re #2 on the waitlist', $this->last_email()->body );
 	}
 
 	public function test_waitlist_requires_opt_in_and_a_full_event(): void {
@@ -124,7 +125,8 @@ final class WaitlistTest extends TestCase {
 		$this->respond( $event, 'b@example.com', 1, 'waitlist' );
 
 		$again = $this->respond( $event, 'b@example.com', 4, 'waitlist' );
-		$this->assertSame( 'exists', $again->code );
+		$this->assertSame( 'waitlisted', $again->code, 'Answered as a new join, so the form can’t tell who is on the list.' );
+		$this->assertSame( WaitlistService::joined_text(), $again->message );
 		$this->assertSame( 1, ( new Waitlist() )->queue( $this->rsvp_type( $event )->id )[0]->quantity );
 		$this->assertStringContainsString( 'already on it', $this->last_email()->body );
 	}

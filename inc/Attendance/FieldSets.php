@@ -24,6 +24,15 @@ final class FieldSets {
 
 	public const OPTION = 'feriae_field_sets';
 
+	/**
+	 * Limits on the shared option, which any event editor can write: far above
+	 * real use, low enough that the option stays a small row. Fields caps the
+	 * questions per set and the length of labels, help, and choices.
+	 */
+	public const MAX_SETS  = 100;
+	public const MAX_NAME  = 100;
+	public const MAX_BYTES = 256 * KB_IN_BYTES;
+
 	private static bool $registered = false;
 
 	public static function register(): void {
@@ -46,21 +55,32 @@ final class FieldSets {
 	 * Adds a set, or replaces the one with the same name.
 	 *
 	 * @param mixed $fields Definitions.
-	 * @return array<int, array{name: string, fields: array<int, array<string, mixed>>}>
+	 * @return array<int, array{name: string, fields: array<int, array<string, mixed>>}>|\WP_Error The sets, or an error when a limit would be passed.
 	 */
-	public static function save( string $name, mixed $fields ): array {
-		$name = trim( sanitize_text_field( $name ) );
+	public static function save( string $name, mixed $fields ): array|\WP_Error {
+		$name = self::clean_name( $name );
 		$sets = array_values( array_filter( self::all(), static fn( $set ) => ( $set['name'] ?? '' ) !== $name ) );
 		if ( '' !== $name ) {
+			if ( count( $sets ) >= self::MAX_SETS ) {
+				/* translators: %d: maximum number of question sets */
+				return new \WP_Error( 'feriae_field_sets_limit', sprintf( __( 'There can be at most %d question sets. Delete one first.', 'feriae' ), self::MAX_SETS ), array( 'status' => 400 ) );
+			}
 			$sets[] = array(
 				'name'   => $name,
 				'fields' => Fields::sanitize( $fields ),
 				'author' => get_current_user_id(),
 			);
 			usort( $sets, static fn( $a, $b ) => strnatcasecmp( $a['name'], $b['name'] ) );
+			if ( strlen( (string) wp_json_encode( $sets ) ) > self::MAX_BYTES ) {
+				return new \WP_Error( 'feriae_field_sets_limit', __( 'The saved question sets are too large. Delete or shorten some first.', 'feriae' ), array( 'status' => 400 ) );
+			}
 		}
 		update_option( self::OPTION, $sets, false );
 		return $sets;
+	}
+
+	private static function clean_name( string $name ): string {
+		return trim( mb_substr( sanitize_text_field( $name ), 0, self::MAX_NAME ) );
 	}
 
 	/**
@@ -93,13 +113,14 @@ final class FieldSets {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => static function ( WP_REST_Request $request ) {
-						$name = trim( sanitize_text_field( (string) $request['name'] ) );
+						$name = self::clean_name( (string) $request['name'] );
 						foreach ( self::all() as $set ) {
 							if ( ( $set['name'] ?? '' ) === $name && ! self::can_change( $set ) ) {
 								return self::forbidden();
 							}
 						}
-						return new WP_REST_Response( self::save( $name, $request['fields'] ) );
+						$sets = self::save( $name, $request['fields'] );
+						return is_wp_error( $sets ) ? $sets : new WP_REST_Response( $sets );
 					},
 					'permission_callback' => $can,
 					'args'                => array(

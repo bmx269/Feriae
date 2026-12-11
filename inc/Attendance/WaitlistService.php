@@ -77,6 +77,32 @@ final class WaitlistService {
 		return 'active' === $type->status && (bool) $type->setting( 'waitlist', false );
 	}
 
+	/**
+	 * Why a ticket type's waitlist is closed, or null while it's open: the
+	 * same rules as booking it (an RSVP's deadline, or when its date starts;
+	 * a ticket's sale end), and closed once its date is cancelled or
+	 * postponed or the event is no longer published. A closed waitlist takes
+	 * nobody new, and nobody is promoted or offered seats from it.
+	 */
+	public static function closed_reason( TicketType $type ): ?string {
+		if ( 'publish' !== get_post_status( $type->event_id ) ) {
+			return 'disabled';
+		}
+		if ( 'rsvp' === $type->kind ) {
+			return ( new \Feriae\Modules\Rsvp\Service() )->closed_reason( $type->event_id, $type );
+		}
+		$state = ( new \Feriae\Modules\Tickets\Checkout() )->sale_state( $type );
+		return 'sold_out' === $state ? null : $state;
+	}
+
+	/**
+	 * What a join is told, whether it added someone or the address was
+	 * already on the list (that's only said in the email to the address).
+	 */
+	public static function joined_text(): string {
+		return __( 'You’re on the waitlist. Check your email for the details.', 'feriae' );
+	}
+
 	public static function offer_hours(): int {
 		return max( 1, min( 168, (int) ( feriae()->settings()->get( 'waitlist_offer_hours' ) ?: 24 ) ) );
 	}
@@ -93,6 +119,9 @@ final class WaitlistService {
 	public function join( TicketType $type, array $input ): WaitlistResult {
 		if ( ! self::enabled( $type ) ) {
 			return WaitlistResult::error( 'disabled', __( 'There’s no waitlist for this.', 'feriae' ) );
+		}
+		if ( self::closed_reason( $type ) ) {
+			return WaitlistResult::error( 'closed', __( 'The waitlist for this is closed.', 'feriae' ) );
 		}
 		$name     = sanitize_text_field( (string) ( $input['name'] ?? '' ) );
 		$email    = sanitize_email( (string) ( $input['email'] ?? '' ) );
@@ -131,20 +160,24 @@ final class WaitlistService {
 		}
 
 		$ip_hash = Guard::hash_ip( (string) ( $input['ip'] ?? '' ) );
-		if ( $this->waitlist->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) >= self::RATE ) {
+		// Entries this IP created, plus its attempts that created none.
+		if ( $this->waitlist->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) + Guard::attempts( 'waitlist', $ip_hash ) >= self::RATE ) {
 			return WaitlistResult::error( 'rate_limited', __( 'Too many requests from your connection. Please try again later.', 'feriae' ) );
 		}
 
 		// Same privacy rule as RSVP: never let someone else change an existing entry.
 		$existing = $this->waitlist->active_for_email( $type->id, $email );
 		if ( $existing ) {
-			// Creates no row, so the per-IP limit can't count it: resend at most once per window.
+			Guard::note_attempt( 'waitlist', $ip_hash, self::RATE_SPAN );
+			// Resend at most once per window, keeping the owner's current link otherwise.
 			if ( Guard::resend_allowed( 'waitlist:' . $existing->id ) ) {
 				$token = Guard::new_token();
 				$this->set_token( $existing->id, $token );
 				$this->mailer->manage( $existing, $token );
 			}
-			return WaitlistResult::ok( 'exists', __( 'You’re already on the waitlist. We’ve emailed you a link to manage your place.', 'feriae' ) );
+			// Reply as a new join would, so the form can't be used to find
+			// out who is on the list.
+			return WaitlistResult::ok( 'waitlisted', self::joined_text() );
 		}
 
 		$token = Guard::new_token();
@@ -170,14 +203,8 @@ final class WaitlistService {
 		 */
 		do_action( 'feriae/waitlist/joined', $entry );
 
-		return WaitlistResult::ok(
-			'waitlisted',
-			/* translators: %d: place in line */
-			sprintf( __( 'You’re on the waitlist (#%d). We’ll email you if a spot opens up.', 'feriae' ), $position ),
-			$entry,
-			$token,
-			$position
-		);
+		// The place in line is in the email only (see the reply above).
+		return WaitlistResult::ok( 'waitlisted', self::joined_text(), $entry, $token, $position );
 	}
 
 	/**
@@ -224,8 +251,8 @@ final class WaitlistService {
 		$filled                              = 0;
 		try {
 			$type = $this->types->get( $ticket_type_id );
-			if ( ! $type || ! self::enabled( $type ) ) {
-				return 0;
+			if ( ! $type || ! self::enabled( $type ) || self::closed_reason( $type ) ) {
+				return 0; // Entries keep their place; nobody gets seats for a closed date.
 			}
 			foreach ( $this->waitlist->queue( $ticket_type_id ) as $entry ) {
 				$type      = $this->types->get( $ticket_type_id );

@@ -50,7 +50,7 @@ final class Admin {
 			return;
 		}
 		$table = \Feriae\Attendance\Schema::orders();
-		$count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'completed' AND meta LIKE '%\"oversold\":true%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'completed' AND meta LIKE %s", $table, '%' . $wpdb->esc_like( '"oversold":true' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		if ( $count ) {
 			printf(
 				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',

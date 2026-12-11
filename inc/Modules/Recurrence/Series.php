@@ -9,6 +9,7 @@ namespace Feriae\Modules\Recurrence;
 
 use Feriae\Content\Event;
 use Feriae\Content\Meta;
+use Feriae\Modules\Feeds\Importer;
 use Feriae\Occurrences\Occurrence;
 use WP_Error;
 
@@ -28,8 +29,12 @@ final class Series {
 
 	public const PARENT_KEY = '_feriae_series_parent';
 
-	/** Meta that belongs to one post and must not be copied. */
-	private const SKIP_META = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_encloseme', '_pingme', Recurrence::META_KEY, self::PARENT_KEY );
+	/**
+	 * Meta that belongs to one post and must not be copied. A feed's bookkeeping
+	 * stays with the event the feed made: a copy is an ordinary event the feed
+	 * must not later claim or overwrite.
+	 */
+	private const SKIP_META = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_encloseme', '_pingme', Recurrence::META_KEY, self::PARENT_KEY, ...Importer::META_KEYS );
 
 	/**
 	 * Skips one date of a series.
@@ -124,11 +129,12 @@ final class Series {
 	 */
 	private static function copy( Event $event, Occurrence $occurrence, array $recurrence ): int|WP_Error {
 		$post = $event->post;
+		list( $status, $author ) = self::status_and_author( $post );
 		$id   = wp_insert_post(
 			array(
 				'post_type'    => $post->post_type,
-				'post_status'  => $post->post_status,
-				'post_author'  => $post->post_author,
+				'post_status'  => $status,
+				'post_author'  => $author,
 				'post_title'   => $post->post_title,
 				'post_content' => $post->post_content,
 				'post_excerpt' => $post->post_excerpt,
@@ -174,5 +180,32 @@ final class Series {
 		 */
 		do_action( 'feriae/recurrence/copied', $id, $event, $occurrence );
 		return $id;
+	}
+
+	/**
+	 * Status and author for a copy, limited to what the person copying could
+	 * set themselves: someone without edit_others_posts becomes the copy's
+	 * author, and someone without publish_posts gets a copy pending review.
+	 * The password is kept, so a date of a protected event stays protected.
+	 *
+	 * Without a logged-in user (WP-CLI, cron) the original's are kept.
+	 *
+	 * @return array{0: string, 1: int}
+	 */
+	private static function status_and_author( \WP_Post $post ): array {
+		$status = $post->post_status;
+		$author = (int) $post->post_author;
+		$user   = get_current_user_id();
+		$type   = get_post_type_object( $post->post_type );
+		if ( ! $user || ! $type ) {
+			return array( $status, $author );
+		}
+		if ( $author !== $user && ! current_user_can( $type->cap->edit_others_posts ) ) {
+			$author = $user;
+		}
+		if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ! current_user_can( $type->cap->publish_posts ) ) {
+			$status = 'pending';
+		}
+		return array( $status, $author );
 	}
 }
