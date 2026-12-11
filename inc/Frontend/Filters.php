@@ -94,7 +94,8 @@ final class Filters {
 			$display     = (string) ( $item['display'] ?? '' );
 			$out[ $key ] = array(
 				'key'     => $key,
-				'show'    => (bool) ( $item['show'] ?? false ),
+				// Editor previews send booleans as strings: "false" must stay false.
+				'show'    => rest_sanitize_boolean( $item['show'] ?? false ),
 				'label'   => mb_substr( sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 0, 60 ),
 				'display' => in_array( $display, $entry['displays'], true ) ? $display : $entry['display'],
 				'place'   => 'more' === ( $item['place'] ?? '' ) ? 'more' : ( 'bar' === ( $item['place'] ?? '' ) ? 'bar' : $entry['place'] ),

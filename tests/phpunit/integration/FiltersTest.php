@@ -106,6 +106,21 @@ final class FiltersTest extends TestCase {
 		$this->assertSame( array( 'key' => 'category', 'show' => true, 'label' => 'Type', 'display' => 'dropdown', 'place' => 'bar' ), $items[0] );
 	}
 
+	public function test_show_sent_as_a_string_keeps_its_meaning(): void {
+		// The editor preview sends attributes in the URL, so booleans arrive as strings.
+		$items = Filters::sanitize_items(
+			array(
+				array( 'key' => 'date', 'show' => 'false' ),
+				array( 'key' => 'free', 'show' => '0' ),
+				array( 'key' => 'search', 'show' => 'true' ),
+			)
+		);
+		$shown = array_column( $items, 'show', 'key' );
+		$this->assertFalse( $shown['date'] );
+		$this->assertFalse( $shown['free'] );
+		$this->assertTrue( $shown['search'] );
+	}
+
 	public function test_a_block_can_have_its_own_filters(): void {
 		$this->venue( 'Central' );
 		$this->venue( 'East' );

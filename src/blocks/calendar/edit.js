@@ -138,7 +138,7 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 						}
 					/>
 				</PanelBody>
-				<PanelBody title={ __( 'Filter', 'feriae' ) }>
+				<PanelBody title={ __( 'Events shown', 'feriae' ) }>
 					<CategoryPicker
 						value={ categories }
 						onChange={ ( value ) =>

@@ -23,7 +23,20 @@
 		},
 		"showLegend": { "type": "boolean", "default": false },
 		"showFilters": { "type": "boolean", "default": true },
-		"filterItems": { "type": "array", "default": [] },
+		"filterItems": {
+			"type": "array",
+			"default": [],
+			"items": {
+				"type": "object",
+				"properties": {
+					"key": { "type": "string" },
+					"show": { "type": "boolean" },
+					"label": { "type": "string" },
+					"display": { "type": "string" },
+					"place": { "type": "string" }
+				}
+			}
+		},
 		"clickAction": {
 			"type": "string",
 			"enum": [ "", "page", "popup" ],
