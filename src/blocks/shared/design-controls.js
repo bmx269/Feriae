@@ -10,6 +10,13 @@
  * change to the theme palette carries through.
  */
 import { __ } from '@wordpress/i18n';
+/*
+ * The block's own Color panel and Styles tools panels are built from these.
+ * Core blocks use the same components and WordPress 7.1 has no stable
+ * export for them yet, so this is the only way to put the options where
+ * the editor puts its own.
+ */
+/* eslint-disable @wordpress/no-unsafe-wp-apis */
 import {
 	InspectorControls,
 	__experimentalColorGradientSettingsDropdown as ColorGradientSettingsDropdown,
@@ -21,6 +28,7 @@ import {
 	__experimentalToolsPanelItem as ToolsPanelItem,
 	__experimentalUnitControl as UnitControl,
 } from '@wordpress/components';
+/* eslint-enable @wordpress/no-unsafe-wp-apis */
 
 import { fromPicker, toPicker } from './colors';
 
