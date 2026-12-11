@@ -63,6 +63,17 @@ The same calendar with and without these options, all set under **Events → Set
 | ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
 | **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
 
+### Filters
+
+Visitors narrow the calendar down by search, category, date, venue, free events, audience, or your own ACF fields. You choose which, and how each looks.
+
+| | |
+| --- | --- |
+| ![The filter bar with two filters in use](.wordpress-org/screenshot-19.png) | ![The filters in a sheet on a phone](.wordpress-org/screenshot-20.png) |
+| On a computer each choice updates the calendar at once. Filters in use show as **chips** you can remove one at a time | On a phone the bar folds into a **Filters** button that opens a sheet, with **Show events** at the bottom |
+| ![Settings → Filters](.wordpress-org/screenshot-21.png) | ![A calendar block with its own colours in the Styles tab](.wordpress-org/screenshot-17.png) |
+| **Settings → Filters**: turn each filter on or off, order them, and choose a dropdown, radio buttons, checkboxes, or buttons | Each Calendar block can also have its **own filters and colours**, set in the block's sidebar |
+
 ## Performance
 
 We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that [dev/bench/](dev/bench/) adds. After the warm-ups, each plugin's own caches are filled; Feriae's calendar pages come from its stored calendar HTML, which an edit replaces on the next request.

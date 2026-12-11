@@ -7,11 +7,14 @@ sidebar:
 
 The filter bar sits above the calendar and lets visitors narrow it down. You choose which filters it offers, in what order, what each is called, and how each one looks. It's on for every Calendar block unless you turn off **Show filter and search** in the block's settings (or use `filters="no"` in the shortcode).
 
-![A themed month calendar with its filters shown inline as buttons](~/assets/screenshots/screenshot-12.png)
+![A month calendar's filter bar with search, category, date shortcuts and a Free events only switch, and below it "6 events match" with Community and Free events only chips and Clear all](~/assets/screenshots/screenshot-19.png)
 
 ## Choosing the filters
 
 Go to **Events → Settings → Filters**. Each filter has a switch to show it, and when it's on:
+
+![The Filters tab: each filter with a switch, a label, how it's shown, its placement, and up and down arrows](~/assets/screenshots/screenshot-21.png)
+
 
 - **Label**: what visitors see. Leave it empty to keep the default name.
 - **Shown as**: how visitors choose. See [How each filter looks](#how-each-filter-looks).

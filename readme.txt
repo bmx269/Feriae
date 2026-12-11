@@ -144,6 +144,9 @@ Please report it privately through the **Security** tab of the GitHub repository
 16. Events in the classic editor: the same event fields, in a box under the content.
 17. One calendar block with its own colours, set from the block's Styles tab.
 18. Check-in: a date's guest list, with parties together and people tapped in as they arrive.
+19. The filter bar with two filters in use, each shown as a chip you can remove.
+20. The filters in a sheet on a phone.
+21. Settings → Filters: which filters the calendar offers, and how each looks.
 
 == Changelog ==
 

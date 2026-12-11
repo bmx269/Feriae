@@ -225,6 +225,38 @@ await shot( 'block-styles', '/wp-admin/post-new.php', {
 	},
 } );
 
+// Filters: a bar with date shortcuts and a free toggle, two filters in use,
+// the same bar as a sheet on a phone, and the Filters settings tab.
+const FILTER_ITEMS = [
+	{ key: 'search', show: true, label: '', display: 'search', place: 'bar' },
+	{ key: 'category', show: true, label: '', display: 'dropdown', place: 'bar' },
+	{ key: 'date', show: true, label: '', display: 'buttons', place: 'bar' },
+	{ key: 'free', show: true, label: '', display: 'toggle', place: 'bar' },
+	{ key: 'venue', show: true, label: '', display: 'dropdown', place: 'more' },
+	{ key: 'weekday', show: true, label: '', display: 'checkbox', place: 'more' },
+];
+await withSettings( { filters: { items: FILTER_ITEMS } }, async () => {
+	await shot( 'filters', '/events/?feriae_view=month&feriae_cat=community&feriae_free=1', { hideAdminBar: true, prepare: scrollTo( '.feriae-calendar' ) } );
+	await shot( 'filters-phone', '/events/?feriae_view=month', {
+		viewport: { width: 390, height: 844 },
+		scale: 3,
+		hideAdminBar: true,
+		prepare: async ( page ) => {
+			await scrollTo( '.feriae-calendar' )( page );
+			await page.locator( '.feriae-calendar__filters-toggle' ).first().click();
+			await page.locator( '.feriae-calendar__filters-body' ).first().waitFor();
+			await page.waitForTimeout( 500 );
+		},
+	} );
+	await shot( 'filter-settings', '/wp-admin/edit.php?post_type=feriae_event&page=feriae-settings&tab=filters', {
+		prepare: async ( page ) => {
+			await page.waitForSelector( '#feriae-admin button' );
+			await page.getByRole( 'tab', { name: 'Filters' } ).click();
+			await page.waitForTimeout( 600 );
+		},
+	} );
+} );
+
 // Check-in: one date's guest list, with a few people already in.
 await shot( 'check-in', '/wp-admin/edit.php?post_type=feriae_event&page=feriae-check-in', {
 	prepare: async ( page ) => {
