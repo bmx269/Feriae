@@ -36,7 +36,7 @@ Feriae adds suggested text to WordPress's privacy policy guide, under **Settings
 
 ## What Feriae keeps, and for how long
 
-- Attendance data stays with its event. Permanently deleting an event deletes its attendees, waitlist entries, and orders. Trashing it keeps them.
+- Attendance data stays with its event. Permanently deleting an event deletes its attendees, waitlist entries, and unpaid orders. Paid and refunded orders are kept as financial records; erase them by email like other personal data. Trashing an event keeps everything.
 - Card and PayPal details never reach your site. Buyers pay on Stripe's or PayPal's own pages.
 - Connection addresses used for spam limits are stored only as one-way hashes.
 - [Calendar import](/Feriae/docs/events/calendar-import/) skips private events and doesn't import attendee lists from other calendars.

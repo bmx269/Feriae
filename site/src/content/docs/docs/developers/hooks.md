@@ -120,10 +120,11 @@ These run for both RSVP and tickets.
 | Hook | Type | Arguments | Purpose |
 | --- | --- | --- | --- |
 | `feriae/attendees/capability` | filter | `string $capability` | Capability needed to view attendees, orders, and waitlists across all events. Default `edit_others_posts`. |
-| `feriae/client_ip` | filter | `string $ip` | The visitor IP used for rate limiting, for sites behind a proxy. |
+| `feriae/client_ip` | filter | `string $ip` | The visitor IP used for rate limiting. Behind a reverse proxy or CDN, return the real client address from a header only your proxy sets; otherwise every visitor shares the proxy's limit. IPv6 addresses are limited per /64, and a missing or invalid address shares one limit. |
+| `feriae/form_max_age` | filter | `int $seconds` | Oldest form timestamp (`ts`) the public forms accept. Default two weeks; 0 turns the limit off. Raise it if your page cache keeps pages longer. |
 | `feriae/seats_released` | action | `int $id`, `int $quantity` | Seats were given back (cancellation, refund, expired hold) on ticket type row `$id`. `$quantity` is 0 when capacity was raised. The waitlist listens here. |
 | `feriae/checked_in` | action | `Attendee $attendee` | Someone was checked in at the door. |
-| `feriae/attendance/deleted` | action | `int $post_id`, `array $counts` | An event's attendance data was deleted with the event. `$counts` is rows deleted per table. |
+| `feriae/attendance/deleted` | action | `int $post_id`, `array $counts` | An event's attendance data was deleted with the event. `$counts` is rows deleted per table. Paid, refunded, and still-pending orders are kept and not counted. |
 
 ## RSVP
 

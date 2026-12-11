@@ -70,4 +70,4 @@ When an order completes, the buyer gets an email with what they bought, the tota
 
 ## Refunds
 
-Refund an order from **Events → Orders**. The refund goes through Stripe or PayPal, and the tickets are cancelled and their places freed. Refunds you make in the Stripe or PayPal dashboard are picked up too. For a pay-at-the-door order, refunding just cancels it, since nothing was charged online. See [Attendees and orders](/Feriae/docs/registration/attendees-and-orders/).
+Refund an order from **Events → Orders**. The refund goes through Stripe or PayPal, and the tickets are cancelled and their places freed. Refunds you make in the Stripe or PayPal dashboard are picked up too, once the whole amount is refunded; a partial refund leaves the tickets valid. For a pay-at-the-door order, refunding just cancels it, since nothing was charged online. See [Attendees and orders](/Feriae/docs/registration/attendees-and-orders/).

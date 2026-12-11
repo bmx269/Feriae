@@ -54,6 +54,28 @@ h1#_top,
 	border: 1px solid var(--sl-color-gray-5);
 }
 
+/*
+ * Cards carry the landing page's coloured top edge (landing.css .grid),
+ * cycling red, ochre and laurel. Starlight's own card styles sit in a
+ * cascade layer, so these unlayered rules win without extra specificity.
+ */
+.sl-link-card,
+.card {
+	border: 1px solid var(--sl-color-gray-5);
+	border-top: 4px solid #a63a2b;
+	border-radius: 10px;
+}
+.card-grid > :nth-child(3n + 2) {
+	border-top-color: #e0a33a;
+}
+.card-grid > :nth-child(3n) {
+	border-top-color: #2f6b4f;
+}
+.sl-link-card:hover {
+	border-inline-color: var(--sl-color-gray-2);
+	border-bottom-color: var(--sl-color-gray-2);
+}
+
 /* Charts come in a light and a dark drawing; show the one for the theme. */
 :root[data-theme='light'] .chart-dark,
 :root[data-theme='dark'] .chart-light {
@@ -67,4 +89,49 @@ h1#_top,
 	width: 100%;
 	min-width: 40rem; /* Below this the labels are too small; scroll instead. */
 	height: auto;
+}
+
+/*
+ * The header matches the landing page's red bar in both themes, so moving
+ * between the two never changes the nav or its colours.
+ */
+:root,
+:root[data-theme='light'] {
+	--sl-color-bg-nav: #a63a2b;
+}
+:root[data-theme='dark'] {
+	--sl-color-bg-nav: #5c1f17;
+}
+header.header {
+	border-bottom-color: transparent;
+}
+.header button[data-open-modal] {
+	background: rgb(255 255 255 / 0.1);
+	border-color: rgb(247 241 230 / 0.35);
+	color: #f7f1e6;
+}
+.header button[data-open-modal]:hover {
+	border-color: rgb(247 241 230 / 0.7);
+	color: #fff;
+}
+.header button[data-open-modal] kbd {
+	background: rgb(255 255 255 / 0.14);
+	color: #f7f1e6;
+}
+.header starlight-theme-select {
+	--sl-color-gray-1: #fbf7f0;
+	--sl-color-gray-2: #f7f1e6;
+	color: #f7f1e6;
+}
+.header starlight-theme-select select {
+	color: #f7f1e6;
+}
+.header starlight-theme-select option {
+	color: initial;
+}
+starlight-menu-button button {
+	color: #fff;
+}
+.header :focus-visible {
+	outline-color: #e0a33a;
 }

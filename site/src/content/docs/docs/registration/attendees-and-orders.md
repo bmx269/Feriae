@@ -56,4 +56,4 @@ An order marked **over capacity** was paid after its hold ran out and its ticket
 
 ## Deleting an event
 
-Deleting an event permanently also deletes its attendees, waitlist, orders, and ticket types. Moving it to the trash keeps them, so you can restore the event with its bookings.
+Deleting an event permanently also deletes its attendees, waitlist, ticket types, and the orders that never took money: free, unpaid, expired, failed, and cancelled ones. Paid and refunded orders stay on the Orders screen as financial records, with the event's title as it was when you deleted it, and so do orders still waiting on Stripe or PayPal. Moving an event to the trash keeps everything, so you can restore the event with its bookings.

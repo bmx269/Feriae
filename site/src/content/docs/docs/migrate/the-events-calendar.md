@@ -89,7 +89,7 @@ It points menu items back and restores Feriae's settings and saved question sets
 - TEC's photo, map, and summary views. If one was the default view, Feriae uses the list view.
 - Per-date posts left over from before TEC 6 that TEC 6 no longer shows. The preview counts them.
 - Attendees whose event was deleted. The preview counts them as left behind.
-- Orders whose event was deleted, as Feriae deletes an event's orders with it, and free or unpaid orders with no attendees left. The preview counts each kind.
+- Orders whose event was deleted, and free or unpaid orders with no attendees left. The preview counts each kind.
 - Template blocks with no Feriae equivalent. The report names the blocks it removed.
 - Events with a fixed UTC offset (other than UTC itself) keep their wall-clock times in the site timezone, and the report lists them.
 

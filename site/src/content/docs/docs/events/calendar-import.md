@@ -37,7 +37,9 @@ The calendar list shows each calendar's address, event count, sync frequency, an
 - Events are matched by the unique ID each calendar gives them, so a sync updates the same events rather than adding copies.
 - Events that haven't changed since the last sync are skipped.
 - Repeating events keep their repeat rule. A date cancelled in the source calendar is skipped; a date that was moved or changed becomes its own event.
-- An event's location becomes a venue, reused by name.
+- An event's location becomes a venue, reused when the name and address match (ignoring case and punctuation). A sync creates at most 100 new venues; events past that get their venue on the next sync.
+- Descriptions are imported as text: shortcodes and block markup in them are shown, not run.
+- Events are created as the person who added the calendar. If that person can no longer add events, or their account is gone, syncing stops with an error until someone edits and saves the calendar, which makes them its owner. If they can add events but not publish them, new events wait for review as **Pending** (venues too).
 - Events cancelled in the source calendar are marked **Cancelled**.
 - Past events aren't imported.
 

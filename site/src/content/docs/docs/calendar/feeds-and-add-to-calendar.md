@@ -51,6 +51,6 @@ Under it, **Calendar description** chooses which text calendar apps and the popu
 - **The Description above** (the default)
 - **The full event content**, converted to plain text. Paragraphs and list items keep their line breaks, and each link keeps its address in brackets after the link text. Very long content is cut at about 6,000 characters.
 
-A password-protected event never sends its full content, whatever this is set to.
+A password-protected event sends no description and no sign-up links, whatever this is set to, and calendar lists and the popup leave out its excerpt. Feeds, the popup, and rendered calendars are shared between visitors, so this holds even for visitors who have entered the password.
 
 Google Calendar links have a length limit, so a long description is shortened in that link and ends with a link back to the event page.

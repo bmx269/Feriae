@@ -16,6 +16,10 @@ export default defineConfig( {
 				'Open-source events for WordPress: calendar, RSVP, and tickets, with no upsells.',
 			logo: { src: './src/assets/mark.svg' },
 			favicon: '/favicon.svg',
+			components: {
+				// Same red bar, brand and links as the landing page.
+				Header: './src/components/DocsHeader.astro',
+			},
 			social: [
 				{
 					icon: 'github',
@@ -39,6 +43,8 @@ export default defineConfig( {
 				{ label: 'Moving to Feriae', items: [ { label: 'Feriae Migrate', link: '/migrate/' }, { autogenerate: { directory: 'docs/migrate' } } ] },
 				{ label: 'Developers', collapsed: true, items: [ { autogenerate: { directory: 'docs/developers' } } ] },
 				{ label: 'Performance', link: '/performance/' },
+				{ label: 'Security', link: '/security/' },
+				{ label: 'Support and contributing', link: '/docs/support/' },
 			],
 		} ),
 	],

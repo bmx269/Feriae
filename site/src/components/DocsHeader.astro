@@ -1,0 +1,108 @@
+---
+/**
+ * Replaces Starlight's header so the docs share the landing page's red bar,
+ * brand and links (src/data/nav.ts). Search and the theme picker stay.
+ */
+import { Image } from 'astro:assets';
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import mark from '../assets/mark.svg';
+import { siteNav, currentSection } from '../data/nav';
+
+const base = import.meta.env.BASE_URL;
+const current = currentSection( Astro.url.pathname );
+---
+
+<div class="feriae-header">
+	<a class="feriae-brand" href={ base }>
+		<Image src={ mark } alt="" width={ 32 } height={ 32 } />
+		<span>Feriae</span>
+	</a>
+	<div class="feriae-search print:hidden"><Search /></div>
+	<div class="feriae-right print:hidden">
+		<nav aria-label="Main">
+			{ siteNav.map( ( { label, href, icon } ) => (
+				<a href={ href } aria-current={ label === current ? 'page' : undefined }>
+					<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ icon } />
+					{ label }
+				</a>
+			) ) }
+		</nav>
+		<ThemeSelect />
+	</div>
+</div>
+
+<style>
+	.feriae-header {
+		display: flex;
+		align-items: center;
+		gap: 1.25rem;
+		height: 100%;
+	}
+	.feriae-brand {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex: none;
+		color: #f7f1e6;
+		text-decoration: none;
+		font: 700 1.5rem/1 var(--feriae-display);
+	}
+	.feriae-brand img {
+		border-radius: 8px;
+		box-shadow: 0 0 0 2px rgb(247 241 230 / 0.35);
+	}
+	.feriae-search {
+		flex: 1;
+		display: flex;
+		min-width: 0;
+	}
+	.feriae-right {
+		display: none;
+		align-items: center;
+		gap: 1.25rem;
+		flex: none;
+	}
+	.feriae-right nav {
+		display: none;
+		gap: 1.25rem;
+	}
+	/* Same links as the landing page bar (landing.css): icon, underline. */
+	.feriae-right nav a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		color: #f7f1e6;
+		text-decoration: none;
+		font-weight: 600;
+		font-size: 0.95rem;
+		white-space: nowrap;
+	}
+	.feriae-right nav a:hover,
+	.feriae-right nav a[aria-current='page'] {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+	.nav-icon {
+		flex: none;
+		width: 1.25em;
+		height: 1.25em;
+		fill: #f3d28a;
+		transition: fill 0.15s;
+	}
+	.feriae-right nav a:hover .nav-icon,
+	.feriae-right nav a[aria-current='page'] .nav-icon {
+		fill: #fff;
+	}
+	/* Below 50rem Starlight moves the theme picker into its mobile menu. */
+	@media (min-width: 50rem) {
+		.feriae-right {
+			display: flex;
+		}
+	}
+	@media (min-width: 80rem) {
+		.feriae-right nav {
+			display: flex;
+		}
+	}
+</style>
