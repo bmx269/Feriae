@@ -67,3 +67,32 @@
 		}
 	}
 }
+
+// List style (block Styles or Settings → Appearance → Events). The class is
+// on the block, so one list can differ from the site default.
+.is-list-stripe .feriae-event-card__date {
+	// Colour only as the stripe, on a shaded tile.
+	background: var(--feriae-surface);
+	color: inherit;
+}
+
+.is-list-card {
+	// The whole card in the category colour.
+	.feriae-event-card {
+		padding: var(--feriae-gap);
+		border-radius: var(--feriae-radius);
+		background: var(--feriae-event-bg, var(--feriae-surface));
+		color: var(--feriae-event-fg, inherit);
+
+		:is(a, .feriae-event-card__venue) {
+			color: inherit;
+		}
+	}
+
+	.feriae-event-card__date {
+		border-top: 0;
+		background: transparent;
+		color: inherit;
+		box-shadow: inset 0 0 0 1px currentColor;
+	}
+}

@@ -58,7 +58,8 @@ final class AppearanceTest extends TestCase {
 		foreach ( array( '--feriae-accent:#045191', '--feriae-grid:#dddddd', '--feriae-border-width:2px', '--feriae-day-height:9rem', '--feriae-event-radius:0', '--feriae-bar-radius:0', '--feriae-popup-shadow:none', '--feriae-backdrop:rgba(0,0,0,0.3)', '--feriae-more-bg:#eeeeee', '--feriae-more-padding:' ) as $expected ) {
 			$this->assertStringContainsString( $expected, $css );
 		}
-		$this->assertStringContainsString( '.feriae-month__event:not(.is-all-day){', $css, 'Filled timed events.' );
+		$this->assertStringNotContainsString( 'feriae-month__event', $css, 'Filled timed events are a class, so a block can differ.' );
+		$this->assertSame( 'is-timed-filled', Appearance::classes( array( 'timed_style' => 'filled' ) ) );
 	}
 
 	public function test_popup_details_load_on_demand_not_inline(): void {
@@ -99,8 +100,9 @@ final class AppearanceTest extends TestCase {
 		$this->assertStringContainsString( '--feriae-event-size:13px', $css );
 		$this->assertStringContainsString( '--feriae-popup-title-size:24px', $css );
 		$this->assertStringContainsString( '--feriae-popup-size:15px', $css );
-		$this->assertStringContainsString( '.feriae-calendar .feriae-calendar__title{font-size:72px}', $css, 'A rule, clamped; unset leaves the theme heading alone.' );
-		$this->assertStringNotContainsString( 'feriae-calendar__title', Appearance::css( array() ) );
+		$this->assertStringContainsString( '--feriae-title-size:72px', $css, 'Clamped.' );
+		$this->assertSame( 'has-title-size', Appearance::classes( array( 'title_size' => 72 ) ), 'Applied through a class…' );
+		$this->assertSame( '', Appearance::classes( array() ), '…so unset leaves the theme heading alone.' );
 	}
 
 	public function test_popup_labels_as_text_or_icons(): void {
@@ -138,8 +140,75 @@ final class AppearanceTest extends TestCase {
 
 	public function test_list_view_color_styles(): void {
 		$this->assertSame( '', Appearance::css( Appearance::sanitize( array( 'list_style' => 'tile' ) ) ), 'The colored date tile is the stylesheet default.' );
-		$this->assertStringContainsString( '.feriae-event-card__date{background:var(--feriae-surface)', Appearance::css( array( 'list_style' => 'stripe' ) ) );
-		$this->assertStringContainsString( '.feriae-event-card{padding:', Appearance::css( array( 'list_style' => 'card' ) ) );
+		$this->assertSame( '', Appearance::classes( array( 'list_style' => 'tile' ) ) );
+		$this->assertSame( 'is-list-stripe', Appearance::classes( array( 'list_style' => 'stripe' ) ) );
+		$this->assertSame( 'is-list-card', Appearance::classes( array( 'list_style' => 'card' ) ) );
+	}
+
+	public function test_palette_colors_are_kept_by_reference(): void {
+		$this->assertSame(
+			array(
+				'accent' => 'var:preset|color|primary',
+				'error'  => '#cc0000',
+			),
+			Appearance::sanitize(
+				array(
+					'accent' => 'var:preset|color|primary',
+					'error'  => '#cc0000',
+					'focus'  => 'var:preset|color|bad slug;}',
+				)
+			)
+		);
+		$this->assertStringContainsString( '--feriae-accent:var(--wp--preset--color--primary)', Appearance::css( array( 'accent' => 'var:preset|color|primary' ) ) );
+	}
+
+	public function test_shapes_and_sizes_set_their_properties(): void {
+		$css = Appearance::css( Appearance::sanitize( array( 'today_shape' => 'square', 'badge_shape' => 'rounded', 'popup_width' => 100, 'week_height' => 12 ) ) );
+		$this->assertStringContainsString( '--feriae-today-radius:0', $css );
+		$this->assertStringContainsString( '--feriae-badge-radius:var(--feriae-radius)', $css );
+		$this->assertStringContainsString( '--feriae-popup-width:60rem', $css, 'Clamped.' );
+		$this->assertStringContainsString( '--feriae-week-height:12rem', $css );
+	}
+
+	public function test_a_block_overrides_the_site_on_itself(): void {
+		$this->event( array( '_feriae_start' => '2030-05-12 10:00:00' ), array( 'post_title' => 'Talk' ) );
+		update_option(
+			Settings::OPTION,
+			array(
+				'register_event_type' => true,
+				'appearance'          => array(
+					'accent'      => '#111111',
+					'timed_style' => 'filled',
+					'list_style'  => 'card',
+				),
+			)
+		);
+		$_GET['feriae_month'] = '2030-05';
+		$render               = static fn( array $attributes ) => ( new CalendarView( array( 'views' => array( 'month' ) ) + $attributes ) )->render();
+
+		$site = $render( array() );
+		$this->assertMatchesRegularExpression( '/<div class="feriae-calendar feriae-calendar--month is-timed-filled is-list-card"/', $site, 'Site settings switch classes on every calendar.' );
+		$this->assertDoesNotMatchRegularExpression( '/<div class="feriae-calendar [^>]*style=/', $site, 'Site values come from the stylesheet.' );
+
+		$block = $render(
+			array(
+				'design' => array(
+					'accent'      => 'var:preset|color|primary',
+					'timed_style' => 'stripe',
+					'list_style'  => 'evil',
+				),
+			)
+		);
+		$this->assertMatchesRegularExpression( '/<div class="feriae-calendar feriae-calendar--month is-list-card"[^>]*style="--feriae-accent:var\(--wp--preset--color--primary\)"/', $block, 'The block\'s own choices win; invalid ones fall back to the site.' );
+
+		$colored = $render(
+			array(
+				'backgroundColor' => 'base',
+				'style'           => array( 'color' => array( 'text' => '#222222' ) ),
+			)
+		);
+		$this->assertStringContainsString( '--feriae-text:currentColor;--feriae-popup-text:#222222;--feriae-bg:transparent;--feriae-popup-bg:var(--wp--preset--color--base)', $colored, 'The block\'s colours beat the site\'s and reach the popup.' );
+		unset( $_GET['feriae_month'] );
 	}
 
 	public function test_default_event_color_applies_to_events_without_a_colored_category(): void {

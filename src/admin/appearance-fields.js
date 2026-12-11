@@ -20,6 +20,7 @@ import {
 	Text,
 } from '@wordpress/ui';
 import SelectControl from './select-control';
+import { PRESET, fromPicker, toPicker } from '../blocks/shared/colors';
 import { useEffect, useRef, useState } from '@wordpress/element';
 
 const config = window.feriaeAdmin || {};
@@ -51,7 +52,12 @@ function Section( { title, description, children } ) {
  * @param {string}   props.value    Hex color, or '' for the theme default.
  * @param {Function} props.onChange Receives a hex color or ''.
  */
-function ColorField( { label, help, value, onChange } ) {
+function ColorField( { label, help, value: stored, onChange } ) {
+	const palette = config.palette || [];
+	const value = toPicker( stored, palette );
+	const name = stored?.startsWith( PRESET )
+		? palette.find( ( c ) => PRESET + c.slug === stored )?.name
+		: stored;
 	return (
 		<div className="feriae-color-field">
 			<Dropdown
@@ -72,7 +78,7 @@ function ColorField( { label, help, value, onChange } ) {
 								{ label }
 							</span>
 							<span className="feriae-color-field__value">
-								{ value || __( 'Theme default', 'feriae' ) }
+								{ name || __( 'Theme default', 'feriae' ) }
 							</span>
 						</span>
 					</button>
@@ -80,9 +86,11 @@ function ColorField( { label, help, value, onChange } ) {
 				renderContent={ () => (
 					<div className="feriae-color-field__popover">
 						<ColorPalette
-							colors={ config.palette || [] }
+							colors={ palette }
 							value={ value || undefined }
-							onChange={ ( color ) => onChange( color || '' ) }
+							onChange={ ( color ) =>
+								onChange( fromPicker( color, palette ) )
+							}
 							clearable
 							__experimentalIsRenderedInSidebar
 						/>
@@ -287,9 +295,16 @@ function Preview( { settings } ) {
 					setCss( result.css );
 					setToken( result.token );
 					// Everything but the styles changes markup: reload once the draft is stored.
+					// Some styles switch classes on the calendar, so they count.
+					const { timed_style: timed, list_style: list } =
+						settings.appearance || {};
 					const key = JSON.stringify( {
 						...settings,
-						appearance: null,
+						appearance: {
+							timed,
+							list,
+							title: !! settings.appearance?.title_size,
+						},
 					} );
 					if ( markup.current !== null && markup.current !== key ) {
 						const doc = frame.current?.contentDocument;
@@ -520,6 +535,14 @@ export default function AppearanceFields( { settings, update } ) {
 							'on_today',
 							__( 'Today marker text', 'feriae' )
 						) }
+						{ color(
+							'focus',
+							__( 'Focus ring', 'feriae' ),
+							__(
+								'The outline on whatever has keyboard focus. Defaults to the accent.',
+								'feriae'
+							)
+						) }
 					</div>
 				</Section>
 
@@ -562,6 +585,78 @@ export default function AppearanceFields( { settings, update } ) {
 							value={ appearance.day_height }
 							onChange={ set( 'day_height' ) }
 						/>
+						<SizeField
+							label={ __( 'Day height (week)', 'feriae' ) }
+							unit="rem"
+							max={ 30 }
+							value={ appearance.week_height }
+							onChange={ set( 'week_height' ) }
+						/>
+						<SelectControl
+							label={ __( 'Today marker', 'feriae' ) }
+							items={ choices( [
+								{
+									value: 'circle',
+									label: __( 'Circle', 'feriae' ),
+								},
+								{
+									value: 'rounded',
+									label: __( 'Rounded square', 'feriae' ),
+								},
+								{
+									value: 'square',
+									label: __( 'Square', 'feriae' ),
+								},
+							] ) }
+							value={ appearance.today_shape || '' }
+							onValueChange={ set( 'today_shape' ) }
+						/>
+						<SelectControl
+							label={ __(
+								'Category badges and pills',
+								'feriae'
+							) }
+							items={ choices( [
+								{
+									value: 'pill',
+									label: __( 'Pill', 'feriae' ),
+								},
+								{
+									value: 'rounded',
+									label: __( 'Rounded', 'feriae' ),
+								},
+								{
+									value: 'square',
+									label: __( 'Square', 'feriae' ),
+								},
+							] ) }
+							value={ appearance.badge_shape || '' }
+							onValueChange={ set( 'badge_shape' ) }
+						/>
+					</div>
+				</Section>
+
+				<Section
+					title={ __( 'Forms', 'feriae' ) }
+					description={ __(
+						'RSVP, ticket, and waitlist forms, and the filter bar’s fields.',
+						'feriae'
+					) }
+				>
+					<div className="feriae-appearance__grid">
+						{ color(
+							'input_border',
+							__( 'Field borders', 'feriae' ),
+							__( 'Defaults to the text color.', 'feriae' )
+						) }
+						{ color(
+							'error',
+							__( 'Errors', 'feriae' ),
+							__(
+								'The border on a field that needs fixing.',
+								'feriae'
+							)
+						) }
 					</div>
 				</Section>
 
@@ -700,6 +795,13 @@ export default function AppearanceFields( { settings, update } ) {
 						) }
 						{ color( 'popup_text', __( 'Text', 'feriae' ) ) }
 						{ color( 'popup_border', __( 'Border', 'feriae' ) ) }
+						<SizeField
+							label={ __( 'Width', 'feriae' ) }
+							unit="rem"
+							max={ 60 }
+							value={ appearance.popup_width }
+							onChange={ set( 'popup_width' ) }
+						/>
 						<SizeField
 							label={ __( 'Corner radius', 'feriae' ) }
 							unit="px"

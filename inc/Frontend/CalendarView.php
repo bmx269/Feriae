@@ -295,16 +295,53 @@ final class CalendarView {
 			$footer .= '</ul>';
 		}
 
+		$design = $this->design();
 		return sprintf(
-			'<div class="feriae-calendar feriae-calendar--%1$s" data-wp-interactive="feriae/calendar" data-wp-router-region="%2$s" id="%2$s"%6$s>%3$s%4$s%5$s%7$s</div>',
+			'<div class="feriae-calendar feriae-calendar--%1$s%8$s" data-wp-interactive="feriae/calendar" data-wp-router-region="%2$s" id="%2$s"%6$s%9$s>%3$s%4$s%5$s%7$s</div>',
 			esc_attr( $state['view'] ),
 			esc_attr( $region ),
 			$body,
 			! empty( $this->attributes['showLegend'] ) ? self::legend( array_map( 'absint', (array) ( $this->attributes['categories'] ?? array() ) ), ! empty( $this->attributes['showFilters'] ) ) : '',
 			$footer,
 			$state['popup'] ? ' data-wp-context="' . esc_attr( (string) wp_json_encode( array( 'popup' => array( 'categories' => array(), 'hasCategories' => false, 'links' => array(), 'hasLinks' => false, 'hasCalendarLinks' => false ), 'popupOpen' => false ) ) ) . '"' : '',
-			$state['popup'] ? self::dialog( $region ) : ''
+			$state['popup'] ? self::dialog( $region ) : '',
+			'' !== $design['class'] ? ' ' . esc_attr( $design['class'] ) : '',
+			'' !== $design['style'] ? ' style="' . esc_attr( $design['style'] ) . '"' : ''
 		);
+	}
+
+	/**
+	 * Classes and inline custom properties for this calendar: the block's own
+	 * design options, and its own colours carried to the parts inside it.
+	 *
+	 * The calendar sits inside the block's wrapper, so the wrapper's colours
+	 * would lose to the site-wide text and background; and the popup is a
+	 * separate layer that would otherwise take the theme's colours.
+	 *
+	 * @return array{style: string, class: string}
+	 */
+	private function design(): array {
+		$design = Appearance::for_block( $this->attributes );
+		$own    = Appearance::block_values( $this->attributes );
+		$extra  = array();
+		$text   = Appearance::block_color( $this->attributes, 'text' );
+		$bg     = Appearance::block_color( $this->attributes, 'background' );
+		if ( '' !== $text ) {
+			$extra[] = '--feriae-text:currentColor';
+			if ( ! isset( $own['popup_text'] ) ) {
+				$extra[] = '--feriae-popup-text:' . $text;
+			}
+		}
+		if ( '' !== $bg ) {
+			$extra[] = '--feriae-bg:transparent';
+			if ( ! isset( $own['popup_background'] ) ) {
+				$extra[] = '--feriae-popup-bg:' . $bg;
+			}
+		}
+		if ( $extra ) {
+			$design['style'] = implode( ';', array_filter( array_merge( $extra, array( $design['style'] ) ) ) );
+		}
+		return $design;
 	}
 
 	public function heading_tag(): string {
@@ -1159,7 +1196,7 @@ final class CalendarView {
 		$html = '<ul class="feriae-legend" aria-label="' . esc_attr__( 'Category colours', 'feriae' ) . '">';
 		foreach ( $terms as $term ) {
 			$html .= sprintf(
-				'<li><span class="feriae-legend__swatch" style="background:%s" aria-hidden="true"></span><a href="%s"' . ( $filter_links ? ' rel="nofollow" data-wp-on--click="actions.navigate"' : '' ) . '>%s</a></li>',
+				'<li><span class="feriae-legend__swatch" style="--feriae-event-bg:%s" aria-hidden="true"></span><a href="%s"' . ( $filter_links ? ' rel="nofollow" data-wp-on--click="actions.navigate"' : '' ) . '>%s</a></li>',
 				esc_attr( CategoryColors::fill( CategoryColors::color( $term->term_id ) ) ),
 				esc_url(
 					$filter_links
@@ -1345,7 +1382,7 @@ final class CalendarView {
 
 		$html  = sprintf(
 			'<form class="feriae-calendar__filters%s" role="search" aria-label="%s" method="get" action="%s" data-wp-on--submit="actions.filter">',
-			'pills' === ( Appearance::values()['choice_style'] ?? '' ) ? ' is-pills' : '',
+			'pills' === ( Appearance::effective( $this->attributes )['choice_style'] ?? '' ) ? ' is-pills' : '',
 			esc_attr__( 'Filter events', 'feriae' ),
 			esc_url( self::base() )
 		);

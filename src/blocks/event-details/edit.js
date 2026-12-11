@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import { PanelBody, ToggleControl } from '@wordpress/components';
 import ServerSideRender from '@wordpress/server-side-render';
+import DesignControls, { previewAttributes } from '../shared/design-controls';
 
 const TOGGLES = [
 	[ 'showVenue', __( 'Venue', 'feriae' ) ],
@@ -11,7 +12,12 @@ const TOGGLES = [
 	[ 'showLinks', __( 'Calendar links', 'feriae' ) ],
 ];
 
-export default function Edit( { attributes, setAttributes, context } ) {
+export default function Edit( {
+	attributes,
+	setAttributes,
+	context,
+	clientId,
+} ) {
 	return (
 		<div { ...useBlockProps() }>
 			<InspectorControls>
@@ -35,10 +41,16 @@ export default function Edit( { attributes, setAttributes, context } ) {
 					</p>
 				</PanelBody>
 			</InspectorControls>
+			<DesignControls
+				block="details"
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+				clientId={ clientId }
+			/>
 			<div inert="">
 				<ServerSideRender
 					block="feriae/event-details"
-					attributes={ attributes }
+					attributes={ previewAttributes( attributes ) }
 					urlQueryArgs={
 						context.postId ? { post_id: context.postId } : {}
 					}

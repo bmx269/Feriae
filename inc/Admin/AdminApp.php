@@ -285,7 +285,7 @@ final class AdminApp {
 	/**
 	 * The theme's color palette (then core's), for the appearance color pickers.
 	 *
-	 * @return array<int, array{name: string, color: string}>
+	 * @return array<int, array{name: string, slug: string, color: string}>
 	 */
 	private static function palette(): array {
 		$palette = (array) wp_get_global_settings( array( 'color', 'palette' ) );
@@ -296,6 +296,7 @@ final class AdminApp {
 				if ( $color && ! in_array( $color, array_column( $out, 'color' ), true ) ) {
 					$out[] = array(
 						'name'  => (string) ( $entry['name'] ?? $color ),
+						'slug'  => sanitize_key( (string) ( $entry['slug'] ?? '' ) ),
 						'color' => $color,
 					);
 				}

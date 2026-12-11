@@ -30,7 +30,7 @@ Every part of the calendar is a real link, button, or form field, so it all work
 
 - The arrows that move between months, weeks, and days have names that screen readers announce, such as "Previous month" and "Next week".
 - After moving to another month or view, or applying filters, keyboard focus moves to the calendar's new heading, so you carry on from the top of the new content.
-- Links and buttons in the calendar show a visible focus outline in the **Accent** colour from **Events → Settings → Appearance**.
+- Links and buttons in the calendar show a visible focus outline in the **Focus ring** colour from **Events → Settings → Appearance**, which is the **Accent** unless you change it.
 
 ## Screen readers
 

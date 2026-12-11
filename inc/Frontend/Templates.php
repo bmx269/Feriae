@@ -226,6 +226,8 @@ final class Templates {
 		if ( $details ) {
 			// The block isn't on the page, so its stylesheet hasn't been enqueued.
 			wp_enqueue_style( generate_block_asset_handle( 'feriae/event-details', 'style' ) );
+			// Nor the Settings → Appearance styles, which come with a block.
+			Appearance::enqueue();
 		}
 		return $details ? '<div class="wp-block-feriae-event-details feriae-details">' . $details . '</div>' . $content : $content;
 	}

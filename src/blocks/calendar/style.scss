@@ -19,7 +19,7 @@
 		}
 
 		&:focus-visible {
-			outline: 2px solid var(--feriae-accent);
+			outline: 2px solid var(--feriae-focus);
 			outline-offset: 2px;
 		}
 	}
@@ -104,7 +104,7 @@
 	input {
 		min-height: 2.75em;
 		padding: 0.35em 0.6em;
-		border: 1px solid currentColor;
+		border: var(--feriae-border-width, 1px) solid var(--feriae-input-border);
 		border-radius: var(--feriae-radius);
 		font: inherit;
 		color: inherit;
@@ -136,7 +136,7 @@
 }
 
 .feriae-calendar__filters :is(select, input, button):focus-visible {
-	outline: 2px solid var(--feriae-accent);
+	outline: 2px solid var(--feriae-focus);
 	outline-offset: 2px;
 }
 
@@ -180,7 +180,7 @@
 			place-items: center;
 			min-width: 1.8em;
 			height: 1.8em;
-			border-radius: 50%;
+			border-radius: var(--feriae-today-radius);
 			background: var(--feriae-today, var(--feriae-accent));
 			color: var(--feriae-on-today, var(--feriae-on-accent));
 		}
@@ -361,12 +361,13 @@
 		width: 0.9em;
 		height: 0.9em;
 		border-radius: 2px;
+		background: var(--feriae-event-bg, var(--feriae-accent));
 	}
 }
 
 // Summary popup (native modal dialog).
 .feriae-popup {
-	width: min(32rem, calc(100vw - 2rem));
+	width: min(var(--feriae-popup-width), calc(100vw - 2rem));
 	max-height: calc(100vh - 2rem);
 	padding: 0;
 	border: var(--feriae-border-width, 1px) solid var(--feriae-popup-border, var(--feriae-border));
@@ -507,7 +508,7 @@
 			display: inline-block;
 			padding: 0.15em 0.6em;
 			border: 1px solid var(--feriae-event-bg, var(--feriae-border));
-			border-radius: 999px;
+			border-radius: var(--feriae-badge-radius);
 			background: var(--feriae-event-bg, transparent);
 			color: var(--feriae-event-fg, inherit);
 			font-size: 0.8em;
@@ -561,7 +562,9 @@
 		margin: 1em 0 0;
 	}
 
-	&__link {
+	// Two classes, so a block's link colour (.wp-elements-… a, 0-1-1) doesn't
+	// paint the button's text.
+	& &__link {
 		display: inline-block;
 		padding: 0.5em 1em;
 		border-radius: var(--feriae-radius);
@@ -599,7 +602,7 @@
 	}
 
 	:is(a, button):focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 
@@ -637,7 +640,7 @@
 	border-inline-start: var(--feriae-border-width, 1px) solid var(--feriae-grid, var(--feriae-border));
 
 	&__day {
-		min-height: 9rem;
+		min-height: var(--feriae-week-height);
 		margin: 0;
 		padding: 0.35rem;
 		border: var(--feriae-border-width, 1px) solid var(--feriae-grid, var(--feriae-border));
@@ -648,7 +651,7 @@
 			place-items: center;
 			min-width: 1.8em;
 			height: 1.8em;
-			border-radius: 50%;
+			border-radius: var(--feriae-today-radius);
 			background: var(--feriae-today, var(--feriae-accent));
 			color: var(--feriae-on-today, var(--feriae-on-accent));
 		}
@@ -776,7 +779,7 @@
 		min-height: 2.25em;
 		padding: 0.25em 0.9em;
 		border: var(--feriae-border-width, 1px) solid var(--feriae-border);
-		border-radius: 999px;
+		border-radius: var(--feriae-badge-radius);
 		cursor: pointer;
 
 		input {
@@ -796,8 +799,21 @@
 		}
 
 		&:has(input:focus-visible) {
-			outline: 2px solid var(--feriae-accent);
+			outline: 2px solid var(--feriae-focus);
 			outline-offset: 2px;
 		}
 	}
+}
+
+// Timed events filled like all-day ones, not a stripe (block Styles or
+// Settings → Appearance → Events).
+.feriae-calendar.is-timed-filled .feriae-month__event:not(.is-all-day) {
+	border-inline-start-color: var(--feriae-event-bg, var(--feriae-accent));
+	background: var(--feriae-event-bg, var(--feriae-accent));
+	color: var(--feriae-event-fg, var(--feriae-on-accent));
+}
+
+// A set title size; without one the theme's heading size stays.
+.feriae-calendar.has-title-size .feriae-calendar__title {
+	font-size: var(--feriae-title-size);
 }

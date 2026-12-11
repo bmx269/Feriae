@@ -96,11 +96,11 @@
 
 		&.is-error {
 			// 5.9:1 on white; still readable on dark themes via the surface tint.
-			border-color: #b32d2e;
+			border-color: var(--feriae-error);
 		}
 
 		&:focus-visible {
-			outline: 2px solid var(--feriae-accent);
+			outline: 2px solid var(--feriae-focus);
 			outline-offset: 2px;
 		}
 	}
@@ -125,7 +125,7 @@
 		select {
 			min-height: 2.75em; // 44px-ish touch target.
 			padding: 0.4em 0.6em;
-			border: 1px solid currentColor;
+			border: var(--feriae-border-width, 1px) solid var(--feriae-input-border);
 			border-radius: var(--feriae-radius);
 			font: inherit;
 			color: inherit;
@@ -180,7 +180,7 @@
 	button:focus-visible,
 	input:focus-visible,
 	select:focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 
@@ -200,11 +200,13 @@
 }
 
 // Category badge: colour from the category, text colour chosen for contrast.
-.feriae-badge {
+// Two classes, so a block's link colour (.wp-elements-… a, 0-1-1) doesn't
+// override the contrast-checked text colour.
+.feriae-details .feriae-badge {
 	display: inline-block;
 	padding: 0.15em 0.6em;
 	border: 1px solid var(--feriae-event-bg, var(--feriae-border));
-	border-radius: 999px;
+	border-radius: var(--feriae-badge-radius);
 	background: var(--feriae-event-bg, transparent);
 	color: var(--feriae-event-fg, inherit);
 	font-size: 0.875em;
@@ -216,7 +218,7 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 }
@@ -257,7 +259,7 @@
 			min-width: 4.5em;
 			min-height: 2.75em;
 			padding: 0.3em 0.5em;
-			border: 1px solid currentColor;
+			border: var(--feriae-border-width, 1px) solid var(--feriae-input-border);
 			border-radius: var(--feriae-radius);
 			font: inherit;
 			color: inherit;
@@ -320,7 +322,7 @@
 		input {
 			min-height: 2.75em;
 			padding: 0.4em 0.6em;
-			border: 1px solid currentColor;
+			border: var(--feriae-border-width, 1px) solid var(--feriae-input-border);
 			border-radius: var(--feriae-radius);
 			font: inherit;
 			color: inherit;
@@ -366,7 +368,7 @@
 		background: var(--feriae-surface);
 
 		&.is-error {
-			border-color: #b32d2e;
+			border-color: var(--feriae-error);
 		}
 	}
 
@@ -391,7 +393,7 @@
 	select:focus-visible,
 	&__notice:focus-visible,
 	&__order:focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 
@@ -434,7 +436,7 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 }
@@ -450,7 +452,7 @@
 	cursor: pointer;
 
 	&:focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 }
@@ -506,7 +508,7 @@
 	}
 
 	:is(input, select, textarea):focus-visible {
-		outline: 2px solid var(--feriae-accent);
+		outline: 2px solid var(--feriae-focus);
 		outline-offset: 2px;
 	}
 }
