@@ -20,7 +20,8 @@ if ( '' === $feriae_details ) {
 	}
 	return;
 }
+$feriae_design = Feriae\Frontend\Appearance::for_block( $attributes );
 ?>
-<div <?php echo get_block_wrapper_attributes( array( 'class' => 'feriae-details' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<div <?php echo get_block_wrapper_attributes( array_filter( array( 'class' => trim( 'feriae-details ' . $feriae_design['class'] ), 'style' => $feriae_design['style'] ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 	<?php echo $feriae_details; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in EventDetails. ?>
 </div>

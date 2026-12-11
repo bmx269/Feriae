@@ -8,6 +8,7 @@ import {
 	ToggleControl,
 } from '@wordpress/components';
 import ServerSideRender from '@wordpress/server-side-render';
+import DesignControls, { previewAttributes } from '../shared/design-controls';
 import CategoryPicker from '../shared/category-picker';
 
 const VIEWS = [
@@ -17,7 +18,7 @@ const VIEWS = [
 	{ value: 'list', label: __( 'List', 'feriae' ) },
 ];
 
-export default function Edit( { attributes, setAttributes } ) {
+export default function Edit( { attributes, setAttributes, clientId } ) {
 	const {
 		views,
 		defaultView,
@@ -145,10 +146,16 @@ export default function Edit( { attributes, setAttributes } ) {
 					/>
 				</PanelBody>
 			</InspectorControls>
+			<DesignControls
+				block="calendar"
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+				clientId={ clientId }
+			/>
 			<div inert="">
 				<ServerSideRender
 					block="feriae/calendar"
-					attributes={ attributes }
+					attributes={ previewAttributes( attributes ) }
 				/>
 			</div>
 		</div>

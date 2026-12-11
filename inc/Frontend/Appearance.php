@@ -47,8 +47,15 @@ final class Appearance {
 			'border_width'      => array( 'type' => 'px', 'var' => '--feriae-border-width', 'max' => 8 ),
 			'radius'            => array( 'type' => 'px', 'var' => '--feriae-radius', 'max' => 48 ),
 			'day_height'        => array( 'type' => 'rem', 'var' => '--feriae-day-height', 'min' => 3, 'max' => 20 ),
+			'week_height'       => array( 'type' => 'rem', 'var' => '--feriae-week-height', 'min' => 3, 'max' => 30 ),
+			'today_shape'       => array( 'type' => 'choice', 'options' => array( '', 'circle', 'rounded', 'square' ) ),
+			'badge_shape'       => array( 'type' => 'choice', 'options' => array( '', 'pill', 'rounded', 'square' ) ),
+			'focus'             => array( 'type' => 'color', 'var' => '--feriae-focus' ),
+			// Forms (RSVP, tickets, filters).
+			'input_border'      => array( 'type' => 'color', 'var' => '--feriae-input-border' ),
+			'error'             => array( 'type' => 'color', 'var' => '--feriae-error' ),
 			// Font sizes (px).
-			'title_size'        => array( 'type' => 'px', 'min' => 10, 'max' => 72 ), // A rule, not a variable: unset, the theme's heading size stays.
+			'title_size'        => array( 'type' => 'px', 'var' => '--feriae-title-size', 'min' => 10, 'max' => 72 ), // Applied with the has-title-size class: unset, the theme's heading size stays.
 			'event_size'        => array( 'type' => 'px', 'var' => '--feriae-event-size', 'min' => 8, 'max' => 32 ),
 			'popup_title_size'  => array( 'type' => 'px', 'var' => '--feriae-popup-title-size', 'min' => 10, 'max' => 72 ),
 			'popup_size'        => array( 'type' => 'px', 'var' => '--feriae-popup-size', 'min' => 10, 'max' => 32 ),
@@ -62,6 +69,7 @@ final class Appearance {
 			'popup_text'        => array( 'type' => 'color', 'var' => '--feriae-popup-text' ),
 			'popup_border'      => array( 'type' => 'color', 'var' => '--feriae-popup-border' ),
 			'popup_radius'      => array( 'type' => 'px', 'var' => '--feriae-popup-radius', 'max' => 48 ),
+			'popup_width'       => array( 'type' => 'rem', 'var' => '--feriae-popup-width', 'min' => 16, 'max' => 60 ),
 			'popup_shadow'      => array( 'type' => 'choice', 'options' => array( '', 'none', 'soft', 'strong' ) ),
 			'popup_backdrop'    => array( 'type' => 'percent' ),
 			// Filter bar.
@@ -267,6 +275,7 @@ final class Appearance {
 		add_action( 'init', array( $this, 'register_style' ), 30 );
 		add_filter( 'render_block', array( $this, 'on_render' ), 10, 2 );
 		add_action( 'enqueue_block_assets', array( $this, 'editor' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'editor_data' ) );
 		add_action( 'rest_api_init', array( $this, 'routes' ) );
 	}
 
@@ -305,6 +314,17 @@ final class Appearance {
 	}
 
 	/**
+	 * Field types and limits for the blocks' design controls.
+	 */
+	public function editor_data(): void {
+		$fields = array();
+		foreach ( self::fields() as $key => $field ) {
+			$fields[ $key ] = array_intersect_key( $field, array_flip( array( 'type', 'min', 'max' ) ) );
+		}
+		wp_add_inline_script( 'wp-block-editor', 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';', 'before' );
+	}
+
+	/**
 	 * Saved appearance options, sanitized.
 	 *
 	 * @return array<string, mixed>
@@ -338,7 +358,7 @@ final class Appearance {
 			}
 			switch ( $field['type'] ) {
 				case 'color':
-					$value = sanitize_hex_color( (string) $value );
+					$value = self::sanitize_color( $value );
 					break;
 				case 'px':
 				case 'rem':
@@ -376,22 +396,48 @@ final class Appearance {
 	}
 
 	/**
-	 * CSS for a set of options; '' when everything follows the theme.
+	 * A hex colour, or a theme palette colour kept by reference
+	 * ("var:preset|color|slug"), so a palette change carries through.
+	 *
+	 * @param mixed $value Raw colour.
+	 */
+	public static function sanitize_color( mixed $value ): ?string {
+		$value = trim( (string) $value );
+		if ( preg_match( '/^var:preset\|color\|([a-z0-9-]+)$/', $value ) ) {
+			return $value;
+		}
+		return sanitize_hex_color( $value );
+	}
+
+	/**
+	 * A stored colour as CSS.
+	 *
+	 * @param string $value Hex or palette reference.
+	 */
+	public static function color_css( string $value ): string {
+		if ( str_starts_with( $value, 'var:preset|color|' ) ) {
+			return 'var(--wp--preset--color--' . substr( $value, 17 ) . ')';
+		}
+		return $value;
+	}
+
+	/**
+	 * Custom property declarations for a set of options.
 	 *
 	 * @param array<string, mixed> $values Sanitized options.
+	 * @return string[]
 	 */
-	public static function css( array $values ): string {
-		$scope = ':is(.feriae-calendar, .feriae-upcoming, .feriae-details)';
-		$vars  = array();
+	public static function declarations( array $values ): array {
+		$vars = array();
 		foreach ( self::fields() as $key => $field ) {
 			if ( ! isset( $values[ $key ], $field['var'] ) ) {
 				continue;
 			}
-			$unit   = array(
+			$value  = 'color' === $field['type'] ? self::color_css( (string) $values[ $key ] ) : $values[ $key ] . ( array(
 				'px'  => 'px',
 				'rem' => 'rem',
-			)[ $field['type'] ] ?? '';
-			$vars[] = $field['var'] . ':' . $values[ $key ] . $unit;
+			)[ $field['type'] ] ?? '' );
+			$vars[] = $field['var'] . ':' . $value;
 		}
 
 		$radius = array(
@@ -402,6 +448,22 @@ final class Appearance {
 		if ( null !== $radius ) {
 			$vars[] = '--feriae-event-radius:' . $radius;
 			$vars[] = '--feriae-bar-radius:' . $radius;
+		}
+		$today = array(
+			'circle'  => '50%',
+			'rounded' => '0.4em',
+			'square'  => '0',
+		)[ $values['today_shape'] ?? '' ] ?? null;
+		if ( null !== $today ) {
+			$vars[] = '--feriae-today-radius:' . $today;
+		}
+		$badge = array(
+			'pill'    => '999px',
+			'rounded' => 'var(--feriae-radius)',
+			'square'  => '0',
+		)[ $values['badge_shape'] ?? '' ] ?? null;
+		if ( null !== $badge ) {
+			$vars[] = '--feriae-badge-radius:' . $badge;
 		}
 		$shadow = array(
 			'none'   => 'none',
@@ -418,26 +480,91 @@ final class Appearance {
 		if ( isset( $values['popup_backdrop'] ) ) {
 			$vars[] = '--feriae-backdrop:rgba(0,0,0,' . round( $values['popup_backdrop'] / 100, 2 ) . ')';
 		}
+		return $vars;
+	}
 
-		$css = $vars ? $scope . '{' . implode( ';', $vars ) . '}' : '';
+	/**
+	 * Classes for the options that switch rules rather than set a value.
+	 *
+	 * @param array<string, mixed> $values Options in effect (site, then block).
+	 */
+	public static function classes( array $values ): string {
+		$classes = array();
 		if ( 'filled' === ( $values['timed_style'] ?? '' ) ) {
-			// Timed events filled like all-day ones, not a stripe.
-			$css .= '.feriae-month__event:not(.is-all-day){border-inline-start-color:var(--feriae-event-bg,var(--feriae-accent));background:var(--feriae-event-bg,var(--feriae-accent));color:var(--feriae-event-fg,var(--feriae-on-accent))}';
+			$classes[] = 'is-timed-filled';
+		}
+		if ( in_array( $values['list_style'] ?? '', array( 'stripe', 'card' ), true ) ) {
+			$classes[] = 'is-list-' . $values['list_style'];
 		}
 		if ( isset( $values['title_size'] ) ) {
-			$css .= '.feriae-calendar .feriae-calendar__title{font-size:' . $values['title_size'] . 'px}';
+			$classes[] = 'has-title-size';
 		}
-		$list = $values['list_style'] ?? '';
-		if ( 'stripe' === $list ) {
-			// Color only as the stripe on a shaded date tile.
-			$css .= '.feriae-event-card__date{background:var(--feriae-surface);color:inherit}';
-		} elseif ( 'card' === $list ) {
-			// The whole card in the category color.
-			$css .= '.feriae-event-card{padding:var(--feriae-gap);border-radius:var(--feriae-radius);background:var(--feriae-event-bg,var(--feriae-surface));color:var(--feriae-event-fg,inherit)}'
-				. '.feriae-event-card :is(a,.feriae-event-card__venue){color:inherit}'
-				. '.feriae-event-card__date{border-top:0;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px currentColor}';
+		return implode( ' ', $classes );
+	}
+
+	/**
+	 * A block's own design options (its "design" attribute), sanitized.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return array<string, mixed>
+	 */
+	public static function block_values( array $attributes ): array {
+		return self::sanitize( $attributes['design'] ?? array() );
+	}
+
+	/**
+	 * Options in effect for a block: its own, then the site's.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return array<string, mixed>
+	 */
+	public static function effective( array $attributes = array() ): array {
+		return array_merge( self::values(), self::block_values( $attributes ) );
+	}
+
+	/**
+	 * Inline style and classes for one block's root element: its own options
+	 * as custom properties (beating the site's), and the classes for the
+	 * options in effect.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return array{style: string, class: string}
+	 */
+	public static function for_block( array $attributes ): array {
+		$own = self::block_values( $attributes );
+		return array(
+			'style' => implode( ';', self::declarations( $own ) ),
+			'class' => self::classes( array_merge( self::values(), $own ) ),
+		);
+	}
+
+	/**
+	 * A colour from the block's own colour settings (preset slug or custom).
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @param string               $which      "background" or "text".
+	 */
+	public static function block_color( array $attributes, string $which ): string {
+		$slug = (string) ( $attributes[ 'background' === $which ? 'backgroundColor' : 'textColor' ] ?? '' );
+		if ( '' !== $slug ) {
+			return 'var(--wp--preset--color--' . sanitize_key( $slug ) . ')';
 		}
-		return $css;
+		$custom = $attributes['style']['color'][ $which ] ?? '';
+		if ( ! is_string( $custom ) || '' === $custom ) {
+			return '';
+		}
+		$color = self::sanitize_color( $custom );
+		return null !== $color ? self::color_css( $color ) : '';
+	}
+
+	/**
+	 * CSS for a set of options; '' when everything follows the theme.
+	 *
+	 * @param array<string, mixed> $values Sanitized options.
+	 */
+	public static function css( array $values ): string {
+		$vars = self::declarations( $values );
+		return $vars ? ':is(.feriae-calendar, .feriae-upcoming, .feriae-details){' . implode( ';', $vars ) . '}' : '';
 	}
 
 	public function routes(): void {

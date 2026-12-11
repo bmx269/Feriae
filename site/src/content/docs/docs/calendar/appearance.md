@@ -1,11 +1,16 @@
 ---
 title: Appearance
-description: The colour, border, text size, event, popup, and filter bar options under Events → Settings → Appearance, and the live preview.
+description: The colour, border, text size, event, popup, form, and filter bar options, set for the whole site under Events → Settings → Appearance or for one block in its Styles tab.
 sidebar:
   order: 3
 ---
 
-**Events → Settings → Appearance** sets how the calendar looks without writing CSS. Every option starts on **Theme default**, which means it follows your theme, including colours your theme changes later. Only the options you change are applied.
+You set how Feriae looks in two places, without writing CSS:
+
+- **Events → Settings → Appearance** sets the look for the whole site, with a live preview.
+- A block's **Styles** tab sets it for that block only. See [Styling one block](#styling-one-block).
+
+Every option starts on **Theme default**, which means it follows your theme. Colours picked from your theme's palette stay linked to it, so if the theme changes a palette colour, Feriae follows. Only the options you change are applied.
 
 **Reset all styles** clears every style option back to the theme defaults. Popup contents and filter bar choices aren't reset by it.
 
@@ -27,6 +32,7 @@ Colour pickers offer your theme's palette, or any custom colour.
 - **Secondary text**: other months' dates, venues, and notes
 - **Shaded days**: days outside the current month
 - **Today marker** and **Today marker text**
+- **Focus ring**: the outline on whatever has keyboard focus. It's the accent unless you choose another colour.
 
 ## Borders and shape
 
@@ -35,6 +41,16 @@ Colour pickers offer your theme's palette, or any custom colour.
 - **Border width**, in pixels (up to 8)
 - **Corner radius**, in pixels (up to 48)
 - **Day height (month)**, in rem (up to 20)
+- **Day height (week)**, in rem (up to 30)
+- **Today marker**: **Circle**, **Rounded square**, or **Square**
+- **Category badges and pills**: **Pill**, **Rounded** (the corner radius above), or **Square**
+
+## Forms
+
+For the RSVP, ticket, and waitlist forms, and the filter bar's fields.
+
+- **Field borders**: the text colour unless you choose another
+- **Errors**: the border on a field that needs fixing
 
 ## Text sizes
 
@@ -57,10 +73,23 @@ Events take their category's colour, set under **Events → Event Categories**.
 
 **Popup contents** chooses what the event popup shows and in what order. See [Event popup](/Feriae/docs/calendar/popup/).
 
-**Popup style** sets the popup's **Background**, **Text**, **Border**, **Corner radius**, **Shadow** (**None**, **Soft**, or **Strong**), and **Page dimming**, the percentage the page behind darkens (up to 90).
+**Popup style** sets the popup's **Background**, **Text**, **Border**, **Width** (in rem, 16 to 60), **Corner radius**, **Shadow** (**None**, **Soft**, or **Strong**), and **Page dimming**, the percentage the page behind darkens (up to 90).
+
+A calendar block with its own text or background colour passes them to its popup, unless the block sets popup colours of its own.
 
 ## Filters
 
 These options apply to calendars that have filters turned on in their block settings. **What the filter bar offers**, **Day and attribute filters**, **Toggle label**, and **Choices look like** are covered in [Filters and search](/Feriae/docs/calendar/filters-and-search/).
 
 The filter bar's colours are set here too: **Filter bar background**, **Filter bar border**, and the "More filters" toggle's background, border, and corner radius. These three take the toggle's label as their name, so if you rename the toggle, the labels follow.
+
+## Styling one block
+
+The Calendar, Upcoming Events, and Event Details blocks each have the same options in their **Styles** tab, for that block only. A block's choice beats the site's; anything it leaves alone follows **Events → Settings → Appearance**, then the theme. Two calendars on one site can look different.
+
+- **Color**: the block's own **Text**, **Background**, and **Link** colours, then Feriae's colours (**Accent**, **Borders**, **Focus ring**, the popup's and the filter bar's colours, and so on). Each colour shows once you add it from the panel's **⋮** menu.
+- **Typography**, **Dimensions**, and **Borders**: WordPress's own controls for the block, including font family, weight, and line height.
+- **Calendar**, **Popup**, and **Filters** (Calendar block), **Event list** (Upcoming Events), and **Details and forms** (Event Details): shapes, sizes, and styles. Add each from the panel's **⋮** menu; **Reset all** in that menu clears them.
+
+What the popup and filter bar contain, and the default event colour, are set for the whole site only.
+

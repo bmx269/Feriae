@@ -9,6 +9,7 @@
 	"keywords": [ "events", "calendar", "month", "agenda" ],
 	"textdomain": "feriae",
 	"attributes": {
+		"design": { "type": "object", "default": {} },
 		"views": {
 			"type": "array",
 			"items": { "type": "string" },
@@ -36,7 +37,19 @@
 		"interactivity": true,
 		"spacing": { "margin": true, "padding": true },
 		"color": { "background": true, "text": true, "link": true },
-		"typography": { "fontSize": true }
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true,
+			"__experimentalFontWeight": true,
+			"__experimentalDefaultControls": { "fontSize": true }
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true
+		}
 	},
 	"editorScript": "file:./index.js",
 	"style": "file:./style-index.css",

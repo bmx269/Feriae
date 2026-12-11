@@ -26,7 +26,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **Events on any post type:** a dedicated Events post type, dates on post types you already have, or both
 - **Calendar views:** month, week, day, and list, with multi-day bars, filters by category, attribute, and day of the week, and search. Views are server-rendered links that work without JavaScript; the Interactivity API upgrades them to in-place navigation
 - **Event popup:** choose what it shows and in what order, with text or icon labels. It shows exactly what calendar apps get from the iCal feed
-- **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, the popup, the list style, and the filter bar, with a live preview. Anything left alone follows your theme
+- **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, forms, the popup, the list style, and the filter bar, with a live preview. Each block's **Styles** tab has the same options for that block alone. Anything left alone follows your theme
 - **Recurring events:** daily to yearly rules (iCal RRULE), skipped and extra dates, and editing one date or the rest of a series. Cancel or postpone one date or the whole event
 - **Calendar import:** Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync with no API keys. One-off `.ics` files too
 - **RSVP and tickets:** capacity, guests, waitlists, attendee questions with consent boxes, per-date places, passes with QR codes, and door check-in. Pay at the door, with Stripe, or with PayPal, and no platform fees. See [docs/payments.md](docs/payments.md)
@@ -130,7 +130,7 @@ Two real sites only show so much. `npm run bench` starts Playground with 5,000 g
 - **One table for dates.** Post meta describes an event; the `feriae_occurrences` table says when it happens, one row per date. Every listing reads that table through indexed columns and never uses `meta_query`, then batch-loads what it renders.
 - **Derived, never canonical.** The table is rebuilt from posts and meta at any time (`wp feriae rebuild`), so a failed import or upgrade never loses data. Recurrence is a generator that returns one row per date, so views, REST, iCal, and attendees don't need to know about it.
 - **Server-rendered.** The Calendar, Upcoming events, and Event details blocks render in PHP. Navigation is plain links marked `noindex,follow`, months are clamped to five years either way, and the popup is a native `<dialog>` filled from data on the link.
-- **Theme-friendly.** No global typography or colours, only a few `--feriae-*` custom properties that default to theme.json presets. Block themes get Site Editor templates; classic themes get a PHP archive template that can be overridden at `your-theme/feriae/archive.php`.
+- **Theme-friendly.** No global typography or colours. Every visual option is a `--feriae-*` custom property that defaults to theme.json presets, set site-wide from Settings → Appearance or per block from its design attribute. Block themes get Site Editor templates; classic themes get a PHP archive template that can be overridden at `your-theme/feriae/archive.php`.
 - **Modules.** Each feature is a module registered through `feriae/modules`. A module that's off adds no menus, panels, or front-end output, and third-party plugins register their own the same way.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) documents the data model, hooks, and performance contract in full.

@@ -10,6 +10,13 @@
 	--feriae-surface: color-mix(in srgb, currentColor 4%, transparent);
 	--feriae-radius: 4px;
 	--feriae-gap: var(--wp--preset--spacing--30, 1rem);
+	--feriae-focus: var(--feriae-accent);
+	--feriae-error: #b32d2e; // 5.9:1 on white.
+	--feriae-input-border: currentColor;
+	--feriae-today-radius: 50%;
+	--feriae-badge-radius: 999px;
+	--feriae-popup-width: 32rem;
+	--feriae-week-height: 9rem;
 
 	// Muted text keeps 65% of the text colour's opacity, but never less than
 	// 0.6. Themes whose text is already translucent (WordPress 7.2's default

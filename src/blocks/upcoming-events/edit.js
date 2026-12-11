@@ -2,9 +2,10 @@ import { __ } from '@wordpress/i18n';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import { PanelBody, RangeControl, ToggleControl } from '@wordpress/components';
 import ServerSideRender from '@wordpress/server-side-render';
+import DesignControls, { previewAttributes } from '../shared/design-controls';
 import CategoryPicker from '../shared/category-picker';
 
-export default function Edit( { attributes, setAttributes } ) {
+export default function Edit( { attributes, setAttributes, clientId } ) {
 	const { count, categories } = attributes;
 
 	const toggle = ( key, label ) => (
@@ -49,10 +50,16 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 				</PanelBody>
 			</InspectorControls>
+			<DesignControls
+				block="upcoming"
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+				clientId={ clientId }
+			/>
 			<div inert="">
 				<ServerSideRender
 					block="feriae/upcoming-events"
-					attributes={ attributes }
+					attributes={ previewAttributes( attributes ) }
 				/>
 			</div>
 		</div>

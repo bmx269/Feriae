@@ -170,7 +170,9 @@ final class Module extends AbstractModule {
 		}
 		wp_enqueue_style( generate_block_asset_handle( 'feriae/calendar', 'style' ) );
 		wp_enqueue_style( generate_block_asset_handle( 'feriae/event-details', 'style' ) );
-		return $content . '<div class="feriae-series feriae-details">' . implode( '', $sections ) . '</div>';
+		\Feriae\Frontend\Appearance::enqueue();
+		$classes = \Feriae\Frontend\Appearance::classes( \Feriae\Frontend\Appearance::values() );
+		return $content . '<div class="feriae-series feriae-details' . ( '' !== $classes ? ' ' . esc_attr( $classes ) : '' ) . '">' . implode( '', $sections ) . '</div>';
 	}
 
 	/**

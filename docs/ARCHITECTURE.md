@@ -258,7 +258,7 @@ Extend `AbstractModule` and register through the `feriae/modules` filter. Enable
   - Navigation URLs are `noindex,follow`, links carry `rel=nofollow`, and months are clamped to ±5 years. That closes the crawler traps reported against TEC.
 - **Responsive.** The month grid is a semantic `<table>`. Under 600px it becomes an agenda list of only the days that have events.
 - **Theme-friendly.**
-  - No global typography or colours, only `--feriae-accent`, `--feriae-border`, `--feriae-muted`, `--feriae-surface`, and `--feriae-radius`, which default to theme.json presets.
+  - No global typography or colours. Every visual option is a `--feriae-*` custom property (listed in `Appearance::fields()`) that defaults to theme.json presets. Settings → Appearance prints the site's values in one inline stylesheet; a block's `design` attribute prints its own on that block (`Appearance::for_block()`), so it wins. Options that switch rules rather than set a value are classes (`Appearance::classes()`).
   - Category colours are applied with an automatic black-or-white text colour for WCAG contrast.
 - **Block themes** get Site Editor-editable templates (`register_block_template`): `single-feriae_event`, `archive-feriae_event`, `taxonomy-feriae_event_category`.
 - **Template hierarchy for single events** (block and classic themes):
