@@ -340,15 +340,8 @@ p {
 .grid li {
 	background: var(--surface);
 	border: 1px solid var(--line);
-	border-top: 4px solid var(--red);
 	border-radius: 10px;
 	padding: 1.1rem 1.2rem;
-}
-.grid li:nth-child(3n + 2) {
-	border-top-color: var(--ochre);
-}
-.grid li:nth-child(3n) {
-	border-top-color: var(--laurel);
 }
 .grid h3 {
 	font-size: 1.15rem;
