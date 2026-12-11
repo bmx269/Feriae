@@ -234,8 +234,11 @@
 	}
 
 	// Multi-day events: one bar across the days it covers in the week. Each
-	// cell is its content width plus 0.5rem of padding and its border.
+	// cell is its content width plus 0.5rem of padding and its border. The
+	// width includes the bar's own padding and border, whatever the theme's
+	// box-sizing.
 	&__event.is-span {
+		box-sizing: border-box;
 		position: relative;
 		z-index: 1;
 		width: calc(var(--feriae-span, 1) * (100% + 0.5rem + var(--feriae-border-width, 1px)) - 0.5rem - var(--feriae-border-width, 1px));

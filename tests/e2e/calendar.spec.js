@@ -23,6 +23,30 @@ test.describe( 'Calendar block', () => {
 				hasText: 'Harvest Festival',
 			} )
 		).toHaveCount( 3 );
+		// Each piece of a multi-day bar ends inside its last day's cell.
+		const overflow = await calendar
+			.locator( '.feriae-month__event.is-span' )
+			.evaluateAll( ( bars ) =>
+				bars.map( ( bar ) => {
+					const days = Number(
+						getComputedStyle( bar ).getPropertyValue(
+							'--feriae-span'
+						) || 1
+					);
+					let last = bar.closest( 'td' );
+					for ( let i = 1; i < days; i++ ) {
+						last = last.nextElementSibling;
+					}
+					return Math.round(
+						bar.getBoundingClientRect().right -
+							last.getBoundingClientRect().right
+					);
+				} )
+			);
+		expect( overflow.length ).toBeGreaterThan( 0 );
+		for ( const px of overflow ) {
+			expect( px ).toBeLessThanOrEqual( 0 );
+		}
 		// Hidden events never show in listings.
 		await expect( calendar.getByText( 'Hidden Rehearsal' ) ).toHaveCount(
 			0
