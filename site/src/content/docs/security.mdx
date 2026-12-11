@@ -12,7 +12,7 @@ The RSVP, ticket, and waitlist forms work for visitors who aren't logged in, and
 - **A honeypot field.** Bots that fill every field get a normal-looking reply, and nothing is saved.
 - **A signed timestamp.** Feriae refuses a form sent faster than a person could fill it in, or more than 14 days after the page was made. A stale form gets a fresh timestamp, so the next submit works. Sites with long page caches can change the limit with the `feriae/form_max_age` filter.
 - **Rate limits per address.** Each form allows a few attempts per address in a 10-minute window. RSVP and waitlist attempts count even when they save nothing. IPv6 addresses are grouped by /64, so rotating through one network's addresses doesn't help. Requests that arrive without an address share one limit instead of skipping it. Behind a proxy or CDN, the `feriae/client_ip` filter tells Feriae the visitor's real address.
-- **Replies that don't tell who's registered.** An email address that has already RSVPed or joined a waitlist gets the same reply as a new one. The person's change link goes to their inbox, not to the screen.
+- **Replies that don't tell who's registered.** An email address that has already RSVP'd or joined a waitlist gets the same reply as a new one. The person's change link goes to their inbox, not to the screen.
 
 None of these forms read the logged-in user. A link on another site can't make someone RSVP or buy tickets under their account.
 
