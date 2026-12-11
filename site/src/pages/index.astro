@@ -16,8 +16,9 @@ import rsvp from '../assets/screenshots/screenshot-7.png';
 import tickets from '../assets/screenshots/screenshot-8.png';
 import waitlist from '../assets/screenshots/screenshot-9.png';
 import popup from '../assets/screenshots/screenshot-10.png';
-import themed from '../assets/screenshots/screenshot-12.png';
 import appearance from '../assets/screenshots/screenshot-14.png';
+import blockStyles from '../assets/screenshots/screenshot-17.png';
+import checkIn from '../assets/screenshots/screenshot-18.png';
 import tecLight from '../assets/performance/tec-light.svg';
 import tecDark from '../assets/performance/tec-dark.svg';
 import affinityBridge from '../assets/affinity-bridge.svg?raw';
@@ -36,7 +37,7 @@ const social = new URL( `${ base }social.png`, Astro.site ).href;
 const included = [
 	[ 'Month, week, day, and list views', 'Server-rendered links that work without JavaScript, and an agenda on phones.' ],
 	[ 'Recurring events', 'Daily to yearly rules, skipped and extra dates, and editing one date or the rest of a series.' ],
-	[ 'Filters and search', 'By category, attribute such as audience, and day of the week, as a menu or inline buttons.' ],
+	[ 'Filters and search', 'Search, category, date, venue, free events, audience, and ACF fields. You choose which, and how each looks.' ],
 	[ 'RSVP', 'Capacity, guests, deadlines, and a "not going" option. Works on cached pages.' ],
 	[ 'Tickets', 'Several types per event. Pay at the door, Stripe, or PayPal, with no platform fees.' ],
 	[ 'Waitlists', 'A full event takes names and confirms them when a place frees up.' ],
@@ -179,8 +180,9 @@ const safeguards = [
 							before you save. Anything you leave alone follows your theme.
 						</p>
 						<p>
-							Blocks inherit theme.json, templates are editable in the Site Editor, and classic
-							themes get fallbacks.
+							Each Calendar, Upcoming Events, and Event Details block has the same options in its
+							Styles tab, so two calendars on one site can look different. Blocks inherit theme.json,
+							templates are editable in the Site Editor, and classic themes get fallbacks.
 						</p>
 						<a class="more" href={ `${ base }docs/calendar/appearance/` }>Appearance settings</a>
 					</div>
@@ -194,8 +196,8 @@ const safeguards = [
 						/>
 						<Image
 							class="shot shot--small"
-							src={ themed }
-							alt="The month calendar themed with an accent colour, shaded days, and filters shown as buttons."
+							src={ blockStyles }
+							alt="A calendar block in the editor with its own accent and today colours, set from the block's Styles tab."
 							widths={ [ 480, 720 ] }
 							sizes="(min-width: 960px) 300px, 60vw"
 						/>
@@ -214,7 +216,6 @@ const safeguards = [
 						</p>
 						<p>
 							When an event fills up it offers a waitlist and confirms people as places free up.
-							At the door, staff tap people in from each date's guest list on a phone, or scan the QR code on their pass.
 						</p>
 						<a class="more" href={ `${ base }docs/registration/tickets-and-payments/` }>Tickets and payments</a>
 					</div>
@@ -227,6 +228,31 @@ const safeguards = [
 			</section>
 
 			<section class="feature feature--flip">
+				<div class="wrap feature__inner">
+					<div class="feature__copy">
+						<h2>Check people in from a guest list</h2>
+						<p>
+							At the door, staff pick the date and tap people in from its guest list, like a
+							reservation book. Parties stay together, a search finds anyone by name, email, or pass
+							code, and a progress bar shows who's still to come.
+						</p>
+						<p>
+							Every confirmed person gets a pass with a QR code. Scanning it with a phone camera or a
+							handheld scanner is a faster way to find them on the list.
+						</p>
+						<a class="more" href={ `${ base }docs/registration/check-in/` }>Passes and check-in</a>
+					</div>
+					<Image
+						class="shot"
+						src={ checkIn }
+						alt="The check-in guest list for one date, with people checked in and an Undo link beside each."
+						widths={ [ 640, 960 ] }
+						sizes="(min-width: 960px) 560px, 100vw"
+					/>
+				</div>
+			</section>
+
+			<section class="feature">
 				<div class="wrap feature__inner">
 					<div class="feature__copy">
 						<h2>Set up in three questions</h2>
@@ -251,7 +277,7 @@ const safeguards = [
 				</div>
 			</section>
 
-			<section class="feature">
+			<section class="feature feature--flip">
 				<div class="wrap feature__inner">
 					<div class="feature__copy">
 						<h2>Events on the post types you already have</h2>

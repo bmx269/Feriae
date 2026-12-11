@@ -1,6 +1,6 @@
 /**
- * Settings → Appearance: calendar, event, popup, and filter styles, the filter
- * bar's contents, and a live preview of the site's calendar page.
+ * Settings → Appearance: calendar, event, popup, and filter styles, and a live
+ * preview of the site's calendar page.
  *
  * Every option is optional: empty means "as the theme has it". The preview
  * asks the server for the CSS (the same code the site uses) and swaps it into
@@ -446,10 +446,7 @@ function Preview( { settings } ) {
 export default function AppearanceFields( { settings, update } ) {
 	const appearance = settings.appearance || {};
 	const filters = {
-		category: true,
-		search: true,
-		weekdays: true,
-		hidden_attributes: [],
+		items: [],
 		more_label: '',
 		more_mode: 'auto',
 		...( settings.filters || {} ),
@@ -461,8 +458,6 @@ export default function AppearanceFields( { settings, update } ) {
 		}
 		update( { appearance: next } );
 	};
-	const setFilter = ( key ) => ( value ) =>
-		update( { filters: { ...filters, [ key ]: value } } );
 	const color = ( key, label, help ) => (
 		<ColorField
 			label={ label }
@@ -845,103 +840,7 @@ export default function AppearanceFields( { settings, update } ) {
 						'feriae'
 					) }
 				>
-					<Stack direction="column" gap="md">
-						<Text variant="heading-sm">
-							{ __( 'What the filter bar offers', 'feriae' ) }
-						</Text>
-						<CheckboxControl
-							label={ __( 'Category menu', 'feriae' ) }
-							checked={ !! filters.category }
-							onCheckedChange={ setFilter( 'category' ) }
-						/>
-						<CheckboxControl
-							label={ __( 'Search', 'feriae' ) }
-							checked={ !! filters.search }
-							onCheckedChange={ setFilter( 'search' ) }
-						/>
-						<CheckboxControl
-							label={ __( 'Day of the week', 'feriae' ) }
-							checked={ !! filters.weekdays }
-							onCheckedChange={ setFilter( 'weekdays' ) }
-						/>
-						{ ( config.attributeTaxonomies || [] ).map(
-							( item ) => (
-								<CheckboxControl
-									key={ item.value }
-									label={ item.label }
-									description={ __(
-										'Event attribute',
-										'feriae'
-									) }
-									checked={
-										! filters.hidden_attributes.includes(
-											item.value
-										)
-									}
-									onCheckedChange={ ( checked ) =>
-										setFilter( 'hidden_attributes' )(
-											checked
-												? filters.hidden_attributes.filter(
-														( t ) =>
-															t !== item.value
-												  )
-												: [
-														...filters.hidden_attributes,
-														item.value,
-												  ]
-										)
-									}
-								/>
-							)
-						) }
-					</Stack>
 					<div className="feriae-appearance__grid">
-						<SelectControl
-							label={ __(
-								'Day and attribute filters',
-								'feriae'
-							) }
-							items={ [
-								{
-									value: 'auto',
-									label: __(
-										'Behind a toggle, open while in use',
-										'feriae'
-									),
-								},
-								{
-									value: 'closed',
-									label: __(
-										'Behind a toggle, closed',
-										'feriae'
-									),
-								},
-								{
-									value: 'open',
-									label: __(
-										'Behind a toggle, open',
-										'feriae'
-									),
-								},
-								{
-									value: 'inline',
-									label: __(
-										'Always shown, no toggle',
-										'feriae'
-									),
-								},
-							] }
-							value={ filters.more_mode }
-							onValueChange={ setFilter( 'more_mode' ) }
-						/>
-						{ filters.more_mode !== 'inline' && (
-							<InputControl
-								label={ __( 'Toggle label', 'feriae' ) }
-								placeholder={ __( 'More filters', 'feriae' ) }
-								value={ filters.more_label }
-								onValueChange={ setFilter( 'more_label' ) }
-							/>
-						) }
 						<SelectControl
 							label={ __( 'Choices look like', 'feriae' ) }
 							items={ choices( [

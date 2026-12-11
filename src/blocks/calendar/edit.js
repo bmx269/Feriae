@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import {
 	CheckboxControl,
+	ExternalLink,
 	PanelBody,
 	RangeControl,
 	SelectControl,
@@ -10,6 +11,7 @@ import {
 import ServerSideRender from '@wordpress/server-side-render';
 import DesignControls, { previewAttributes } from '../shared/design-controls';
 import CategoryPicker from '../shared/category-picker';
+import FilterList, { mergeFilterItems } from '../shared/filter-list';
 
 const VIEWS = [
 	{ value: 'month', label: __( 'Month', 'feriae' ) },
@@ -17,6 +19,71 @@ const VIEWS = [
 	{ value: 'day', label: __( 'Day', 'feriae' ) },
 	{ value: 'list', label: __( 'List', 'feriae' ) },
 ];
+
+/**
+ * Whether the calendar shows filters, and which: the site's (Settings →
+ * Filters) or its own list.
+ *
+ * @param {Object}   props
+ * @param {Object}   props.attributes    Block attributes.
+ * @param {Function} props.setAttributes Attribute setter.
+ */
+function FiltersPanel( { attributes, setAttributes } ) {
+	const { showFilters, filterItems = [] } = attributes;
+	const data = window.feriaeFilters || {};
+	const catalog = data.catalog || [];
+	const useSite = ! filterItems.length;
+	const where = __( 'Events → Settings → Filters', 'feriae' );
+
+	return (
+		<PanelBody title={ __( 'Filters', 'feriae' ) }>
+			<ToggleControl
+				__nextHasNoMarginBottom
+				label={ __( 'Show filter and search', 'feriae' ) }
+				checked={ showFilters }
+				onChange={ ( value ) =>
+					setAttributes( { showFilters: value } )
+				}
+			/>
+			{ showFilters && (
+				<>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ __( 'Use the site’s filters', 'feriae' ) }
+						checked={ useSite }
+						disabled={ ! catalog.length }
+						onChange={ ( value ) =>
+							setAttributes( {
+								filterItems: value
+									? []
+									: mergeFilterItems( catalog, data.site ),
+							} )
+						}
+					/>
+					<p>
+						{ __( 'Site filters:', 'feriae' ) }{ ' ' }
+						{ data.settingsUrl ? (
+							<ExternalLink href={ data.settingsUrl }>
+								{ where }
+							</ExternalLink>
+						) : (
+							where
+						) }
+					</p>
+					{ ! useSite && (
+						<FilterList
+							catalog={ catalog }
+							items={ filterItems }
+							onChange={ ( value ) =>
+								setAttributes( { filterItems: value } )
+							}
+						/>
+					) }
+				</>
+			) }
+		</PanelBody>
+	);
+}
 
 export default function Edit( { attributes, setAttributes, clientId } ) {
 	const {
@@ -71,7 +138,7 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 						}
 					/>
 				</PanelBody>
-				<PanelBody title={ __( 'Filter', 'feriae' ) }>
+				<PanelBody title={ __( 'Events shown', 'feriae' ) }>
 					<CategoryPicker
 						value={ categories }
 						onChange={ ( value ) =>
@@ -101,14 +168,6 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 						] }
 						onChange={ ( value ) =>
 							setAttributes( { clickAction: value } )
-						}
-					/>
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __( 'Show filter and search', 'feriae' ) }
-						checked={ attributes.showFilters }
-						onChange={ ( value ) =>
-							setAttributes( { showFilters: value } )
 						}
 					/>
 					<ToggleControl
@@ -145,6 +204,10 @@ export default function Edit( { attributes, setAttributes, clientId } ) {
 						}
 					/>
 				</PanelBody>
+				<FiltersPanel
+					attributes={ attributes }
+					setAttributes={ setAttributes }
+				/>
 			</InspectorControls>
 			<DesignControls
 				block="calendar"

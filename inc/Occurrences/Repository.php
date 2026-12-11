@@ -54,6 +54,9 @@ final class Repository {
 			'local_to'       => null,
 			'categories'     => array(), // Term ids; children included.
 			'venue'          => 0,
+			'venues'         => array(), // Venue post ids; any of them.
+			'free'           => false,   // Only free events: cost 0 or "Free", or free tickets/RSVP only.
+			'meta'           => array(), // Event meta conditions: array{key: string, values: string[], multiple?: bool}; any value, every condition.
 			'series'         => 0,       // Series post id (series module).
 			'weekdays'       => array(), // Local start weekdays, 0 (Sunday) to 6; any of them.
 			'terms'          => array(), // Taxonomy => term ids: any term within a taxonomy, every taxonomy.
@@ -195,6 +198,41 @@ final class Repository {
 			array_push( $values, $wpdb->postmeta, (string) absint( $args['venue'] ) );
 		}
 
+		$venues = array_values( array_filter( array_map( 'absint', (array) $args['venues'] ) ) );
+		if ( $venues ) {
+			$where[] = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value IN (" . self::placeholders( $venues, '%s' ) . '))';
+			$values  = array_merge( $values, array( $wpdb->postmeta ), array_map( 'strval', $venues ) );
+		}
+
+		if ( $args['free'] ) {
+			list( $clause, $free_values ) = self::free_clause();
+			$where[]                      = $clause;
+			$values                       = array_merge( $values, $free_values );
+		}
+
+		foreach ( (array) $args['meta'] as $condition ) {
+			$key    = (string) ( $condition['key'] ?? '' );
+			$wanted = array_values( array_filter( array_map( 'strval', (array) ( $condition['values'] ?? array() ) ), 'strlen' ) );
+			if ( '' === $key || ! $wanted ) {
+				continue;
+			}
+			// A value stored on its own, or (for multiple-choice fields) inside a
+			// serialized array, where it appears as "value".
+			$tests = array();
+			foreach ( $wanted as $value ) {
+				$tests[]  = 'mm.meta_value = %s';
+				$values[] = $value;
+				if ( ! empty( $condition['multiple'] ) ) {
+					$tests[]  = 'mm.meta_value LIKE %s';
+					$values[] = '%' . $wpdb->esc_like( '"' . $value . '"' ) . '%';
+				}
+			}
+			// The table and key go first in the SQL, so splice their values in before the tests'.
+			$tail    = array_splice( $values, count( $values ) - count( $tests ) );
+			$where[] = 'o.event_id IN (SELECT mm.post_id FROM %i mm WHERE mm.meta_key = %s AND (' . implode( ' OR ', $tests ) . '))';
+			$values  = array_merge( $values, array( $wpdb->postmeta, $key ), $tail );
+		}
+
 		if ( $args['series'] ) {
 			$where[] = "o.event_id IN (SELECT sm.post_id FROM %i sm WHERE sm.meta_key = '_feriae_series_id' AND sm.meta_value = %s)";
 			array_push( $values, $wpdb->postmeta, (string) absint( $args['series'] ) );
@@ -251,6 +289,27 @@ final class Repository {
 		$per_page = (int) $args['per_page'];
 
 		return array( $from . ' WHERE ' . implode( ' AND ', $where ), array_merge( $joins, $values ), $order, $per_page );
+	}
+
+	/**
+	 * Free events: a cost of 0 or "Free", or sold only through free ticket
+	 * types (an RSVP is one), and never with a paid ticket type.
+	 *
+	 * @return array{0: string, 1: array<int, string>}
+	 */
+	private static function free_clause(): array {
+		global $wpdb;
+		$words  = array_values( array_unique( array( 'free', mb_strtolower( __( 'Free', 'feriae' ) ) ) ) );
+		$cost   = "SELECT fm.post_id FROM %i fm WHERE fm.meta_key = '_feriae_cost' AND ( fm.meta_value REGEXP '^[[:space:]]*0+([.,]0+)?[[:space:]]*$' OR LOWER( TRIM( fm.meta_value ) ) IN (" . self::placeholders( $words, '%s' ) . ') )';
+		$values = array_merge( array( $wpdb->postmeta ), $words );
+		if ( ! get_option( \Feriae\Attendance\Schema::VERSION_OPTION ) ) {
+			return array( "o.event_id IN ({$cost})", $values );
+		}
+		$types = \Feriae\Attendance\Schema::ticket_types();
+		return array(
+			"( o.event_id IN ({$cost}) OR o.event_id IN (SELECT ft.event_id FROM %i ft WHERE ft.status = 'active') ) AND o.event_id NOT IN (SELECT pt.event_id FROM %i pt WHERE pt.price_minor > 0 AND pt.status = 'active')",
+			array_merge( $values, array( $types, $types ) ),
+		);
 	}
 
 	/**

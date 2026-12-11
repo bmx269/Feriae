@@ -24,7 +24,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 ## Features
 
 - **Events on any post type:** a dedicated Events post type, dates on post types you already have, or both
-- **Calendar views:** month, week, day, and list, with multi-day bars, filters by category, attribute, and day of the week, and search. Views are server-rendered links that work without JavaScript; the Interactivity API upgrades them to in-place navigation
+- **Calendar views:** month, week, day, and list, with multi-day bars and a filter bar you set up under **Settings → Filters**: search, category, date shortcuts, venue, free events, day of the week, event attributes, and ACF fields, each as a dropdown, radio buttons, checkboxes, or buttons. Filters apply as they're chosen, and fold into a sheet on phones. Views are server-rendered links that work without JavaScript; the Interactivity API upgrades them to in-place navigation
 - **Event popup:** choose what it shows and in what order, with text or icon labels. It shows exactly what calendar apps get from the iCal feed
 - **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, forms, the popup, the list style, and the filter bar, with a live preview. Each block's **Styles** tab has the same options for that block alone. Anything left alone follows your theme
 - **Recurring events:** daily to yearly rules (iCal RRULE), skipped and extra dates, and editing one date or the rest of a series. Cancel or postpone one date or the whole event
@@ -62,6 +62,17 @@ The same calendar with and without these options, all set under **Events → Set
 | List view with each event **filled in its category colour** (or a coloured date tile, or a stripe) | **Appearance settings** beside a live preview of your calendar; changes show before you save |
 | ![Choosing what the popup shows](.wordpress-org/screenshot-15.png) | ![Events in the classic editor](.wordpress-org/screenshot-16.png) |
 | **Popup contents**: turn each detail on or off and put them in order | **Block editor off**: events in the classic editor, with the same fields in a box (compare the block editor sidebar above) |
+
+### Filters
+
+Visitors narrow the calendar down by search, category, date, venue, free events, audience, or your own ACF fields. You choose which, and how each looks.
+
+| | |
+| --- | --- |
+| ![The filter bar with two filters in use](.wordpress-org/screenshot-19.png) | ![The filters in a sheet on a phone](.wordpress-org/screenshot-20.png) |
+| On a computer each choice updates the calendar at once. Filters in use show as **chips** you can remove one at a time | On a phone the bar folds into a **Filters** button that opens a sheet, with **Show events** at the bottom |
+| ![Settings → Filters](.wordpress-org/screenshot-21.png) | ![A calendar block with its own colours in the Styles tab](.wordpress-org/screenshot-17.png) |
+| **Settings → Filters**: turn each filter on or off, order them, and choose a dropdown, radio buttons, checkboxes, or buttons | Each Calendar block can also have its **own filters and colours**, set in the block's sidebar |
 
 ## Performance
 

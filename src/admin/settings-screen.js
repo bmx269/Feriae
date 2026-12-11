@@ -15,6 +15,7 @@ import { useEffect, useState } from '@wordpress/element';
 import useSettings from './use-settings';
 import TicketsSettings from './tickets-settings';
 import AppearanceFields from './appearance-fields';
+import FilterSettings from './filter-settings';
 import {
 	AttributeFields,
 	DisplayFields,
@@ -40,6 +41,7 @@ const TABS = [
 	'content',
 	'display',
 	'appearance',
+	'filters',
 	'tickets',
 	'modules',
 	'advanced',
@@ -170,6 +172,9 @@ export default function SettingsScreen() {
 						<Tabs.Tab value="appearance">
 							{ __( 'Appearance', 'feriae' ) }
 						</Tabs.Tab>
+						<Tabs.Tab value="filters">
+							{ __( 'Filters', 'feriae' ) }
+						</Tabs.Tab>
 						{ modules.includes( 'tickets' ) && (
 							<Tabs.Tab value="tickets">
 								{ __( 'Tickets', 'feriae' ) }
@@ -220,6 +225,12 @@ export default function SettingsScreen() {
 					</Tabs.Panel>
 					<Tabs.Panel value="appearance">
 						<AppearanceFields
+							settings={ settings }
+							update={ update }
+						/>
+					</Tabs.Panel>
+					<Tabs.Panel value="filters">
+						<FilterSettings
 							settings={ settings }
 							update={ update }
 						/>

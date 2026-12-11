@@ -7,6 +7,8 @@ sidebar:
 
 At the door, staff open **Events → Check-in**, pick the date, and tap people in from its guest list, the way a restaurant works from its reservation book. Everyone with a confirmed RSVP or ticket also gets their own pass, and scanning it is a faster way to find them on the list.
 
+![The guest list for one date: a progress bar, Find a guest, filter tabs, and people checked in with the time and an Undo link](~/assets/screenshots/screenshot-18.png)
+
 Passes come with the **RSVP** and **Tickets** modules. Turn them on under **Events → Settings → Modules**.
 
 ## Passes

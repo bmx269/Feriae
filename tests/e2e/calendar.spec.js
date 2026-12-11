@@ -158,36 +158,48 @@ test.describe( 'Calendar block', () => {
 		await page.evaluate( () => ( window.__noReload = true ) );
 		const calendar = page.locator( '.feriae-calendar' );
 
+		// Applies as soon as it's chosen: no button on a wide screen.
+		await expect(
+			calendar.getByRole( 'button', { name: 'Show events' } )
+		).toBeHidden();
 		await calendar
 			.getByLabel( 'Category', { exact: true } )
 			.selectOption( { label: 'Workshops' } );
-		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_cat=workshops/ );
 		await expect(
-			calendar.locator( '.feriae-calendar__summary' )
-		).toHaveText( 'Showing Workshops events' );
+			calendar.getByRole( 'link', { name: 'Remove filter: Workshops' } )
+		).toBeVisible();
+		await expect(
+			calendar.locator( '.feriae-calendar__count' )
+		).toContainText( /\d+ events? match/ );
 		await expect( calendar.getByText( 'Jazz Night' ) ).toHaveCount( 0 );
 		await expect(
 			calendar.locator( '.feriae-month__event-title', {
 				hasText: 'Pottery Basics',
 			} )
 		).toBeVisible();
+		// Focus stays where the visitor was.
 		await expect(
-			calendar.locator( '.feriae-calendar__title' )
+			calendar.getByLabel( 'Category', { exact: true } )
 		).toBeFocused();
 		expect( await page.evaluate( () => window.__noReload ) ).toBe( true );
+		// The count is read out.
+		await expect( page.getByRole( 'status' ).last() ).toContainText(
+			/match/
+		);
 
+		// Search applies after a pause in typing.
 		await calendar.getByLabel( 'Search events' ).fill( 'online' );
-		await calendar.getByRole( 'button', { name: 'Filter' } ).click();
 		await expect(
-			calendar.locator( '.feriae-calendar__summary' )
-		).toHaveText( 'Showing Workshops events matching “online”' );
+			calendar.getByRole( 'link', { name: 'Remove filter: “online”' } )
+		).toBeVisible();
 		await expect( calendar.getByText( 'Pottery Basics' ) ).toHaveCount( 0 );
+		await expect( calendar.getByLabel( 'Search events' ) ).toBeFocused();
 
-		await calendar.getByRole( 'link', { name: 'Clear filters' } ).click();
+		await calendar.getByRole( 'link', { name: 'Clear all' } ).click();
 		await expect(
-			calendar.locator( '.feriae-calendar__summary' )
+			calendar.locator( '.feriae-calendar__applied' )
 		).toHaveCount( 0 );
 		await expect(
 			calendar.locator( '.feriae-month__event-title', {
@@ -203,7 +215,7 @@ test.describe( 'Calendar block', () => {
 		const page = await context.newPage();
 		await page.goto( '/events/?feriae_view=list&feriae_past=1' );
 		await page.getByLabel( 'Search events' ).fill( 'archive' );
-		await page.getByRole( 'button', { name: 'Filter' } ).click();
+		await page.getByRole( 'button', { name: 'Show events' } ).click();
 
 		await expect( page ).toHaveURL( /feriae_s=archive/ );
 		await expect( page.locator( '.feriae-event-card__title' ) ).toHaveText(

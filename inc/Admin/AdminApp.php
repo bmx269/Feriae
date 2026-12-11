@@ -271,6 +271,7 @@ final class AdminApp {
 				array_keys( \Feriae\Content\Attributes::all() ),
 				\Feriae\Content\Attributes::all()
 			),
+			'filterCatalog' => \Feriae\Frontend\Filters::catalog_for_js(),
 			'homeUrl'      => home_url( '/' ),
 			'adminUrl'     => admin_url( '/' ),
 			'settingsUrl'  => self::settings_url(),
