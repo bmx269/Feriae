@@ -1,37 +1,40 @@
 # Feriae
 
-Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. **Feriae Calendar** is the core; **RSVP**, **Tickets**, recurrence, and more are modules you switch on, all free. Moving an existing site over from The Events Calendar or Event Espresso is **Feriae Migrate**, a paid add-on that funds development.
+Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free. Moving an existing site over from The Events Calendar, Event Espresso, or Events Manager is **Feriae Migrate**, a paid add-on that funds development.
 
 ![Feriae: a month calendar on desktop that becomes an agenda on phones](.wordpress-org/screenshot-1.png)
 
-**[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and opens on the calendar. You're logged in as admin, so you can try the setup wizard (**Events → Settings → Run setup wizard**) and the editor too.
+**[Try it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. The demo loads sample events, venues, and coloured categories for the current month, and you're logged in as an administrator, so you can try the editor and the setup wizard too.
 
 - **Website and docs:** [bmx269.github.io/Feriae](https://bmx269.github.io/Feriae/)
 - **Requires:** WordPress 7.1+, PHP 8.2+ (tested up to 7.2)
 - **License:** GPLv2 or later
-- **Status:** in development. The demo is rebuilt from `main` on every push.
+- **Author:** [Affinity Bridge](https://affinitybridge.com/)
+- **Security:** [how Feriae protects bookings and payments](https://bmx269.github.io/Feriae/security/), and [how to report an issue](SECURITY.md)
 
-- **Events on any post type.** Use a dedicated Events post type, add event dates to post types you already have, or both. Existing posts are never changed.
-- **A calendar app's popup.** Choose what the event popup shows and in what order: date, place, organizer, cost, description, and registration, RSVP, or ticket links, with text or icon labels. It shows exactly what calendar apps get from the iCal feed.
-- **Theming without code.** Settings → Appearance covers colors, borders and grid lines, shapes, text sizes, the popup, the list style, and the filter bar's contents and look, with a live preview of your calendar. Anything left alone follows your theme.
-- **Your choice of editor.** Edit events in the block editor (event fields in the sidebar) or the classic editor (the same fields in a box under the content).
-- **Move from another plugin.** With [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on), The Events Calendar (with or without Pro, version 6 or older), Event Espresso, and Events Manager convert in place, keeping links, with tickets, orders, attendees, and their answers. Run, check, and undo from the admin or WP-CLI. The free plugin's setup wizard tells you what it found, and old links of imported events keep redirecting either way.
-- **Fast at library scale.** Listings read one indexed table and batch-load everything they render. With 5,000 events, a month view costs 2 more queries than a plain page. On real sites, pages used 15–35% fewer queries and up to 7.9 MB less memory than with TEC Pro or Event Espresso ([measurements](#performance)).
-- **Works without JavaScript.** Calendar views are server-rendered links. The Interactivity API upgrades them to in-place navigation.
-- **Theme-friendly.** Blocks inherit your theme.json, the templates are editable in the Site Editor, and classic themes get fallbacks.
-- **Recurring events.** Daily, weekly, monthly, or yearly rules (standard iCal RRULE), skipped and extra dates, and editing one date or the rest of a series.
-- **Calendar import.** Add a Google Calendar, Outlook, or Apple Calendar by its iCal address and its events stay in sync, repeating events included. No API keys. One-off `.ics` files too.
-- **Free RSVP and tickets.** Capacity limits, guests, waitlists, attendee questions (with consent boxes), pay at the door, Stripe, or PayPal, with no platform fees. See [docs/payments.md](docs/payments.md).
-- **Accessible.** Automated WCAG 2.2 AA checks run on every calendar view, the open popup in each label style, the filters, and the admin screens.
-- **Open APIs.** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills.
+## Getting started
 
-Requires WordPress 7.1+ and PHP 8.2+.
+1. **Install and activate.** Upload the zip under **Plugins → Add New Plugin → Upload Plugin**, or build it from source (see **Development**).
+2. **Run the setup wizard.** It opens after activation. Choose where events live: a dedicated Events post type, post types you already have, or both. Existing posts are never changed.
+3. **Switch on modules.** Under **Events → Settings → Modules**, turn on RSVP, Tickets, Series, or Calendar import. Modules that are off don't load.
+4. **Add an event.** Set its dates, venue, and organizers in the editor sidebar, then add the Calendar block to a page, or use the events archive.
 
-## About the name
+![Ticket types on an event page, each with a price and places left](.wordpress-org/screenshot-8.png)
 
-Feriae is pronounced **FAIR-ee-eye** (/ˈfɛri.aɪ/).
+## Features
 
-In ancient Rome, *feriae* were the days set aside for festivals and public gatherings, when ordinary business paused and people came together. The word is the root of the English "fair" and the Spanish *feria*. A plugin for publishing the days your community gathers seemed a fitting place for it.
+- **Events on any post type:** a dedicated Events post type, dates on post types you already have, or both
+- **Calendar views:** month, week, day, and list, with multi-day bars, filters by category, attribute, and day of the week, and search. Views are server-rendered links that work without JavaScript; the Interactivity API upgrades them to in-place navigation
+- **Event popup:** choose what it shows and in what order, with text or icon labels. It shows exactly what calendar apps get from the iCal feed
+- **Theming without code:** **Settings → Appearance** covers colours, borders, grid lines, shapes, text sizes, the popup, the list style, and the filter bar, with a live preview. Anything left alone follows your theme
+- **Recurring events:** daily to yearly rules (iCal RRULE), skipped and extra dates, and editing one date or the rest of a series. Cancel or postpone one date or the whole event
+- **Calendar import:** Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync with no API keys. One-off `.ics` files too
+- **RSVP and tickets:** capacity, guests, waitlists, attendee questions with consent boxes, per-date places, passes with QR codes, and door check-in. Pay at the door, with Stripe, or with PayPal, and no platform fees. See [docs/payments.md](docs/payments.md)
+- **Your choice of editor:** the block editor (fields in the sidebar) or the classic editor (the same fields in a box)
+- **Fast at library scale:** with 5,000 events a month view costs 2 more queries than a plain page. See **Performance**
+- **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens
+- **Open APIs:** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills
+- **Move from another plugin:** with [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on), The Events Calendar, Event Espresso, and Events Manager convert in place, keeping links, tickets, orders, attendees, and answers, with undo
 
 ## Screenshots
 
@@ -123,35 +126,15 @@ Two real sites only show so much. `npm run bench` starts Playground with 5,000 g
 
 *The Events Calendar and Event Espresso measured on 2026-11-27, Feriae on 2026-11-28, with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow [dev/bench/README.md](dev/bench/README.md) before and after an import.*
 
-## Status
+## How it works
 
-| Area | Status |
-| --- | --- |
-| **Phase 1: core foundation** (events on any post type, venues, organizers, category colours, month/list calendar, templates, REST, Abilities, iCal, WP-CLI) | ✅ Done |
-| **RSVP**: capacity, guests, deadlines, private change/cancel links, attendee list with CSV export and check-in | ✅ Done |
-| **Tickets**: several ticket types per event, pay at the door, Stripe, PayPal, refunds, order emails | ✅ Done |
-| **Waitlists** for RSVPs (automatic promotion) and ticket types (time-limited offers), with an organiser screen | ✅ Done |
-| **Recurring events**: daily to yearly rules (iCal RRULE), skipped and extra dates, edit one date or the rest of a series | ✅ Done |
-| **Attendee fields**: questions per RSVP or ticket type (ten field types, consent boxes), each person's own name and email, saved question sets, answers in the attendee list and CSV | ✅ Done |
-| **Series**: group events under a series page, with series passes | ✅ Done |
-| **TEC and Event Tickets importer**, in [Feriae Migrate](https://bmx269.github.io/Feriae/migrate/) (paid add-on; Events → Import events, or `wp feriae migrate tec`): in-place conversion with verification and rollback | ✅ Done |
-| **Event Espresso importer**, in Feriae Migrate (Events → Import events, or `wp feriae migrate ee`): events, venues, tickets, orders, registrations and answers, wait lists; verification and rollback | ✅ Done |
-| **Events Manager importer**, in Feriae Migrate (Events → Import events, or `wp feriae migrate em`): events with recurring and repeating dates, locations, organizers, tags, tickets, bookings and wait lists; verification and rollback | ✅ Done |
-| **Privacy tools**: attendee data in WordPress's personal data export and erase | ✅ Done |
-| **Event popup**: choose its contents and order, text or icon labels, the same details as the iCal feed, sign-up links, details loaded on demand | ✅ Done |
-| **Appearance settings**: colours, borders, shapes, text sizes, popup and list styles, filter bar contents and style, with a live preview | ✅ Done |
-| **Editor choice**: block editor or classic editor for events; a plain-text Description for calendar apps | ✅ Done |
-| **Multi-day bars** in the month view, and a list that pages back into past events | ✅ Done |
-| **Week and day views** | ✅ Done |
-| **Event attributes and calendar filters**: lists such as Audiences, filter by attribute and day of the week | ✅ Done |
-| **Event status**: cancel or postpone an event, or one date of a repeating event, with a note; bookings close and listings say so | ✅ Done |
-| **Per-date places** for recurring events: each date has its own RSVP and ticket capacity, waitlist, and attendee list | ✅ Done |
-| Calendar filter and search, event popups, category badges, per-category and per-post-type templates | ✅ Done |
-| **Calendar import**: Google Calendar, Outlook, Apple Calendar, or any iCal feed, synced on a schedule (matched by UID, local edits kept, removed events unpublished); one-off `.ics` files | ✅ Done |
-| **Passes and door check-in**: a pass per person with a QR code, linked from every confirmation; a check-in screen for phones, cameras, and handheld scanners | ✅ Done |
-| Pro views (photo, map) | Planned |
+- **One table for dates.** Post meta describes an event; the `feriae_occurrences` table says when it happens, one row per date. Every listing reads that table through indexed columns and never uses `meta_query`, then batch-loads what it renders.
+- **Derived, never canonical.** The table is rebuilt from posts and meta at any time (`wp feriae rebuild`), so a failed import or upgrade never loses data. Recurrence is a generator that returns one row per date, so views, REST, iCal, and attendees don't need to know about it.
+- **Server-rendered.** The Calendar, Upcoming events, and Event details blocks render in PHP. Navigation is plain links marked `noindex,follow`, months are clamped to five years either way, and the popup is a native `<dialog>` filled from data on the link.
+- **Theme-friendly.** No global typography or colours, only a few `--feriae-*` custom properties that default to theme.json presets. Block themes get Site Editor templates; classic themes get a PHP archive template that can be overridden at `your-theme/feriae/archive.php`.
+- **Modules.** Each feature is a module registered through `feriae/modules`. A module that's off adds no menus, panels, or front-end output, and third-party plugins register their own the same way.
 
-Details and the order of work are in [docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) documents the data model, hooks, and performance contract in full.
 
 ## Development
 
@@ -185,14 +168,13 @@ wp feriae stats       # row counts and EXPLAIN plans for hot queries
 wp feriae generate --count=5000   # load-test data; never on production
 ```
 
-## Documentation
+### Documentation
 
-- [User and developer docs](https://bmx269.github.io/Feriae/docs/), built from [site/](site/) (Astro Starlight; `cd site && npm install && npm run dev`)
-- [Architecture](docs/ARCHITECTURE.md): data model, performance contract, extension APIs
-- [Roadmap](docs/ROADMAP.md)
+- [User and developer docs](https://bmx269.github.io/Feriae/docs/), built from [`site/`](site/) (Astro and Starlight; `cd site && npm install && npm run dev`). [`site.yml`](.github/workflows/site.yml) publishes it to GitHub Pages.
+- [Architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md). Photo and map views are planned next.
 - Research: [TEC support forum pain points](docs/research/tec-support-forum.md), [TEC data model](docs/research/tec-data-model.md), [Event Tickets data model](docs/research/event-tickets-data-model.md)
 
-## Extending
+### Extending
 
 ```php
 // Add a module that site owners can toggle in Events → Settings → Modules.
@@ -209,6 +191,22 @@ foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occ
 
 The full list of hooks and APIs is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#extension-apis).
 
-## License
+## Releasing
 
-GPL-2.0-or-later
+Bump the version in `package.json`, the plugin header, the `VERSION` constant, and the readme's Stable tag, and add a changelog entry to `readme.txt`. `bash bin/build-zip.sh` builds `dist/feriae.zip`, the package for WordPress.org. [docs/wordpress-org.md](docs/wordpress-org.md) lists the checks to run first (PHPUnit, Playwright, Plugin Check) and the SVN steps.
+
+## Support and contributing
+
+- **Questions and bugs:** [GitHub issues](https://github.com/bmx269/Feriae/issues)
+- **Security issues:** report them privately from the **Security** tab. See [SECURITY.md](SECURITY.md).
+- **Contribute:** pull requests are welcome against `main`. For anything larger than a small fix, open an issue first. See [Contributing](https://bmx269.github.io/Feriae/docs/developers/contributing/).
+
+## About the name
+
+Feriae is pronounced **FAIR-ee-eye** (/ˈfɛri.aɪ/).
+
+In ancient Rome, *feriae* were the days set aside for festivals and public gatherings, when ordinary business paused and people came together. The word is the root of the English "fair" and the Spanish *feria*. A plugin for publishing the days your community gathers seemed a fitting place for it.
+
+## Changelog
+
+See [readme.txt](readme.txt#changelog).

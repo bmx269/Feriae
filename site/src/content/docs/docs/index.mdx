@@ -1,13 +1,75 @@
 ---
-title: Feriae documentation
-description: Set up Feriae, publish events, take RSVPs and sell tickets, move from another plugin, and extend it.
+title: Feriae
+description: Events, venues, and calendars for WordPress, with RSVP, tickets, recurring events, and calendar import as free modules you switch on.
+tableOfContents:
+  maxHeadingLevel: 2
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Feriae adds events, venues, organizers, and calendars to WordPress. The calendar is the core; RSVP, tickets, recurring events, calendar import, and more are modules you switch on under **Events → Settings → Modules**. It needs WordPress 7.1 or later and PHP 8.2 or later.
+Feriae adds events, venues, organizers, and calendars to WordPress. The calendar is the core. RSVP, tickets, recurring events, calendar import, and series are modules you switch on under **Events → Settings → Modules**, and every one of them is free.
 
-To look around before installing, open the [live demo in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json). It runs in your browser with sample events, and you are logged in as an administrator.
+Calendar pages are server-rendered links that work without JavaScript, and listings read one indexed table, so a month view with 5,000 events costs 2 more queries than a plain page. Blocks follow your theme.json, and classic themes get templates too.
+
+**[Try the live demo in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/bmx269/Feriae/main/.wordpress-org/blueprints/blueprint.json)** to test the plugin in your browser, with nothing to install. It loads sample events for the current month, and you're logged in as an administrator.
+
+![A month calendar on a desktop screen, and the same calendar as an agenda list on a phone](~/assets/screenshots/screenshot-1.png)
+
+## Key features
+
+### The calendar
+
+- Month, week, day, and list views, with multi-day events drawn as one bar
+- Filters by category, attribute such as audience, and day of the week, plus search
+- An event popup like a calendar app's: choose what it shows and in what order, with text or icon labels
+- Appearance settings for colours, borders, shapes, text sizes, and the filter bar, with a live preview
+- An iCal feed, `.ics` downloads, and Add to Google Calendar links
+
+### Events
+
+- Events on a dedicated Events post type, on post types you already have, or both
+- Recurring events with daily to yearly rules, skipped and extra dates, and editing one date or the rest of a series
+- Cancel or postpone an event, or one date of a repeating event, with a note
+- Series pages that group related events
+- Calendar import from Google Calendar, Outlook, Apple Calendar, or any iCal feed, kept in sync on a schedule
+
+### RSVP and tickets
+
+- RSVPs with capacity, guests, deadlines, and a "not going" option
+- Several ticket types per event, paid by Stripe, PayPal, or at the door, with no platform fees
+- Waitlists that confirm people automatically when a place frees up
+- Attendee questions, consent boxes, and saved question sets
+- A pass per person with a QR code, and a check-in screen for phones and scanners
+
+### Built to be trusted
+
+- Automated WCAG 2.2 AA checks on every calendar view, the popup, and the settings screens
+- Rate limits, a honeypot, and a form age check on every public form, and every issue from a [security audit](/Feriae/security/) fixed in 0.2.0
+- Attendee data in WordPress's personal data export and erase tools
+- PHP functions, hooks, a module registry, REST, the Abilities API, and Block Bindings for developers
+
+![Ticket types on an event page, each with a price and places left](~/assets/screenshots/screenshot-8.png)
+
+## Requirements
+
+- WordPress 7.1 or later (tested up to 7.2)
+- PHP 8.2 or later
+- A block theme or a classic theme. Feriae doesn't need any other plugin.
+
+## Modules
+
+| Module | What it adds | On by default |
+| --- | --- | --- |
+| **iCal export** | `.ics` downloads, Add to Google Calendar, and a subscribable feed | Yes |
+| **Recurring events** | Repeat rules, skipped and extra dates, series editing | Yes |
+| **Series** | A series page grouping events, and series passes with Tickets | No |
+| **RSVP** | Free RSVPs, attendee list, CSV export, and check-in | No |
+| **Tickets** | Ticket types, Stripe, PayPal, pay at the door, and orders | No |
+| **Calendar import** | Events from Google, Outlook, Apple, or any iCal feed | No |
+
+Moving from The Events Calendar, Event Espresso, or Events Manager is a separate paid add-on, [Feriae Migrate](/Feriae/docs/migrate/the-events-calendar/).
+
+## Where to next
 
 <CardGrid>
 	<LinkCard title="Install and set up" description="Requirements, the setup wizard, and choosing modules." href="/Feriae/docs/getting-started/installation/" />
@@ -18,4 +80,9 @@ To look around before installing, open the [live demo in WordPress Playground](h
 	<LinkCard title="Developers" description="PHP functions, hooks, modules, REST, WP-CLI, and contributing." href="/Feriae/docs/developers/overview/" />
 </CardGrid>
 
-For questions, bug reports, security reports, and contributing, see [Support and contributing](/Feriae/docs/support/).
+## Support and contributing
+
+- **Questions and bugs:** the [GitHub issue tracker](https://github.com/bmx269/Feriae/issues)
+- **Security issues:** report them privately from the repository's **Security** tab. See [Support and contributing](/Feriae/docs/support/#report-a-security-issue).
+- **Contributing code, docs, or translations:** see [Support and contributing](/Feriae/docs/support/)
+- **Licence:** GPLv2 or later
