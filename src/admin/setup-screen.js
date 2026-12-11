@@ -51,7 +51,9 @@ function Steps( { current } ) {
  * @param {string} props.url    The importer's screen.
  */
 function ImportOffer( { source, url } ) {
-	const href = `${ url }${ url.includes( '?' ) ? '&' : '?' }source=${ source.id }`;
+	const href = `${ url }${ url.includes( '?' ) ? '&' : '?' }source=${
+		source.id
+	}`;
 	return (
 		<Notice.Root intent="info">
 			<Notice.Title>
