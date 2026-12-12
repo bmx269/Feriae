@@ -267,6 +267,37 @@ final class CheckInTest extends TestCase {
 		return ( new Attendees() )->group( $result->group )[0];
 	}
 
+	public function test_earlier_dates_list_the_latest_first(): void {
+		global $wpdb;
+		// Booked while upcoming, then moved into the past. Recent is made
+		// first, so an order by ID alone would put Older first.
+		$moved = array();
+		foreach ( array( 'Recent' => '-2 days', 'Older' => '-5 days' ) as $title => $when ) {
+			$id = $this->event( array( '_feriae_start' => current_datetime()->modify( '+3 days' )->format( 'Y-m-d' ) . ' 19:00:00' ), array( 'post_title' => $title ) );
+			update_post_meta( $id, Rsvp::META_KEY, array( 'enabled' => true ) );
+			$result = ( new Rsvp() )->respond(
+				$id,
+				array(
+					'name'  => 'Grace',
+					'email' => strtolower( $title ) . '@example.com',
+					'ts'    => Guard::sign_timestamp( time() - 10 ),
+					'ip'    => '203.0.113.' . wp_rand( 1, 250 ),
+				)
+			);
+			$this->assertTrue( $result->ok, $result->message );
+			$moved[ $id ] = current_datetime()->modify( $when )->format( 'Y-m-d' );
+		}
+		foreach ( $moved as $id => $day ) {
+			$wpdb->update( \Feriae\Installer::occurrences_table(), array( 'start_local' => "{$day} 19:00:00", 'end_local' => "{$day} 21:00:00" ), array( 'event_id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		$this->staff();
+
+		$request = new \WP_REST_Request( 'GET', '/feriae/v1/check-in/dates' );
+		$request->set_param( 'when', 'past' );
+		$this->assertSame( array( 'Recent', 'Older' ), array_column( rest_do_request( $request )->get_data(), 'title' ) );
+		$this->assertSame( array(), array_column( rest_do_request( new \WP_REST_Request( 'GET', '/feriae/v1/check-in/dates' ) )->get_data(), 'title' ), 'Not in today and upcoming.' );
+	}
+
 	public function test_the_door_lists_dates_with_bookings_today_first(): void {
 		$this->later_rsvp();
 		$this->rsvp( 2 );

@@ -107,23 +107,29 @@ final class DoorList {
 		global $wpdb;
 		$today    = current_datetime()->format( 'Y-m-d' ) . ' 00:00:00';
 		$upcoming = 'past' !== $request['when'];
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $compare and $order are fixed strings.
-		$compare = $upcoming ? '>=' : '<';
-		$order   = $upcoming ? 'ASC' : 'DESC';
-		$rows    = (array) $wpdb->get_results(
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		// One fixed query for both lists: $upcoming picks the dates and the
+		// order. Upcoming sorts by the CASE keys (oldest first); for earlier
+		// dates those keys are all NULL, so the DESC keys decide.
+		$rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT o.*, SUM(a.status = 'going') AS going, SUM(a.status = 'going' AND a.checked_in_utc IS NOT NULL) AS checked_in
 				FROM %i a
 				INNER JOIN %i t ON t.id = a.ticket_type_id
 				INNER JOIN %i o ON o.event_id = t.event_id AND o.sequence = t.sequence
-				WHERE o.end_local {$compare} %s
+				WHERE ( %d = 1 AND o.end_local >= %s ) OR ( %d = 0 AND o.end_local < %s )
 				GROUP BY o.id
-				ORDER BY o.start_local {$order}, o.id {$order}
+				ORDER BY CASE WHEN %d = 1 THEN o.start_local END ASC, CASE WHEN %d = 1 THEN o.id END ASC, o.start_local DESC, o.id DESC
 				LIMIT %d",
 				Schema::attendees(),
 				Schema::ticket_types(),
 				Installer::occurrences_table(),
+				(int) $upcoming,
 				$today,
+				(int) $upcoming,
+				$today,
+				(int) $upcoming,
+				(int) $upcoming,
 				self::LIMIT * 2 // Some may be events this user can't edit.
 			)
 		);

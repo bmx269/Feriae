@@ -19,7 +19,7 @@ How to check, package, submit, and update Feriae on the WordPress.org plugin dir
 | PHP syntax | `composer lint` | Clean |
 | Readme | Plugin Check's readme check, or the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) | No errors |
 
-Run Plugin Check on the unzipped `dist/feriae.zip`, not the repository, because the reviewers see only what's in the zip. Plugin Check's PHPCS run can't read standard input under WordPress Playground's WP-CLI, so in Playground call its checker from a `runPHP` step instead of `wp plugin check`.
+Run Plugin Check on the unzipped `dist/feriae.zip`, not the repository, because the reviewers see only what's in the zip. Plugin Check's PHPCS run can't read standard input under WordPress Playground's WP-CLI, so in Playground call its checker from a `runPHP` step instead of `wp plugin check`. Its five runtime checks (script and style size and scope, and non-blocking scripts) can't run there either: they switch to temporary database tables, which fails on Playground's SQLite. Leave them out in Playground and run them on a MySQL test site.
 
 ## First submission
 

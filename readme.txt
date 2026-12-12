@@ -151,7 +151,16 @@ Please report it privately through the **Security** tab of the GitHub repository
 == Changelog ==
 
 = 0.2.0 =
-Security release. It hardens bookings, payments, and calendar import, with 67 new security tests, and changes how some forms reply.
+Security release. It hardens bookings, payments, and calendar import, with 67 new security tests, and changes how some forms reply. It also brings a new filter bar, check-in from each date's guest list, and design options for every block.
+
+Added:
+
+* Calendar filters update the calendar as soon as a visitor chooses, on a computer. Filters in use show as chips with a count of matching events, and each chip removes one filter. On a phone the filters open in a sheet with a Show events button.
+* New filters: date shortcuts (Today, Tomorrow, This weekend, This week, Next 30 days), venue, free events only, and ACF choice fields.
+* Settings → Filters: choose which filters calendars offer, in what order, with what label, and as a dropdown, radio buttons, checkboxes, or buttons, in the bar or under More filters. Each Calendar block can have its own list.
+* Check-in works from each date's guest list: today and upcoming dates with how many are checked in, parties kept together, Check in all, Undo, and search. Scanning a pass is still there, and refuses passes for another date, or for a cancelled or postponed one.
+* Every Feriae block has design options in its Styles tab, so two calendars on a site can look different. New options for the focus ring, form fields, error colour, today marker, badge shapes, popup width, and week view day height.
+* Add-ons can add fields to the event panels in the block editor and the classic editor. A sample add-on in the source repository shows how.
 
 Fixed:
 
@@ -163,6 +172,9 @@ Fixed:
 * Arbitrary query strings no longer create new calendar cache entries.
 * Calendar feeds: a rule that can never match, a huge repeat count, or a very long line no longer stalls or aborts the import. One broken feed no longer stops the others.
 * iCal output strips line breaks from organizer names.
+* Multi-day bars stay inside their last day on themes that don't set border-box sizing, like WordPress 7.2's default.
+* Calendar text keeps enough contrast on WordPress 7.2's default theme, and month view events meet the 24px target size.
+* The popup's View event link keeps its colour on hover and focus.
 
 Hardening:
 
@@ -186,4 +198,4 @@ Hardening:
 == Upgrade Notice ==
 
 = 0.2.0 =
-Security release. Fixes leaks of password-protected event details, an RSVP seat race, and several other issues. Update as soon as you can.
+Security release. Fixes leaks of password-protected event details, an RSVP seat race, and several other issues. Update as soon as you can. Also adds a new filter bar, whose settings carry over, and check-in from each date's guest list.
