@@ -2,7 +2,7 @@
 title: Contributing
 description: Set up Feriae locally, run the PHPUnit and Playwright suites, and see what CI checks.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Feriae's source is on [GitHub](https://github.com/bmx269/Feriae). You need Node.js (CI uses 22), PHP 8.2 or later, and Composer. You don't need Docker or MySQL: the PHP tests run WordPress on SQLite, and the browser tests run in WordPress Playground.

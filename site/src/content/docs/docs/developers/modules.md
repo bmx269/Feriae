@@ -78,6 +78,8 @@ final class Acme_Zoom_Module extends AbstractModule {
 }
 ```
 
+For a complete, tested add-on to copy, see the [sample add-on](/Feriae/docs/developers/sample-plugin/).
+
 ## Registering it
 
 Append an instance to the `feriae/modules` filter:

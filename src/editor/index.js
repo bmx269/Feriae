@@ -4,17 +4,19 @@
  * Add-ons can add controls to these panels with SlotFill:
  *
  *   import { Fill } from '@wordpress/components';
- *   registerPlugin( 'my-addon', { render: () => (
+ *   registerPlugin( 'my-addon', { scope: 'feriae', render: () => (
  *     <Fill name="FeriaeEventPanel">
  *       { ( { meta, setMeta, postType } ) => <MyControl /> }
  *     </Fill>
  *   ) } );
  *
  * Slots: FeriaeEventPanel, FeriaeVenuePanel, FeriaeOrganizerPanel.
- * Register your meta with the feriae/meta_fields PHP filter so it saves
- * over REST.
+ * With scope 'feriae' the fill shows in the block editor sidebar and in the
+ * classic editor's Event details box. Load the script on the
+ * feriae/editor/enqueue action, and register your meta with the
+ * feriae/meta_fields PHP filter so it saves over REST.
  */
-import { registerPlugin } from '@wordpress/plugins';
+import { registerPlugin, PluginArea } from '@wordpress/plugins';
 import { useSelect } from '@wordpress/data';
 import {
 	PluginDocumentSettingPanel,
@@ -166,4 +168,12 @@ function FeriaeSidebar() {
 	return null;
 }
 
-registerPlugin( 'feriae', { render: FeriaeSidebar } );
+registerPlugin( 'feriae', {
+	render: () => (
+		<>
+			<FeriaeSidebar />
+			{ /* Add-ons registered with scope "feriae" fill our slots, here and in the classic editor box. */ }
+			<PluginArea scope="feriae" />
+		</>
+	),
+} );

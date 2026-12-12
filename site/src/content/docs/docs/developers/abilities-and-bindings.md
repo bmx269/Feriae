@@ -2,7 +2,7 @@
 title: Abilities and bindings
 description: The Abilities API abilities Feriae registers, its Block Bindings source, and the editor SlotFills add-ons can fill.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Feriae plugs into three WordPress extension systems: the Abilities API, for AI assistants and automation tools; Block Bindings, so core blocks can show event data; and SlotFill, so add-ons can put their own controls in Feriae's editor panels.
@@ -78,7 +78,7 @@ add_filter( 'feriae/block_bindings/value', function ( $value, array $args, $even
 
 ## Editor SlotFills
 
-Feriae's editor sidebar panels each end with a slot. An add-on can fill it to add controls next to Feriae's own:
+Feriae's editor panels each end with a slot. An add-on can fill it to add controls next to Feriae's own, in the block editor's sidebar and in the classic editor's **Event details** box:
 
 | Slot | Panel | Fill props |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ import { registerPlugin } from '@wordpress/plugins';
 import { Fill, TextControl } from '@wordpress/components';
 
 registerPlugin( 'acme-zoom', {
+	scope: 'feriae', // Shows the fill in both editors.
 	render: () => (
 		<Fill name="FeriaeEventPanel">
 			{ ( { meta, setMeta } ) => (
@@ -108,4 +109,17 @@ registerPlugin( 'acme-zoom', {
 } );
 ```
 
-The meta key has to be registered for REST to save. Add it with the `feriae/meta_fields` filter; see [Hooks](/Feriae/docs/developers/hooks/#content-and-settings).
+Two things on the PHP side make it work:
+
+- Load the script on the `feriae/editor/enqueue` action. It fires wherever Feriae's panels load, with the editor (`'block'` or `'classic'`) and the post type, so the same script covers both editors. `enqueue_block_editor_assets` alone misses the classic editor.
+- Register the meta key with the `feriae/meta_fields` filter, so REST saves it; see [Hooks](/Feriae/docs/developers/hooks/#content-and-settings).
+
+```php
+add_action( 'feriae/editor/enqueue', function ( string $editor, string $post_type ) {
+	if ( in_array( $post_type, feriae_event_post_types(), true ) ) {
+		wp_enqueue_script( 'acme-zoom-editor', plugins_url( 'editor.js', __FILE__ ), array( 'wp-plugins', 'wp-components', 'wp-element' ), '1.0', true );
+	}
+}, 10, 2 );
+```
+
+The [sample add-on](/Feriae/docs/developers/sample-plugin/) does all of this in a plugin you can copy.

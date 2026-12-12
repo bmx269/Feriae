@@ -81,6 +81,23 @@ final class Editor {
 			return;
 		}
 		$this->enqueue_bundle( 'index', self::config() );
+		self::enqueue_addons( 'block', $screen->post_type );
+	}
+
+	/**
+	 * Lets add-ons load their panel scripts wherever Feriae's panels load.
+	 */
+	private static function enqueue_addons( string $editor, string $post_type ): void {
+		/**
+		 * Fires after Feriae's editor script is enqueued, in the block editor
+		 * (events, venues, organizers, series) and in the classic editor's
+		 * Event details box. Enqueue scripts that add controls to the panels
+		 * with registerPlugin( name, { scope: 'feriae', render } ).
+		 *
+		 * @param string $editor    'block' or 'classic'.
+		 * @param string $post_type Post type being edited.
+		 */
+		do_action( 'feriae/editor/enqueue', $editor, $post_type );
 	}
 
 	/**
@@ -149,6 +166,7 @@ final class Editor {
 				'field'      => self::CLASSIC_FIELD,
 			)
 		);
+		self::enqueue_addons( 'classic', $post->post_type );
 	}
 
 	/**

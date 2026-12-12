@@ -5,6 +5,7 @@
  */
 import { createRoot, useState } from '@wordpress/element';
 import { SlotFillProvider } from '@wordpress/components';
+import { PluginArea } from '@wordpress/plugins';
 import { __ } from '@wordpress/i18n';
 import EventPanel from './event-panel';
 import RsvpPanel from './rsvp-panel';
@@ -84,6 +85,8 @@ function ClassicEventDetails() {
 					</Section>
 				) }
 			</div>
+			{ /* Add-ons registered with scope "feriae" fill the panels' slots. */ }
+			<PluginArea scope="feriae" />
 		</SlotFillProvider>
 	);
 }
