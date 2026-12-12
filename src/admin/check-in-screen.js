@@ -18,7 +18,14 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs, removeQueryArgs } from '@wordpress/url';
 import { Page } from '@wordpress/admin-ui';
-import { Button, InputControl, Notice, Stack, Text } from '@wordpress/ui';
+import {
+	Button,
+	Fieldset,
+	InputControl,
+	Notice,
+	Stack,
+	Text,
+} from '@wordpress/ui';
 import {
 	useCallback,
 	useEffect,
@@ -138,27 +145,30 @@ function DateList( { onOpen } ) {
 
 	return (
 		<Stack direction="column" gap="lg" className="feriae-door">
-			<Stack direction="row" gap="lg" wrap="wrap" align="end">
-				<div
-					className="feriae-door__tabs"
-					role="group"
-					aria-label={ __( 'Dates', 'feriae' ) }
-				>
-					<Button
-						variant={ when === 'upcoming' ? 'solid' : 'outline' }
-						aria-pressed={ when === 'upcoming' }
-						onClick={ () => setWhen( 'upcoming' ) }
-					>
-						{ __( 'Today and upcoming', 'feriae' ) }
-					</Button>
-					<Button
-						variant={ when === 'past' ? 'solid' : 'outline' }
-						aria-pressed={ when === 'past' }
-						onClick={ () => setWhen( 'past' ) }
-					>
-						{ __( 'Earlier', 'feriae' ) }
-					</Button>
-				</div>
+			<Stack direction="row" gap="lg" wrap="wrap" align="start">
+				<Fieldset.Root>
+					<Fieldset.Legend>
+						{ __( 'Dates', 'feriae' ) }
+					</Fieldset.Legend>
+					<div className="feriae-door__tabs">
+						<Button
+							variant={
+								when === 'upcoming' ? 'solid' : 'outline'
+							}
+							aria-pressed={ when === 'upcoming' }
+							onClick={ () => setWhen( 'upcoming' ) }
+						>
+							{ __( 'Today and upcoming', 'feriae' ) }
+						</Button>
+						<Button
+							variant={ when === 'past' ? 'solid' : 'outline' }
+							aria-pressed={ when === 'past' }
+							onClick={ () => setWhen( 'past' ) }
+						>
+							{ __( 'Earlier', 'feriae' ) }
+						</Button>
+					</div>
+				</Fieldset.Root>
 				<form onSubmit={ find } className="feriae-door__find">
 					<InputControl
 						label={ __( 'Find a pass', 'feriae' ) }

@@ -2,13 +2,29 @@ const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
 const { rest, day, settled } = require( './helpers' );
 
-// The list fades back in after a reload; scan once it has.
+// The list fades back in after a reload; scan once it has. An import can
+// start another reload after the first, and DataViews pulses a reloading list
+// down to half opacity on a loop that settled() can't wait out, so wait for
+// the requests to stop and nothing to be dimmed first.
 const scan = async ( page ) => {
+	await page.waitForLoadState( 'networkidle' );
+	await expect( page.locator( '.feriae-feeds .is-refreshing' ) ).toHaveCount(
+		0
+	);
 	await settled( page );
-	return new AxeBuilder( { page } )
+	const results = await new AxeBuilder( { page } )
 		.withTags( [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ] )
 		.include( '.feriae-feeds' )
 		.analyze();
+	// Name the elements, so a failure says what to look at.
+	results.violations = results.violations.map( ( v ) => ( {
+		...v,
+		id: `${ v.id }: ${ v.nodes
+			.map( ( n ) => n.target.join( ' ' ) )
+			.slice( 0, 3 )
+			.join( ', ' ) }`,
+	} ) );
+	return results;
 };
 
 const compact = ( offset ) => day( offset ).replaceAll( '-', '' );
