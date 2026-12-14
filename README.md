@@ -9,7 +9,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 - **Website and docs:** [bmx269.github.io/Feriae](https://bmx269.github.io/Feriae/)
 - **Requires:** WordPress 7.1+, PHP 8.2+ (tested up to 7.2)
 - **License:** GPLv2 or later
-- **Author:** [Affinity Bridge](https://affinitybridge.com/)
+- **Author:** [Trent Stromkins](https://bmx269.github.io/Feriae/), with support from [Affinity Bridge](https://affinitybridge.com/)
 - **Security:** [how Feriae protects bookings and payments](https://bmx269.github.io/Feriae/security/), and [how to report an issue](SECURITY.md)
 
 ## Getting started
