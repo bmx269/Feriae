@@ -166,6 +166,13 @@ final class PerDateCapacityTest extends TestCase {
 		$this->assertSame( 0, ( new TicketTypes() )->find( $this->event, Rsvp::TYPE_KEY )->sold );
 	}
 
+	public function test_attendee_occurrence_is_the_booked_date(): void {
+		$result = $this->respond( 'a@example.com', array( 'sequence' => $this->sequences[1] ) );
+		$people = ( new Attendees() )->group( $result->group );
+
+		$this->assertSame( $this->sequences[1], feriae_attendee_occurrence( $people[0] )?->sequence, 'The date booked, not the next one.' );
+	}
+
 	public function test_dates_close_on_their_own(): void {
 		$event = $this->weekly( -8 ); // Dates 8 and 1 days ago, and in 6 days.
 		update_post_meta( $event, Rsvp::META_KEY, array( 'enabled' => true ) );

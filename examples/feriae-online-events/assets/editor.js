@@ -21,8 +21,8 @@
 	const { __ } = wp.i18n;
 
 	// Registered in PHP with feriae/meta_fields.
-	const META_KEY = '_online_events_url';
-	const PRIVATE_KEY = '_online_events_private';
+	const META_KEY = '_feriae_online_events_url';
+	const PRIVATE_KEY = '_feriae_online_events_private';
 
 	/**
 	 * Whether the text is a full web address. The server keeps only these
