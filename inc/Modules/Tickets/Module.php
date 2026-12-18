@@ -249,13 +249,16 @@ final class Module extends AbstractModule {
 			);
 		}
 
-		$keep = array_values( array_map( 'strval', $keep ) );
-		$sql  = "UPDATE %i SET status = 'archived' WHERE event_id = %d AND kind = 'paid' AND type_key LIKE %s";
+		$keep  = array_values( array_map( 'strval', $keep ) );
+		$table = Schema::ticket_types();
+		$ours  = $wpdb->esc_like( self::KEY_PREFIX ) . '%';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
 		if ( $keep ) {
-			$sql .= ' AND type_key NOT IN (' . implode( ',', array_fill( 0, count( $keep ), '%s' ) ) . ')';
+			$wpdb->query( $wpdb->prepare( "UPDATE %i SET status = 'archived' WHERE event_id = %d AND kind = 'paid' AND type_key LIKE %s AND type_key NOT IN (" . implode( ',', array_fill( 0, count( $keep ), '%s' ) ) . ')', array_merge( array( $table, $event_id, $ours ), $keep ) ) );
+		} else {
+			$wpdb->query( $wpdb->prepare( "UPDATE %i SET status = 'archived' WHERE event_id = %d AND kind = 'paid' AND type_key LIKE %s", $table, $event_id, $ours ) );
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is placeholders only, matched by the values.
-		$wpdb->query( $wpdb->prepare( $sql, array_merge( array( Schema::ticket_types(), $event_id, $wpdb->esc_like( self::KEY_PREFIX ) . '%' ), $keep ) ) );
+		// phpcs:enable
 	}
 
 	public function register_assets(): void {

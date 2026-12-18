@@ -57,6 +57,13 @@ final class TicketsModuleTest extends TestCase {
 		$this->assertSame( 'archived', $this->type( 'child' )->status, 'Removed types are archived, not deleted.' );
 	}
 
+	public function test_emptying_the_ticket_list_archives_every_ticket_type(): void {
+		update_post_meta( $this->event, Module::META_KEY, array() );
+		Module::sync( $this->event );
+		$this->assertSame( 'archived', $this->type( 'adult' )->status );
+		$this->assertSame( 'archived', $this->type( 'child' )->status );
+	}
+
 	public function test_sanitizer_rejects_bad_prices_and_keeps_keys_unique(): void {
 		$clean = Module::sanitize_types(
 			array(
