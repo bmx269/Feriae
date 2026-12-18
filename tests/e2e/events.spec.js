@@ -19,11 +19,14 @@ test.describe( 'Event pages', () => {
 			details.getByRole( 'link', { name: 'Google Calendar' } )
 		).toHaveAttribute( 'href', /calendar\.google\.com/ );
 
-		const ics = await page.request.get( '/events/jazz-night/?ical=1' );
-		expect( ics.headers()[ 'content-type' ] ).toContain( 'text/calendar' );
-		expect( await ics.text() ).toMatch(
-			/BEGIN:VEVENT[\s\S]+SUMMARY:Jazz Night/
-		);
+		// The prefixed address, and the older ?ical=1 that subscriptions may use.
+		for ( const query of [ 'feriae_ical=1', 'ical=1' ] ) {
+			const ics = await page.request.get( `/events/jazz-night/?${ query }` );
+			expect( ics.headers()[ 'content-type' ] ).toContain( 'text/calendar' );
+			expect( await ics.text() ).toMatch(
+				/BEGIN:VEVENT[\s\S]+SUMMARY:Jazz Night/
+			);
+		}
 	} );
 
 	test( 'existing post types: dated posts get details, others are untouched', async ( {

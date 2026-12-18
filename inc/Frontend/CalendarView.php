@@ -1084,7 +1084,7 @@ final class CalendarView {
 					$data['website'] = $event->url();
 					break;
 				case 'ics':
-					$data['ics'] = $ical ? add_query_arg( 'ical', '1', feriae_occurrence_url( $occurrence ) ) : '';
+					$data['ics'] = $ical ? add_query_arg( \Feriae\Modules\ICal\Module::QUERY_VAR, '1', feriae_occurrence_url( $occurrence ) ) : '';
 					break;
 				case 'google':
 					$data['google'] = $ical ? \Feriae\Modules\ICal\Module::google_url( $occurrence, $event ) : '';
