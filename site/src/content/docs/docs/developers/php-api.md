@@ -50,7 +50,7 @@ Queries the occurrences table. Returns `array{items: Occurrence[], total: int, p
 | `event_ids` | `[]` | Limit to these events |
 | `post_types` | `[]` | Defaults to every event-enabled post type |
 | `search` | `''` | Keyword search |
-| `include_protected` | `false` | Let search match password-protected events (trusted callers only) |
+| `include_protected` | `false` | Let `search`, `venue`, `venues`, and `free` match password-protected events (trusted callers only) |
 | `include_hidden` | `false` | Include events flagged "hide from listings" |
 | `order` | `'ASC'` | By start |
 | `per_page` | `10` | `-1` for no limit |

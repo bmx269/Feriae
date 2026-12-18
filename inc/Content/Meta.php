@@ -26,6 +26,19 @@ final class Meta {
 	/** Keys whose change requires regenerating occurrences. */
 	public const SCHEDULE_KEYS = array( '_feriae_start', '_feriae_end', '_feriae_timezone', '_feriae_all_day', '_feriae_hide_from_listings', '_feriae_recurrence', '_feriae_status', '_feriae_date_status' );
 
+	/**
+	 * What a password-protected event shows anyone in REST: when it is and
+	 * whether it goes ahead, which the calendar shows too. Every other field,
+	 * add-ons' included, stays behind the password.
+	 */
+	public const PROTECTED_PUBLIC_KEYS = array( '_feriae_start', '_feriae_end', '_feriae_timezone', '_feriae_all_day', '_feriae_hide_from_listings', '_feriae_recurrence', '_feriae_status', '_feriae_status_reason', '_feriae_date_status', '_feriae_featured', '_feriae_calendar_description' );
+
+	/** @var array<string, array<string, true>> Post type => meta keys registered through register_fields(). */
+	private static array $registered = array();
+
+	/** @var array<string, array<string, true>> Post type => meta keys marked 'feriae_private'. */
+	private static array $private = array();
+
 	public function register(): void {
 		// After every post type (ours and other plugins') is registered, so revision support can be checked.
 		add_action( 'init', array( $this, 'register_meta' ), 50 );
@@ -280,33 +293,88 @@ final class Meta {
 			 * Filters the meta fields registered for a plugin post type. Add-ons can
 			 * add fields here to get REST exposure and sanitisation for free.
 			 *
-			 * @param array  $fields    Meta key => register_post_meta args.
+			 * Every field is in the core REST response of its post. Add
+			 * 'feriae_private' => true to a field's args to leave it out for
+			 * anyone who can't edit the post (a meeting link, a door code): the
+			 * block editor still reads and saves it. Fields of a
+			 * password-protected event are left out for those visitors too,
+			 * except its dates and status (see PROTECTED_PUBLIC_KEYS).
+			 *
+			 * @param array  $fields    Meta key => register_post_meta args, plus 'feriae_private'.
 			 * @param string $post_type Post type.
 			 */
 			$fields = apply_filters( 'feriae/meta_fields', $fields, $post_type );
 
 			// Track event dates and details in revisions where the post type keeps them.
-			$revisions = in_array( $post_type, $this->settings->event_post_types(), true ) && post_type_supports( $post_type, 'revisions' );
-
-			foreach ( $fields as $key => $args ) {
-				if ( $revisions ) {
-					$args += array( 'revisions_enabled' => true );
-				}
-				register_post_meta(
-					$post_type,
-					$key,
-					array_merge(
-						array(
-							'single'        => true,
-							'show_in_rest'  => true,
-							// Underscore keys are protected; grant access to anyone who can edit the post.
-							'auth_callback' => static fn( $allowed, $meta_key, $post_id ) => current_user_can( 'edit_post', $post_id ),
-						),
-						$args
-					)
-				);
+			if ( in_array( $post_type, $this->settings->event_post_types(), true ) && post_type_supports( $post_type, 'revisions' ) ) {
+				$fields = array_map( static fn( array $args ) => $args + array( 'revisions_enabled' => true ), $fields );
 			}
+
+			self::register_fields( $post_type, $fields );
 		}
+	}
+
+	/**
+	 * Registers meta fields for a post type: single, in REST, writable by
+	 * anyone who can edit the post. Fields with 'feriae_private' are kept out
+	 * of REST responses for everyone else (see hide_meta()).
+	 *
+	 * @param string                              $post_type Post type.
+	 * @param array<string, array<string, mixed>> $fields    Meta key => register_post_meta args.
+	 */
+	public static function register_fields( string $post_type, array $fields ): void {
+		foreach ( $fields as $key => $args ) {
+			if ( ! empty( $args['feriae_private'] ) ) {
+				self::$private[ $post_type ][ $key ] = true;
+			}
+			unset( $args['feriae_private'] );
+			self::$registered[ $post_type ][ $key ] = true;
+
+			register_post_meta(
+				$post_type,
+				$key,
+				array_merge(
+					array(
+						'single'        => true,
+						'show_in_rest'  => true,
+						// Underscore keys are protected; grant access to anyone who can edit the post.
+						'auth_callback' => static fn( $allowed, $meta_key, $post_id ) => current_user_can( 'edit_post', $post_id ),
+					),
+					$args
+				)
+			);
+		}
+		add_filter( "rest_prepare_{$post_type}", array( self::class, 'hide_meta' ), 10, 3 );
+	}
+
+	/**
+	 * Takes meta out of a core REST response for visitors who can't edit the
+	 * post. Core hides a protected post's content and excerpt but sends its
+	 * meta, so for a password-protected event this keeps only the dates and
+	 * status, like the calendar, popup, and feeds (CalendarEntry::is_protected()).
+	 * Fields marked 'feriae_private' are left out for every post.
+	 *
+	 * @param \WP_REST_Response|mixed $response Response.
+	 * @param \WP_Post                $post     Post.
+	 * @return \WP_REST_Response|mixed
+	 */
+	public static function hide_meta( $response, \WP_Post $post ) {
+		if ( ! $response instanceof \WP_REST_Response ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( ! is_array( $data ) || ! isset( $data['meta'] ) || ! is_array( $data['meta'] ) || current_user_can( 'edit_post', $post->ID ) ) {
+			return $response;
+		}
+		$hidden = self::$private[ $post->post_type ] ?? array();
+		if ( CalendarEntry::is_protected( $post ) && in_array( $post->post_type, feriae_event_post_types(), true ) ) {
+			$hidden += array_diff_key( self::$registered[ $post->post_type ] ?? array(), array_flip( self::PROTECTED_PUBLIC_KEYS ) );
+		}
+		if ( $hidden ) {
+			$data['meta'] = array_diff_key( $data['meta'], $hidden );
+			$response->set_data( $data );
+		}
+		return $response;
 	}
 
 	/**
