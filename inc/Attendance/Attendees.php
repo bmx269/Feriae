@@ -105,28 +105,35 @@ final class Attendees {
 	 */
 	public function claim_group( string $group_uuid ): ?int {
 		global $wpdb;
-		$table = Schema::attendees();
-		$now   = time();
-		$args  = array_merge(
-			array( $table ),
-			self::case_values( self::CLAIMED ),
-			array(
+		$table             = Schema::attendees();
+		$now               = time();
+		$claimed_going     = self::CLAIMED[ Attendee::GOING ];
+		$claimed_not_going = self::CLAIMED[ Attendee::NOT_GOING ];
+		$claimed_cancelled = self::CLAIMED[ Attendee::CANCELLED ];
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$moved = (int) $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET status = CASE status WHEN %s THEN %s WHEN %s THEN %s WHEN %s THEN %s ELSE status END, updated_utc = %s WHERE group_uuid = %s AND ( status IN (%s, %s, %s) OR ( status IN (%s, %s, %s) AND updated_utc < %s ) )',
+				$table,
+				Attendee::GOING,
+				$claimed_going,
+				Attendee::NOT_GOING,
+				$claimed_not_going,
+				Attendee::CANCELLED,
+				$claimed_cancelled,
 				gmdate( 'Y-m-d H:i:s', $now ),
 				$group_uuid,
 				Attendee::GOING,
 				Attendee::NOT_GOING,
 				Attendee::CANCELLED,
-				self::CLAIMED[ Attendee::GOING ],
-				self::CLAIMED[ Attendee::NOT_GOING ],
-				self::CLAIMED[ Attendee::CANCELLED ],
-				gmdate( 'Y-m-d H:i:s', $now - self::CLAIM_TTL ),
+				$claimed_going,
+				$claimed_not_going,
+				$claimed_cancelled,
+				gmdate( 'Y-m-d H:i:s', $now - self::CLAIM_TTL )
 			)
 		);
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- case_sql() is placeholders only, filled by case_values().
-		$moved = (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = ' . self::case_sql( self::CLAIMED ) . ', updated_utc = %s WHERE group_uuid = %s AND ( status IN (%s, %s, %s) OR ( status IN (%s, %s, %s) AND updated_utc < %s ) )', $args ) );
 		// Counted from the stored rows this call now holds, not from what the caller read earlier.
-		$seats = $moved ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE group_uuid = %s AND status = %s', $table, $group_uuid, self::CLAIMED[ Attendee::GOING ] ) ) : 0;
+		$seats = $moved ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE group_uuid = %s AND status = %s', $table, $group_uuid, $claimed_going ) ) : 0;
 		// phpcs:enable
 		return $moved ? $seats : null;
 	}
@@ -136,33 +143,21 @@ final class Attendees {
 	 */
 	public function unclaim_group( string $group_uuid ): void {
 		global $wpdb;
-		$back = array_flip( self::CLAIMED );
-		$args = array_merge( array( Schema::attendees() ), self::case_values( $back ), array( gmdate( 'Y-m-d H:i:s' ), $group_uuid ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- case_sql() is placeholders only, filled by case_values().
-		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = ' . self::case_sql( $back ) . ', updated_utc = %s WHERE group_uuid = %s', $args ) );
-	}
-
-	/**
-	 * "CASE status WHEN %s THEN %s … ELSE status END", one WHEN per entry
-	 * of $map (from => to); case_values() supplies its values in order.
-	 *
-	 * @param array<string, string> $map Current status => new status.
-	 */
-	private static function case_sql( array $map ): string {
-		return 'CASE status' . str_repeat( ' WHEN %s THEN %s', count( $map ) ) . ' ELSE status END';
-	}
-
-	/**
-	 * @param array<string, string> $map Current status => new status.
-	 * @return string[] from, to, from, to, …
-	 */
-	private static function case_values( array $map ): array {
-		$values = array();
-		foreach ( $map as $from => $to ) {
-			$values[] = (string) $from;
-			$values[] = (string) $to;
-		}
-		return $values;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET status = CASE status WHEN %s THEN %s WHEN %s THEN %s WHEN %s THEN %s ELSE status END, updated_utc = %s WHERE group_uuid = %s',
+				Schema::attendees(),
+				self::CLAIMED[ Attendee::GOING ],
+				Attendee::GOING,
+				self::CLAIMED[ Attendee::NOT_GOING ],
+				Attendee::NOT_GOING,
+				self::CLAIMED[ Attendee::CANCELLED ],
+				Attendee::CANCELLED,
+				gmdate( 'Y-m-d H:i:s' ),
+				$group_uuid
+			)
+		);
 	}
 
 	/**
@@ -223,11 +218,9 @@ final class Attendees {
 	 */
 	public function transition( int $id, string $from, string $to, bool $undo_check_in = false ): bool {
 		global $wpdb;
-		// Fixed SQL fragments, no values.
-		$set   = $undo_check_in ? ', checked_in_utc = NULL' : '';
-		$where = Attendee::GOING === $from && Attendee::GOING !== $to && ! $undo_check_in ? ' AND checked_in_utc IS NULL' : '';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $set and $where are the fixed fragments above.
-		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s, updated_utc = %s{$set} WHERE id = %d AND status = %s{$where}", Schema::attendees(), $to, gmdate( 'Y-m-d H:i:s' ), $id, $from ) );
+		$unchecked = Attendee::GOING === $from && Attendee::GOING !== $to && ! $undo_check_in;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, updated_utc = %s, checked_in_utc = IF( %d, NULL, checked_in_utc ) WHERE id = %d AND status = %s AND ( %d = 0 OR checked_in_utc IS NULL )', Schema::attendees(), $to, gmdate( 'Y-m-d H:i:s' ), (int) $undo_check_in, $id, $from, (int) $unchecked ) );
 	}
 
 	/**
@@ -351,7 +344,7 @@ final class Attendees {
 		$limit    = $per_page > 0 ? ' LIMIT %d OFFSET %d' : '';
 		$paged    = $per_page > 0 ? array( $per_page, max( 0, ( (int) $args['page'] - 1 ) * $per_page ) ) : array();
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql and $limit hold placeholders only, matched by $values and $paged; $order is ASC or DESC.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql and $limit are fixed SQL and placeholders, never values (those are in $values and $paged, in order); $order is ASC or DESC.
 		$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * {$sql} ORDER BY %i {$order}, id {$order}{$limit}", array_merge( $values, array( $orderby ), $paged ) ) );
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$sql}", $values ) );
 		// phpcs:enable
@@ -370,14 +363,9 @@ final class Attendees {
 	 */
 	public function counts( int $event_id, int $ticket_type_id = 0 ): array {
 		global $wpdb;
-		$sql  = "SELECT SUM(status = 'going') AS going, SUM(status = 'not_going') AS not_going, SUM(status = 'going' AND checked_in_utc IS NOT NULL) AS checked_in FROM %i WHERE event_id = %d";
-		$args = array( Schema::attendees(), $event_id );
-		if ( $ticket_type_id ) {
-			$sql   .= ' AND ticket_type_id = %d';
-			$args[] = $ticket_type_id;
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql holds placeholders only, matched by $args.
-		$row = $wpdb->get_row( $wpdb->prepare( $sql, $args ) );
+		// A ticket type id of 0 counts every type.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(status = 'going') AS going, SUM(status = 'not_going') AS not_going, SUM(status = 'going' AND checked_in_utc IS NOT NULL) AS checked_in FROM %i WHERE event_id = %d AND ( %d = 0 OR ticket_type_id = %d )", Schema::attendees(), $event_id, $ticket_type_id, $ticket_type_id ) );
 		return array(
 			'going'      => (int) ( $row->going ?? 0 ),
 			'not_going'  => (int) ( $row->not_going ?? 0 ),

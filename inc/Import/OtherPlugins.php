@@ -72,11 +72,10 @@ final class OtherPlugins {
 	 */
 	public static function detected(): array {
 		global $wpdb;
-		$types  = array_unique( array_column( self::SIGNATURES, 1 ) );
-		$in     = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$types  = array_values( array_unique( array_column( self::SIGNATURES, 1 ) ) );
 		$counts = array();
-		// phpcs:ignore WordPress.DB
-		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_type, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type IN ({$in}) AND post_status NOT IN ('auto-draft', 'trash') GROUP BY post_type", ...$types ) ) as $row ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT post_type, COUNT(*) AS n FROM %i WHERE post_status NOT IN (%s, %s) AND post_type IN (' . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ') GROUP BY post_type', array_merge( array( $wpdb->posts, 'auto-draft', 'trash' ), $types ) ) ) as $row ) {
 			$counts[ $row->post_type ] = (int) $row->n;
 		}
 		$out = array();

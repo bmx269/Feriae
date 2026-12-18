@@ -284,7 +284,7 @@ final class Module extends AbstractModule {
 		global $wpdb;
 		$last_id = 0;
 		do {
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND post_id > %d AND meta_value LIKE %s ORDER BY post_id LIMIT 200", Recurrence::META_KEY, $last_id, '%FREQ=%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND post_id > %d AND meta_value LIKE %s ORDER BY post_id LIMIT 200', $wpdb->postmeta, Recurrence::META_KEY, $last_id, '%FREQ=%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			foreach ( $ids as $id ) {
 				$last_id = (int) $id;
 				if ( Event::get( (int) $id ) ) {

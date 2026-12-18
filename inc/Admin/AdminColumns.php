@@ -76,6 +76,11 @@ final class AdminColumns {
 					return $clauses;
 				}
 				global $wpdb;
+				// posts_clauses takes raw SQL, and prepare() can't fill a
+				// clause on its own, so nothing here is a placeholder. No
+				// value comes from the request: $table is the plugin's own
+				// table name ($wpdb->prefix plus a constant), and $order is
+				// ASC or DESC, picked above.
 				$table              = \Feriae\Installer::occurrences_table();
 				$clauses['join']   .= " LEFT JOIN {$table} feriae_sort ON feriae_sort.event_id = {$wpdb->posts}.ID AND feriae_sort.sequence = 0";
 				$clauses['orderby'] = "feriae_sort.start_utc IS NULL, feriae_sort.start_utc {$order}";

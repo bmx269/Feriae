@@ -53,10 +53,9 @@ final class Cleanup {
 			'attendees'    => (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d', Schema::attendees(), $post_id ) ),
 			'waitlist'     => (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d', Schema::waitlist(), $post_id ) ),
 			// MySQL can't select from the table it deletes from, but the items table is another one.
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- KEPT_ORDERS is fixed SQL built from constants.
-			'order_items'  => (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE order_id IN (SELECT id FROM %i WHERE event_id = %d AND NOT ' . self::KEPT_ORDERS . ')', Schema::order_items(), Schema::orders(), $post_id ) ),
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- as above.
-			'orders'       => (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d AND NOT ' . self::KEPT_ORDERS, Schema::orders(), $post_id ) ),
+			// NOT ( … ) is the kept-orders condition, as in snapshot_titles().
+			'order_items'  => (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE order_id IN (SELECT id FROM %i WHERE event_id = %d AND NOT ( total_minor > 0 AND ( status IN (%s, %s) OR gateway_txn <> '' OR ( status = %s AND gateway_ref <> '' ) ) ))", Schema::order_items(), Schema::orders(), $post_id, Order::COMPLETED, Order::REFUNDED, Order::PENDING ) ),
+			'orders'       => (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE event_id = %d AND NOT ( total_minor > 0 AND ( status IN (%s, %s) OR gateway_txn <> '' OR ( status = %s AND gateway_ref <> '' ) ) )", Schema::orders(), $post_id, Order::COMPLETED, Order::REFUNDED, Order::PENDING ) ),
 			'ticket_types' => (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d', Schema::ticket_types(), $post_id ) ),
 		);
 		// phpcs:enable
@@ -74,19 +73,18 @@ final class Cleanup {
 	}
 
 	/**
-	 * SQL condition for orders kept when their event is deleted: ones with a
-	 * price that were paid or refunded, have a payment on record, or are
-	 * waiting on a payment provider. Free orders have no financial meaning.
-	 */
-	private const KEPT_ORDERS = "( total_minor > 0 AND ( status IN ('" . Order::COMPLETED . "', '" . Order::REFUNDED . "') OR gateway_txn <> '' OR ( status = '" . Order::PENDING . "' AND gateway_ref <> '' ) ) )";
-
-	/**
 	 * Stores the event's title on each order that will outlive it.
+	 *
+	 * Orders kept when their event is deleted are ones with a price that were
+	 * paid or refunded, have a payment on record, or are waiting on a payment
+	 * provider. Free orders have no financial meaning. delete_for() deletes
+	 * the rest with the same condition, written out in each query so each is
+	 * one literal prepared statement.
 	 */
 	private static function snapshot_titles( int $post_id ): void {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- KEPT_ORDERS is fixed SQL built from constants.
-		$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, meta FROM %i WHERE event_id = %d AND ' . self::KEPT_ORDERS, Schema::orders(), $post_id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, meta FROM %i WHERE event_id = %d AND ( total_minor > 0 AND ( status IN (%s, %s) OR gateway_txn <> '' OR ( status = %s AND gateway_ref <> '' ) ) )", Schema::orders(), $post_id, Order::COMPLETED, Order::REFUNDED, Order::PENDING ) );
 		if ( ! $rows ) {
 			return;
 		}
