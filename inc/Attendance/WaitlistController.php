@@ -64,6 +64,8 @@ final class WaitlistController {
 					'quantity'       => array( 'type' => 'integer', 'minimum' => 1 ),
 					'website'        => Args::text(),
 					'ts'             => Args::text(),
+					// RSVP waitlists keep each person's answers now (WaitlistService::join()).
+					'attendees'      => Args::structured( Fields::people_schema() ),
 				),
 			)
 		);
@@ -145,6 +147,7 @@ final class WaitlistController {
 				'quantity'       => (int) ( $request['quantity'] ?? 1 ),
 				'website'        => (string) $request['website'],
 				'ts'             => (string) $request['ts'],
+				'attendees'      => (array) ( $request['attendees'] ?? array() ),
 			)
 		);
 		$codes  = array( 'invalid' => 422, 'stale' => 422, 'disabled' => 404, 'closed' => 403, 'available' => 409, 'rate_limited' => 429 );
