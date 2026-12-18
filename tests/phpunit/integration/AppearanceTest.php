@@ -219,6 +219,20 @@ final class AppearanceTest extends TestCase {
 		$this->assertStringContainsString( '--feriae-event-bg:#045191', \Feriae\Frontend\CategoryColors::style_for( $event ) );
 	}
 
+	public function test_a_palette_default_event_color_stays_a_palette_reference(): void {
+		$event = $this->event( array( '_feriae_start' => '2030-05-12 10:00:00' ) );
+
+		// Core's default palette: black is #000000, white is #ffffff.
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|black' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--black);--feriae-event-fg:#ffffff;', \Feriae\Frontend\CategoryColors::style_for( $event ) );
+
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|white' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--white);--feriae-event-fg:#000000;', \Feriae\Frontend\CategoryColors::style_for( $event ) );
+
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|not-in-the-palette' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--not-in-the-palette);', \Feriae\Frontend\CategoryColors::style_for( $event ), 'Nothing to measure: the stylesheet picks the text colour.' );
+	}
+
 	public function test_calendar_per_page_is_bounded(): void {
 		update_option( Settings::OPTION, array( 'register_event_type' => true, 'per_page' => 2 ) );
 		add_filter( 'feriae/calendar/cache', '__return_false' );
