@@ -143,9 +143,10 @@ final class AdminApp {
 			'feriae',
 			Settings::SETUP_OPTION,
 			array(
-				'type'         => 'boolean',
-				'default'      => false,
-				'show_in_rest' => true,
+				'type'              => 'boolean',
+				'default'           => false,
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'show_in_rest'      => true,
 			)
 		);
 	}
