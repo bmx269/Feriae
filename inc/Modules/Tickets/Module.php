@@ -374,7 +374,7 @@ final class Module extends AbstractModule {
 		nocache_headers(); // A confirmation redirect carries the private order token.
 		if ( $result->ok ) {
 			self::remember_order( $result );
-			wp_redirect( $result->redirect, 303 ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- provider checkout URLs are external.
+			self::redirect_to_payment( $result );
 			exit;
 		}
 		// Back to the date the form was for.
@@ -382,6 +382,23 @@ final class Module extends AbstractModule {
 		$page       = $occurrence ? feriae_occurrence_url( $occurrence ) : (string) get_permalink( $event_id );
 		wp_safe_redirect( add_query_arg( array( 'feriae_checkout' => 'error', 'feriae_checkout_code' => $result->code ), $page ) . '#tickets', 303 );
 		exit;
+	}
+
+	/**
+	 * Sends the buyer on from a placed order: to the order's own payment
+	 * provider page, or to the confirmation on this site. Only that
+	 * gateway's hosts are allowed, and only for this redirect. Any other
+	 * address goes to the event page instead.
+	 */
+	public static function redirect_to_payment( CheckoutResult $result ): void {
+		$gateway = $result->order ? Gateways::get( $result->order->gateway ) : null;
+		$hosts   = $gateway instanceof AbstractGateway ? $gateway->redirect_hosts() : array();
+		$allow   = static fn( array $allowed ): array => array_merge( $allowed, $hosts );
+		$page    = ( $result->order ? Checkout::order_page( $result->order ) : home_url( '/' ) ) . '#tickets';
+
+		add_filter( 'allowed_redirect_hosts', $allow );
+		wp_safe_redirect( wp_validate_redirect( $result->redirect, $page ), 303 );
+		remove_filter( 'allowed_redirect_hosts', $allow );
 	}
 
 	/**

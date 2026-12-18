@@ -28,6 +28,12 @@ final class Appearance {
 	public const HANDLE = 'feriae-appearance';
 
 	/**
+	 * Script with no file that carries the blocks' editor data. Each block's
+	 * block.json lists it before the block's own script, so it prints first.
+	 */
+	public const EDITOR_DATA = 'feriae-editor-data';
+
+	/**
 	 * Every appearance option: type, CSS custom property (or a rule built in
 	 * css()), and for choices the allowed values (first is the default).
 	 *
@@ -276,6 +282,7 @@ final class Appearance {
 	public function register(): void {
 		add_filter( 'option_' . \Feriae\Settings::OPTION, array( $this, 'preview_settings' ) );
 		add_action( 'init', array( $this, 'register_style' ), 30 );
+		add_action( 'init', array( $this, 'register_editor_data' ) );
 		add_filter( 'render_block', array( $this, 'on_render' ), 10, 2 );
 		add_action( 'enqueue_block_assets', array( $this, 'editor' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'editor_data' ) );
@@ -317,25 +324,33 @@ final class Appearance {
 	}
 
 	/**
-	 * Field types and limits for the blocks' design controls.
+	 * Registered early (block registration names it; the editor enqueues
+	 * it with the blocks), filled in by editor_data().
+	 */
+	public function register_editor_data(): void {
+		wp_register_script( self::EDITOR_DATA, false, array(), \Feriae\VERSION, false );
+	}
+
+	/**
+	 * Field types and limits for the blocks' design controls, read when the
+	 * blocks' scripts load.
 	 */
 	public function editor_data(): void {
 		$fields = array();
 		foreach ( self::fields() as $key => $field ) {
 			$fields[ $key ] = array_intersect_key( $field, array_flip( array( 'type', 'min', 'max' ) ) );
 		}
-		wp_add_inline_script( 'wp-block-editor', 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';', 'before' );
+		wp_add_inline_script( self::EDITOR_DATA, 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';' );
 		// The Calendar block's Filters panel: what the site offers, and its own list.
 		wp_add_inline_script(
-			'wp-block-editor',
+			self::EDITOR_DATA,
 			'window.feriaeFilters = ' . wp_json_encode(
 				array(
 					'catalog'     => Filters::catalog_for_js(),
 					'site'        => Filters::site_items(),
 					'settingsUrl' => current_user_can( 'manage_options' ) ? add_query_arg( 'tab', 'filters', \Feriae\Admin\AdminApp::settings_url() ) : '',
 				)
-			) . ';',
-			'before'
+			) . ';'
 		);
 	}
 
