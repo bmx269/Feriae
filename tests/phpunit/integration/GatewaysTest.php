@@ -415,6 +415,28 @@ final class GatewaysTest extends TestCase {
 		$this->assertSame( Order::COMPLETED, $this->order( $result )->status );
 	}
 
+	public function test_event_titles_reach_providers_and_emails_as_plain_text(): void {
+		wp_update_post( array( 'ID' => $this->event, 'post_title' => "Trent's <em>Gala</em> & Ball" ) );
+		$plain = "Trent\u{2019}s Gala & Ball"; // wptexturize() curls the apostrophe; the entity is decoded.
+
+		$this->stripe_session_routes();
+		$stripe = $this->place( 'stripe' );
+		parse_str( $this->last_request( '/v1/checkout/sessions' )['args']['body'], $body );
+		$this->assertStringStartsWith( $plain . ' — ', $body['line_items'][0]['price_data']['product_data']['name'] );
+
+		$this->paypal_routes();
+		$this->place( 'paypal' );
+		$body = json_decode( $this->last_request( '/v2/checkout/orders' )['args']['body'], true );
+		$this->assertSame( $plain, $body['purchase_units'][0]['description'] );
+
+		reset_phpmailer_instance();
+		( new Checkout() )->complete( $this->order( $stripe ), 'pi_1' );
+		$email = tests_retrieve_phpmailer_instance()->get_sent();
+		$this->assertStringContainsString( $plain, $email->subject );
+		$this->assertStringContainsString( $plain, $email->body );
+		$this->assertStringNotContainsString( '&#', $email->subject . $email->body );
+	}
+
 	public function test_paypal_refund_calls_the_captures_api(): void {
 		$this->paypal_routes();
 		$result = $this->place( 'paypal' );

@@ -10,6 +10,7 @@ namespace Feriae\Frontend;
 use DateTimeImmutable;
 use Feriae\Content\CalendarEntry;
 use Feriae\Content\EventStatus;
+use Feriae\Content\PlainText;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
 
@@ -992,7 +993,7 @@ final class CalendarView {
 		$event = $occurrence->event();
 		$shown = array_flip( Appearance::popup_shown() );
 		$data  = array(
-			'title'   => html_entity_decode( get_the_title( $event->post ), ENT_QUOTES ),
+			'title'   => PlainText::title( $event->post ),
 			'url'     => feriae_occurrence_url( $occurrence ),
 			'src'     => rest_url( sprintf( 'feriae/v1/popup/%d/%d', $occurrence->event_id, $occurrence->sequence ) ),
 			'loading' => true,

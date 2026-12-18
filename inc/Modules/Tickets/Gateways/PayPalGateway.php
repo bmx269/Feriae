@@ -12,6 +12,7 @@ use Feriae\Attendance\Money;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
 use Feriae\Attendance\TicketTypes;
+use Feriae\Content\PlainText;
 use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\Checkout;
 use Feriae\Modules\Tickets\PaymentResult;
@@ -91,7 +92,7 @@ final class PayPalGateway extends AbstractGateway {
 					array(
 						'reference_id' => $order->uuid,
 						'custom_id'    => $order->uuid,
-						'description'  => mb_substr( wp_strip_all_tags( get_the_title( $order->event_id ) ), 0, 127 ),
+						'description'  => mb_substr( PlainText::title( $order->event_id ), 0, 127 ),
 						'amount'       => array(
 							'currency_code' => $order->currency,
 							'value'         => $total,
@@ -108,7 +109,7 @@ final class PayPalGateway extends AbstractGateway {
 				'payment_source' => array(
 					'paypal' => array(
 						'experience_context' => array(
-							'brand_name'          => mb_substr( wp_strip_all_tags( get_bloginfo( 'name' ) ), 0, 127 ),
+							'brand_name'          => mb_substr( PlainText::of( get_bloginfo( 'name' ) ), 0, 127 ),
 							'user_action'         => 'PAY_NOW',
 							'shipping_preference' => 'NO_SHIPPING',
 							'return_url'          => $this->return_url( $order, 'success' ),
