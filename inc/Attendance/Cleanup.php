@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * When an event (or a series selling passes) is deleted permanently, its
  * attendees, ticket types, waitlist entries, and the orders that never took
  * money go with it. They hold names, emails, and answers, and with no event
- * they'd be invisible but still on file (Event Tickets leaves them behind).
+ * they'd be invisible but still on file.
  *
  * Orders that are financial records stay: paid and refunded ones, any with a
  * recorded payment, and ones still waiting on the payment provider (money

@@ -43,7 +43,7 @@ src/
   blocks/                  calendar, upcoming-events, event-details
 templates/                 Block templates (block themes), PHP fallback (classic themes)
 dev/                       Sample data, benchmark mu-plugin and blueprint (not shipped)
-docs/research/             TEC/Event Tickets data models and support-forum findings
+docs/research/             Importer data models and support-forum findings
 ```
 
 ## Where events live
@@ -91,7 +91,7 @@ KEY (status, start_local)  KEY (status, end_utc)  KEY (status, start_utc)
 
 - **Recurrence is a generator.** The recurrence module hooks `feriae/occurrences/generate` and returns one row per date (see [Recurrence module](#recurrence-module)). Views, REST, iCal, and attendees don't change.
 - **Stable IDs.** `Sync` diffs rows by `sequence` and updates in place, so moving an event's time keeps its occurrence ID (verified: id 5012 survives a move). Attendees will reference occurrence IDs.
-- **Derived, never canonical.** The table can always be rebuilt from posts and meta (`wp feriae rebuild`), so a failed migration never loses data. That fixes a major TEC pain point.
+- **Derived, never canonical.** The table can always be rebuilt from posts and meta (`wp feriae rebuild`), so a failed migration never loses data. Unrecoverable data after a failed upgrade is a common complaint about events plugins.
 
 ### Sync
 
@@ -170,7 +170,7 @@ Every confirmed person (RSVP guest or ticket holder) has a pass, and staff check
 
 ## Calendar import module
 
-The `feeds` module (it needs `recurrence`) imports events from iCal feeds and keeps them in sync: Google Calendar (public or secret address), Outlook (published ICS link), Apple Calendar (`webcal://` links become `https://`), Meetup, and other event sites, including Feriae and TEC feeds. No API keys or OAuth. A `.ics` file can also be imported once.
+The `feeds` module (it needs `recurrence`) imports events from iCal feeds and keeps them in sync: Google Calendar (public or secret address), Outlook (published ICS link), Apple Calendar (`webcal://` links become `https://`), Meetup, and other event sites, including Feriae and other events plugins' feeds. No API keys or OAuth. A `.ics` file can also be imported once.
 
 - **Feeds** (`Feeds\Feed`): private `feriae_feed` posts (title = name) with options in meta: category, status of new events (publish or draft), sync frequency (hourly, daily, weekly, or only by hand), and post type. The address is encrypted at rest (libsodium secretbox, key derived from the site's auth salt) and only a masked form (`calendar.google.com/…/basic.ics`) leaves the server, since a secret address lets anyone read the whole calendar. If the salts change, the feed asks for its address again.
 - **Fetching** (`Feeds\Fetcher`): `wp_safe_remote_get()`, so private-network addresses are refused after DNS and on redirects too (addresses that are plainly private are refused when saved), with a 10 MB cap, a 20 s timeout, and conditional requests (`If-None-Match`, `If-Modified-Since`): an unchanged calendar costs one 304. The ETag is kept only after a complete import.
@@ -255,7 +255,7 @@ Extend `AbstractModule` and register through the `feriae/modules` filter. Enable
   - `event-details`: date, venue with an OpenStreetMap link, organizers, cost, website, add-to-calendar links.
 - **Navigation** is links with `feriae_view` / `feriae_month` / `feriae_date` / `feriae_page` / `feriae_past`.
   - The Interactivity API router swaps the `data-wp-router-region` in place and moves focus to the new heading.
-  - Navigation URLs are `noindex,follow`, links carry `rel=nofollow`, and months are clamped to ±5 years. That closes the crawler traps reported against TEC.
+  - Navigation URLs are `noindex,follow`, links carry `rel=nofollow`, and months are clamped to ±5 years. That closes the crawler traps that calendar plugins commonly create.
 - **Responsive.** The month grid is a semantic `<table>`. Under 600px it becomes an agenda list of only the days that have events.
 - **Theme-friendly.**
   - No global typography or colours. Every visual option is a `--feriae-*` custom property (listed in `Appearance::fields()`) that defaults to theme.json presets. Settings → Appearance prints the site's values in one inline stylesheet; a block's `design` attribute prints its own on that block (`Appearance::for_block()`), so it wins. Options that switch rules rather than set a value are classes (`Appearance::classes()`).

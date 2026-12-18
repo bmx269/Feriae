@@ -25,7 +25,7 @@ final class Templates {
 
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_block_templates' ), 20 );
-		// Late, as TEC does: page-builder archive layouts built around another
+		// Late, because page-builder archive layouts built around another
 		// plugin's loop would otherwise replace the calendar with an empty loop.
 		add_filter( 'template_include', array( $this, 'classic_archive' ), 50 );
 		add_shortcode( 'feriae_calendar', array( self::class, 'calendar_shortcode' ) );

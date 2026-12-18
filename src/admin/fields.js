@@ -62,7 +62,7 @@ export function EventContentFields( { settings, update } ) {
 							value: 'classic',
 							label: __( 'The classic editor', 'feriae' ),
 							description: __(
-								'A plain text editor with event details in a box below it. Suits events moved from The Events Calendar, whose content was written this way.',
+								'A plain text editor with event details in a box below it. Suits events moved from another events plugin that stored their content this way.',
 								'feriae'
 							),
 						},

@@ -1,26 +1,24 @@
 # Roadmap
 
-How the plugin reaches parity with The Events Calendar (TEC), Events Calendar Pro, Event Tickets, Event Tickets Plus, and Category Colors, and fixes the problems users report with them (see `docs/research/tec-support-forum.md`).
+How the plugin covers what sites expect from an events calendar and its usual paid add-ons (Pro views, tickets, category colours), and fixes the problems users report with them (see `docs/research/support-forum-pain-points.md`).
 
 ## Phase 1: Core foundation ✅
 
-| Feature | Replaces |
-| --- | --- |
-| Optional Events post type **and/or event features on any existing post types** | TEC (Events post type only) |
-| Venues, organizers, hierarchical categories, tags | TEC |
-| Start/end, all-day, per-event timezone, cost, website, featured, hide from listings | TEC |
-| Occurrences table: indexed, rebuildable, stable IDs | TEC 6 custom tables |
-| **Category colours** with automatic contrast, plus a calendar legend | Category Colors add-on |
-| Calendar block (month and list, view switcher, responsive agenda on phones, no-JS navigation) | TEC views |
-| Upcoming events block, event details block | TEC widget and blocks |
-| Site Editor templates; classic-theme fallbacks | TEC templates |
-| Setup wizard and settings on the WordPress Design System | TEC settings / onboarding |
-| REST occurrences route; core REST with meta | TEC REST |
-| Abilities API (list and create events) | new |
-| Block Bindings source for core blocks | new |
-| iCal module: per-event `.ics`, feed, Google Calendar links | TEC iCal |
-| WP-CLI: rebuild, stats, generate | new |
-| Performance contract: constant query cost at 5,000+ events | TEC pain point #6 |
+- Optional Events post type **and/or event features on any existing post types**
+- Venues, organizers, hierarchical categories, tags
+- Start/end, all-day, per-event timezone, cost, website, featured, hide from listings
+- Occurrences table: indexed, rebuildable, stable IDs
+- **Category colours** with automatic contrast, plus a calendar legend
+- Calendar block (month and list, view switcher, responsive agenda on phones, no-JS navigation)
+- Upcoming events block, event details block
+- Site Editor templates; classic-theme fallbacks
+- Setup wizard and settings on the WordPress Design System
+- REST occurrences route; core REST with meta
+- Abilities API (list and create events) (new)
+- Block Bindings source for core blocks (new)
+- iCal module: per-event `.ics`, feed, Google Calendar links
+- WP-CLI: rebuild, stats, generate (new)
+- Performance contract: constant query cost at 5,000+ events (see complaint #6 in the forum research)
 
 ## Phase 2: Free RSVP, ticketing, and Google Calendar (in progress)
 
@@ -56,7 +54,7 @@ Done in Phase 2 groundwork:
 - ✅ PHPUnit integration suite with query-count budgets; Playwright suite against Playground; GitHub Actions.
 - ✅ Playground demo link, screenshots, and WordPress.org assets, rebuilt on every push.
 
-## Phase 3: TEC parity and migration (importer in progress)
+## Phase 3: Migration and parity (importer in progress)
 
 The importers live in a separate plugin, outside this repository. What stays in Feriae is what imported sites need to keep working: redirects from old addresses, imported detail rows, and the setup wizard's count of other plugins' events.
 
