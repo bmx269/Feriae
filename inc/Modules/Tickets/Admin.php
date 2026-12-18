@@ -46,7 +46,7 @@ final class Admin {
 	 */
 	public function oversold_notice(): void {
 		global $wpdb;
-		if ( ! current_user_can( 'edit_others_posts' ) ) {
+		if ( ! \Feriae\Modules\Rsvp\Rest::can_view_all() ) {
 			return;
 		}
 		$table = \Feriae\Attendance\Schema::orders();

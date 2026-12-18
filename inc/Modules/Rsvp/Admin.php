@@ -100,7 +100,7 @@ final class Admin {
 	public function export_csv(): void {
 		check_admin_referer( 'feriae_attendees_csv' );
 		$event_id = absint( $_GET['event'] ?? 0 );
-		if ( $event_id ? ! current_user_can( 'edit_post', $event_id ) : ! current_user_can( Rest::capability() ) ) {
+		if ( $event_id ? ! current_user_can( 'edit_post', $event_id ) : ! Rest::can_view_all() ) {
 			wp_die( esc_html__( 'You are not allowed to export these attendees.', 'feriae' ), 403 );
 		}
 		$status = sanitize_key( wp_unslash( $_GET['status'] ?? '' ) );

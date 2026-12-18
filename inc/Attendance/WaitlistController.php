@@ -80,7 +80,7 @@ final class WaitlistController {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'list_entries' ),
-				'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : current_user_can( (string) apply_filters( 'feriae/attendees/capability', 'edit_others_posts' ) ),
+				'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : \Feriae\Modules\Rsvp\Rest::can_view_all(),
 				'args'                => array(
 					'event'    => array( 'type' => 'integer', 'default' => 0 ),
 					'status'   => array( 'type' => 'string', 'default' => '' ),

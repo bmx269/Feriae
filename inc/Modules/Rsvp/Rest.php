@@ -244,7 +244,7 @@ final class Rest {
 	 */
 	public function can_list( WP_REST_Request $request ): bool {
 		$event_id = (int) $request['event'];
-		return $event_id ? current_user_can( 'edit_post', $event_id ) : current_user_can( self::capability() );
+		return $event_id ? current_user_can( 'edit_post', $event_id ) : self::can_view_all();
 	}
 
 	/**
@@ -411,5 +411,25 @@ final class Rest {
 		 * @param string $capability Capability.
 		 */
 		return (string) apply_filters( 'feriae/attendees/capability', 'edit_others_posts' );
+	}
+
+	/**
+	 * Whether the current user may see attendees, orders, and waitlists across
+	 * all events: the capability above, plus the right to edit others' posts
+	 * of every event post type. The capability alone is about posts, so on a
+	 * type with its own capabilities it would show people the bookings of
+	 * events they can't edit.
+	 */
+	public static function can_view_all(): bool {
+		if ( ! current_user_can( self::capability() ) ) {
+			return false;
+		}
+		foreach ( feriae_event_post_types() as $post_type ) {
+			$object = get_post_type_object( $post_type );
+			if ( $object && ! current_user_can( $object->cap->edit_others_posts ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 }
