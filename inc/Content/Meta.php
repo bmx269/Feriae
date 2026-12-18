@@ -86,15 +86,19 @@ final class Meta {
 				'type'              => 'string',
 				'sanitize_callback' => array( self::class, 'sanitize_timezone' ),
 			),
-			'_feriae_all_day'            => array( 'type' => 'boolean' ),
+			'_feriae_all_day'            => array(
+				'type'              => 'boolean',
+				'sanitize_callback' => 'rest_sanitize_boolean',
+			),
 			'_feriae_venue_id'           => array(
 				'type'              => 'integer',
 				'sanitize_callback' => 'absint',
 			),
 			'_feriae_organizer_ids'      => array(
-				'type'         => 'array',
-				'default'      => array(),
-				'show_in_rest' => array(
+				'type'              => 'array',
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize_ids' ),
+				'show_in_rest'      => array(
 					'schema' => array(
 						'type'  => 'array',
 						'items' => array( 'type' => 'integer' ),
@@ -139,8 +143,14 @@ final class Meta {
 					),
 				),
 			),
-			'_feriae_featured'           => array( 'type' => 'boolean' ),
-			'_feriae_hide_from_listings' => array( 'type' => 'boolean' ),
+			'_feriae_featured'           => array(
+				'type'              => 'boolean',
+				'sanitize_callback' => 'rest_sanitize_boolean',
+			),
+			'_feriae_hide_from_listings' => array(
+				'type'              => 'boolean',
+				'sanitize_callback' => 'rest_sanitize_boolean',
+			),
 			// Scheduled, cancelled, or postponed, with an optional note; see EventStatus.
 			'_feriae_status'             => array(
 				'type'              => 'string',
@@ -295,6 +305,16 @@ final class Meta {
 				);
 			}
 		}
+	}
+
+	/**
+	 * Post ids: positive integers, each once, in the order given.
+	 *
+	 * @return array<int, int>
+	 */
+	public static function sanitize_ids( mixed $value ): array {
+		$ids = array_map( 'intval', is_array( $value ) ? $value : array() );
+		return array_values( array_unique( array_filter( $ids, static fn( int $id ) => $id > 0 ) ) );
 	}
 
 	/**
