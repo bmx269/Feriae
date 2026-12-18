@@ -136,4 +136,22 @@ final class TemplateTest extends TestCase {
 		$this->go_to( get_post_type_archive_link( PostTypes::EVENT ) );
 		$this->assertSame( get_post_type_object( PostTypes::EVENT )->labels->name, wp_strip_all_tags( do_blocks( $title[0] ) ) );
 	}
+
+	public function test_calendar_shortcode_per_page_is_bounded(): void {
+		$seen    = array();
+		$capture = static function ( array $block ) use ( &$seen ): array {
+			if ( 'feriae/calendar' === $block['blockName'] ) {
+				$seen[] = $block['attrs']['perPage'];
+			}
+			return $block;
+		};
+		add_filter( 'render_block_data', $capture );
+		add_filter( 'feriae/calendar/cache', '__return_false' );
+		do_shortcode( '[feriae_calendar view="list" per_page="5000"]' );
+		do_shortcode( '[feriae_calendar view="list" per_page="-1"]' );
+		remove_filter( 'feriae/calendar/cache', '__return_false' );
+		remove_filter( 'render_block_data', $capture );
+
+		$this->assertSame( array( 100, 0 ), $seen, 'At most 100; below 1 uses the site setting.' );
+	}
 }

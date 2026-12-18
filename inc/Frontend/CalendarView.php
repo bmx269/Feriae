@@ -30,6 +30,9 @@ final class CalendarView {
 	/** How far from today month navigation may go, in years. */
 	private const RANGE_YEARS = 5;
 
+	/** Most events a list page shows, as for the site's own "per page" setting. */
+	public const MAX_PER_PAGE = 100;
+
 	private static int $instance = 0;
 
 	/** Whether the calendar being rendered depends on the current time. See expires(). */
@@ -363,6 +366,18 @@ final class CalendarView {
 			$design['style'] = implode( ';', array_filter( array_merge( $extra, array( $design['style'] ) ) ) );
 		}
 		return $design;
+	}
+
+	/**
+	 * Events per list page from a block's perPage: 1 to MAX_PER_PAGE, and 0
+	 * or less for the site setting. Anyone who can edit a post can type block
+	 * attributes in the code editor, and the query reads -1 as "every event".
+	 *
+	 * @param mixed $value perPage attribute.
+	 */
+	public static function per_page( mixed $value ): int {
+		$per_page = is_numeric( $value ) ? (int) $value : 0;
+		return $per_page > 0 ? min( self::MAX_PER_PAGE, $per_page ) : (int) feriae()->settings()->get( 'per_page' );
 	}
 
 	public function heading_tag(): string {
@@ -785,7 +800,7 @@ final class CalendarView {
 	public static function render_list( CalendarView $view, array $state ): string {
 		// Upcoming and past lists change as occurrences end.
 		self::$moves_with_time = true;
-		$per_page = (int) ( $view->attributes['perPage'] ?? 0 ) ?: (int) feriae()->settings()->get( 'per_page' );
+		$per_page = self::per_page( $view->attributes['perPage'] ?? 0 );
 		$args     = self::query_filters( $state ) + array(
 			'per_page'     => $per_page,
 			'page'         => $state['page'],
