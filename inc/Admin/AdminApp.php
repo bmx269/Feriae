@@ -13,6 +13,7 @@ use Feriae\Settings;
 
 use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
+use const Feriae\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,6 +28,13 @@ final class AdminApp {
 	public const SETTINGS_SLUG   = 'feriae-settings';
 	public const SETUP_SLUG      = 'feriae-setup';
 	public const REDIRECT_OPTION = 'feriae_setup_redirect';
+
+	/**
+	 * Per-site user option (see update_user_option()) set when an admin
+	 * dismisses the setup notice.
+	 */
+	public const NOTICE_DISMISSED = 'feriae_setup_notice_dismissed';
+	public const DISMISS_ACTION   = 'feriae_dismiss_setup_notice';
 
 	private string $hook_settings = '';
 	private string $hook_setup    = '';
@@ -53,6 +61,7 @@ final class AdminApp {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_init', array( $this, 'maybe_redirect' ) );
 		add_action( 'admin_notices', array( $this, 'setup_notice' ) );
+		add_action( 'wp_ajax_' . self::DISMISS_ACTION, array( $this, 'dismiss_setup_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -327,17 +336,54 @@ final class AdminApp {
 		exit;
 	}
 
+	/**
+	 * Reminds admins to run setup, on the Dashboard and Plugins screens only
+	 * (plugin directory guidelines: notices limited in scope and dismissible).
+	 * Dismissing it is remembered per user and per site.
+	 */
 	public function setup_notice(): void {
 		$screen = get_current_screen();
-		if ( $this->settings->is_setup_complete() || ! current_user_can( 'manage_options' ) || ( $screen && str_contains( (string) $screen->id, 'feriae' ) ) ) {
+		if ( ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
+			return;
+		}
+		if ( $this->settings->is_setup_complete() || ! current_user_can( 'manage_options' ) || get_user_option( self::NOTICE_DISMISSED ) ) {
 			return;
 		}
 		printf(
-			'<div class="notice notice-info"><p>%s <a class="button button-primary" href="%s">%s</a></p></div>',
+			'<div class="notice notice-info is-dismissible feriae-setup-notice"><p>%s <a class="button button-primary" href="%s">%s</a></p></div>',
 			esc_html__( 'Feriae is active. Answer a few questions to set it up for your site.', 'feriae' ),
 			esc_url( self::setup_url() ),
 			esc_html__( 'Run setup', 'feriae' )
 		);
+
+		// Core's dismiss button only hides the notice; this tells the server too.
+		wp_register_script( 'feriae-setup-notice', false, array(), VERSION, true );
+		wp_add_inline_script(
+			'feriae-setup-notice',
+			sprintf(
+				'document.addEventListener( "click", function ( event ) { if ( event.target.closest( ".feriae-setup-notice .notice-dismiss" ) ) { window.fetch( %s, { method: "POST", credentials: "same-origin", body: new URLSearchParams( %s ) } ); } } );',
+				wp_json_encode( admin_url( 'admin-ajax.php' ) ),
+				wp_json_encode(
+					array(
+						'action'      => self::DISMISS_ACTION,
+						'_ajax_nonce' => wp_create_nonce( self::DISMISS_ACTION ),
+					)
+				)
+			)
+		);
+		wp_enqueue_script( 'feriae-setup-notice' );
+	}
+
+	/**
+	 * AJAX: remembers that the current admin dismissed the setup notice.
+	 */
+	public function dismiss_setup_notice(): void {
+		check_ajax_referer( self::DISMISS_ACTION );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		update_user_option( get_current_user_id(), self::NOTICE_DISMISSED, 1 );
+		wp_send_json_success();
 	}
 
 	/**

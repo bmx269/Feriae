@@ -9,6 +9,7 @@
 namespace Feriae\Frontend;
 
 use Feriae\Content\Attributes;
+use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 use Feriae\Integrations\AcfFields;
 use WP_Term;
@@ -217,7 +218,7 @@ final class Filters {
 			);
 			foreach ( $venues as $venue ) {
 				$out[ (string) $venue->ID ] = array(
-					'label' => wp_strip_all_tags( get_the_title( $venue ) ),
+					'label' => PlainText::title( $venue ),
 					'depth' => 0,
 					'id'    => $venue->ID,
 				);

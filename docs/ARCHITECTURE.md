@@ -287,9 +287,9 @@ Extend `AbstractModule` and register through the `feriae/modules` filter. Enable
 
 | Surface | What add-ons do with it |
 | --- | --- |
-| **PHP API** (`inc/functions.php`) | `feriae()`, `feriae_get_event()`, `feriae_is_event()`, `feriae_get_occurrences()`, `feriae_get_upcoming()`, `feriae_format_range()`, `feriae_calendar_url()`, `feriae_occurrence_url()`, `feriae_event_post_types()`, `feriae_is_module_enabled()` |
+| **PHP API** (`inc/functions.php`) | `feriae()`, `feriae_get_event()`, `feriae_is_event()`, `feriae_get_occurrences()`, `feriae_get_upcoming()`, `feriae_format_range()`, `feriae_calendar_url()`, `feriae_occurrence_url()`, `feriae_event_post_types()`, `feriae_attendee_occurrence()`, `feriae_is_module_enabled()` |
 | **Modules** | `feriae/modules` |
-| **Meta** | `feriae/meta_fields` (registered with REST and sanitisation) |
+| **Meta** | `feriae/meta_fields` (registered with REST and sanitisation; `'feriae_private' => true` keeps a field out of REST for anyone who can't edit the post) |
 | **Occurrences** | `…/occurrences/generate`, `…/occurrences/synced`, `…/occurrences/query_args`; `Sync::suspend()`, `resume()`, `rebuild_all()` |
 | **Recurrence** | `…/recurrence/horizon`, `…/recurrence/copied` |
 | **Series** | `_feriae_series_id`; `feriae/series/sections`; `series` query argument; `feriae_ticketed_post_types()` |

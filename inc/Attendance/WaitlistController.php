@@ -7,6 +7,7 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 use Feriae\Rest\Args;
 use WP_REST_Request;
@@ -245,7 +246,7 @@ final class WaitlistController {
 				return array_merge(
 					$e->to_array(),
 					array(
-						'event_title' => html_entity_decode( get_the_title( $e->event_id ), ENT_QUOTES ),
+						'event_title' => PlainText::title( $e->event_id ),
 						'date'        => $types->date_label( $e->ticket_type_id, $dates ),
 						'type_name'   => $type ? ( 'rsvp' === $type->kind ? __( 'RSVP', 'feriae' ) : $type->name ) : '',
 						'answers'     => self::answers( $e, $type ),

@@ -6,7 +6,10 @@
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Requires Plugins:  feriae
+ * Author:            Trent Stromkins
+ * Author URI:        https://github.com/bmx269
  * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       feriae-online-events
  *
  * This file only registers the module. Everything the module does lives in

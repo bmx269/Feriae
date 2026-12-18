@@ -37,7 +37,7 @@ add_action( 'feriae/modules_booted', function ( array $booted ) {
 | Hook | Type | Arguments | Purpose |
 | --- | --- | --- | --- |
 | `feriae/event_post_types` | filter | `string[] $types` | The post types that can hold event data. |
-| `feriae/meta_fields` | filter | `array $fields`, `string $post_type` | Meta registered on a plugin post type: meta key => `register_post_meta()` args. Add your own fields here to get REST exposure and sanitising. Series use the same filter for series meta. |
+| `feriae/meta_fields` | filter | `array $fields`, `string $post_type` | Meta registered on a plugin post type: meta key => `register_post_meta()` args. Add your own fields here to get REST exposure and sanitising. Add `'feriae_private' => true` to a field's args to keep it out of REST responses for anyone who can't edit the post. A password-protected event's fields, other than its dates and status, are left out for those visitors anyway. Series use the same filter for series meta. |
 | `feriae/editor/enqueue` | action | `string $editor`, `string $post_type` | Fires after Feriae's editor script loads, in the block editor (`'block'`) and the classic editor's Event details box (`'classic'`). Enqueue scripts that fill the [editor slots](/Feriae/docs/developers/abilities-and-bindings/#editor-slotfills) here. |
 
 ```php
@@ -47,6 +47,7 @@ add_filter( 'feriae/meta_fields', function ( array $fields, string $post_type ) 
 		'single'            => true,
 		'show_in_rest'      => true,
 		'sanitize_callback' => 'esc_url_raw',
+		'feriae_private'    => true, // Only editors read it over REST.
 	);
 	return $fields;
 }, 10, 2 );

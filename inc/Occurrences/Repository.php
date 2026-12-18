@@ -65,7 +65,7 @@ final class Repository {
 			'event_ids'      => array(),
 			'post_types'     => array(), // Defaults to every event-enabled post type.
 			'search'            => '',
-			'include_protected' => false, // Let search match the text of password-protected events (trusted callers only).
+			'include_protected' => false, // Let search, venue, and free match password-protected events (trusted callers only).
 			'include_hidden'    => false, // Include events flagged "hide from listings".
 			'order'          => 'ASC',
 			'per_page'       => 10,      // -1 for no limit.
@@ -195,21 +195,28 @@ final class Repository {
 			$where[] = 'o.hide_from_listings = 0';
 		}
 
+		// Set by conditions on details a password-protected event keeps behind
+		// its password (venue, price): matching one would reveal them.
+		$on_details = false;
+
 		if ( $args['venue'] ) {
-			$where[] = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value = %s)";
+			$where[]    = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value = %s)";
+			$on_details = true;
 			array_push( $values, $wpdb->postmeta, (string) absint( $args['venue'] ) );
 		}
 
 		$venues = array_values( array_filter( array_map( 'absint', (array) $args['venues'] ) ) );
 		if ( $venues ) {
-			$where[] = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value IN (" . self::placeholders( $venues, '%s' ) . '))';
-			$values  = array_merge( $values, array( $wpdb->postmeta ), array_map( 'strval', $venues ) );
+			$where[]    = "o.event_id IN (SELECT vm.post_id FROM %i vm WHERE vm.meta_key = '_feriae_venue_id' AND vm.meta_value IN (" . self::placeholders( $venues, '%s' ) . '))';
+			$values     = array_merge( $values, array( $wpdb->postmeta ), array_map( 'strval', $venues ) );
+			$on_details = true;
 		}
 
 		if ( $args['free'] ) {
 			list( $clause, $free_values ) = self::free_clause();
 			$where[]                      = $clause;
 			$values                       = array_merge( $values, $free_values );
+			$on_details                   = true;
 		}
 
 		foreach ( (array) $args['meta'] as $condition ) {
@@ -273,12 +280,23 @@ final class Repository {
 
 		$in_terms( self::category_tt_ids( (array) $args['categories'] ) );
 
-		if ( '' !== (string) $args['search'] ) {
+		$search    = (string) $args['search'];
+		$protected = ! empty( $args['include_protected'] );
+		if ( '' !== $search || ( $on_details && ! $protected ) ) {
 			$from   .= ' INNER JOIN %i p ON p.ID = o.event_id';
 			$joins[] = $wpdb->posts;
-			$like    = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
+		}
+
+		if ( $on_details && ! $protected ) {
+			// Lists and filters are public: a protected event must not turn up
+			// under its venue or as free, so it only matches when unfiltered.
+			$where[] = "p.post_password = ''";
+		}
+
+		if ( '' !== $search ) {
+			$like    = '%' . $wpdb->esc_like( $search ) . '%';
 			$body    = '(p.post_excerpt LIKE %s OR p.post_content LIKE %s)';
-			if ( empty( $args['include_protected'] ) ) {
+			if ( ! $protected ) {
 				// The text of a password-protected event is only for visitors who
 				// entered the password; a public search must not match it.
 				$body = "(p.post_password = '' AND {$body})";

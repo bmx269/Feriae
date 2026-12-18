@@ -8,6 +8,7 @@
 namespace Feriae\Modules\Series;
 
 use Feriae\Content\Event;
+use Feriae\Content\Meta;
 use Feriae\Content\PostTypes;
 use Feriae\Frontend\CalendarView;
 use Feriae\Installer;
@@ -72,7 +73,7 @@ final class Module extends AbstractModule {
 				),
 				'public'       => true,
 				'show_in_rest' => true,
-				'rest_base'    => 'series',
+				'rest_base'    => 'feriae-series',
 				'show_in_menu' => PostTypes::menu_parent( feriae()->settings() ),
 				'rewrite'      => array(
 					'slug'       => 'series',
@@ -89,21 +90,7 @@ final class Module extends AbstractModule {
 	 */
 	public static function register_meta(): void {
 		/** This filter is documented in inc/Content/Meta.php */
-		$fields = apply_filters( 'feriae/meta_fields', array(), self::POST_TYPE );
-		foreach ( $fields as $key => $args ) {
-			register_post_meta(
-				self::POST_TYPE,
-				$key,
-				array_merge(
-					array(
-						'single'        => true,
-						'show_in_rest'  => true,
-						'auth_callback' => static fn( $allowed, $meta_key, $post_id ) => current_user_can( 'edit_post', $post_id ),
-					),
-					$args
-				)
-			);
-		}
+		Meta::register_fields( self::POST_TYPE, apply_filters( 'feriae/meta_fields', array(), self::POST_TYPE ) );
 	}
 
 	/**

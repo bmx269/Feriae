@@ -7,6 +7,7 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 use Feriae\Frontend\Formatter;
 use WP_Error;
@@ -112,7 +113,7 @@ final class CheckIn {
 				sprintf(
 					/* translators: 1: event title, 2: date and time */
 					__( 'Not checked in: this pass is for %1$s, %2$s.', 'feriae' ),
-					html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ),
+					PlainText::title( $attendee->event_id ),
 					$occurrence ? Formatter::range( $occurrence ) : __( 'another date', 'feriae' )
 				),
 				array(
@@ -243,7 +244,7 @@ final class CheckIn {
 				'ticket'        => $type ? ( 'rsvp' === $type->kind ? __( 'RSVP', 'feriae' ) : $type->name ) : '',
 				'event_id'      => $attendee->event_id,
 				'sequence'      => $type ? $type->sequence : 0,
-				'event'         => html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ),
+				'event'         => PlainText::title( $attendee->event_id ),
 				'date'          => $occurrence ? Formatter::range( $occurrence ) : '',
 			),
 			'warnings' => $warnings,

@@ -17,7 +17,7 @@ Events, venues, organizers, and categories are ordinary post types and a taxonom
 | `/wp/v2/venues` | Venues |
 | `/wp/v2/organizers` | Organizers |
 | `/wp/v2/event-categories` | Event categories |
-| `/wp/v2/series` | Series (series module) |
+| `/wp/v2/feriae-series` | Series (series module) |
 
 Event fields such as `_feriae_start`, `_feriae_end`, `_feriae_timezone`, and `_feriae_venue_id` are registered meta, read and written through the `meta` property. Events on other enabled post types (posts, pages) carry the same meta on those types' routes.
 

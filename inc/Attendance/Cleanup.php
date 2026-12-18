@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -88,7 +90,7 @@ final class Cleanup {
 		if ( ! $rows ) {
 			return;
 		}
-		$title = html_entity_decode( get_the_title( $post_id ), ENT_QUOTES );
+		$title = PlainText::title( $post_id );
 		foreach ( $rows as $row ) {
 			$meta = json_decode( (string) $row->meta, true );
 			$meta = is_array( $meta ) ? $meta : array();

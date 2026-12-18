@@ -7,6 +7,7 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 use Feriae\Installer;
 use Feriae\Occurrences\Occurrence;
@@ -309,12 +310,12 @@ final class DoorList {
 		return array(
 			'event'      => $occurrence->event_id,
 			'sequence'   => $occurrence->sequence,
-			'title'      => html_entity_decode( get_the_title( $occurrence->event_id ), ENT_QUOTES ),
+			'title'      => PlainText::title( $occurrence->event_id ),
 			'when'       => Formatter::range( $occurrence ),
 			'day'        => $occurrence->start->format( 'Y-m-d' ),
 			'day_label'  => $is_today ? __( 'Today', 'feriae' ) : wp_date( __( 'l, F j, Y', 'feriae' ), $occurrence->start->getTimestamp(), $occurrence->start->getTimezone() ),
 			'is_today'   => $is_today,
-			'venue'      => $venue ? html_entity_decode( get_the_title( $venue ), ENT_QUOTES ) : '',
+			'venue'      => $venue ? PlainText::title( $venue ) : '',
 			'called_off' => $occurrence->is_called_off() ? self::called_off( $occurrence ) : '',
 		);
 	}

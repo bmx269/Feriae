@@ -9,6 +9,7 @@ namespace Feriae\Modules\Rsvp;
 
 use Feriae\Attendance\Attendee;
 use Feriae\Attendance\TicketTypes;
+use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 use Feriae\Occurrences\Occurrence;
 
@@ -28,7 +29,7 @@ final class Mailer {
 			return;
 		}
 		$lead  = $people[0];
-		$title = wp_strip_all_tags( get_the_title( $event_id ) );
+		$title = PlainText::title( $event_id );
 		$going = Attendee::GOING === $lead->status;
 
 		$subject = $going
@@ -65,7 +66,7 @@ final class Mailer {
 		if ( ! $people ) {
 			return;
 		}
-		$title = wp_strip_all_tags( get_the_title( $event_id ) );
+		$title = PlainText::title( $event_id );
 		$lines = array(
 			/* translators: %s: attendee name */
 			sprintf( __( 'Hi %s,', 'feriae' ), $people[0]->name ),
@@ -129,7 +130,7 @@ final class Mailer {
 		if ( $venue ) {
 			$address = \Feriae\Content\Event::venue_address( $venue );
 			/* translators: %s: venue name and address */
-			$lines[] = sprintf( __( 'Where: %s', 'feriae' ), wp_strip_all_tags( get_the_title( $venue ) ) . ( $address ? ', ' . $address : '' ) );
+			$lines[] = sprintf( __( 'Where: %s', 'feriae' ), PlainText::title( $venue ) . ( $address ? ', ' . $address : '' ) );
 		}
 		$lines[] = $occurrence ? feriae_occurrence_url( $occurrence ) : get_permalink( $event_id );
 		return $lines;
