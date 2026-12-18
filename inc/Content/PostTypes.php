@@ -21,6 +21,12 @@ final class PostTypes {
 	public const ORGANIZER = 'feriae_organizer';
 	public const CATEGORY  = 'feriae_event_category';
 
+	/**
+	 * Where the Events menu sits: after Comments (25), with other plugins'
+	 * menus, rather than among core's content menus.
+	 */
+	public const MENU_POSITION = 30;
+
 	public function __construct( private Settings $settings ) {}
 
 	public function register(): void {
@@ -143,7 +149,7 @@ final class PostTypes {
 				'show_in_rest'  => true,
 				'rest_base'     => 'events',
 				'menu_icon'     => 'dashicons-calendar-alt',
-				'menu_position' => 6,
+				'menu_position' => self::MENU_POSITION,
 				'has_archive'   => $slug,
 				'rewrite'       => array(
 					'slug'       => $this->settings->single_slug(),
