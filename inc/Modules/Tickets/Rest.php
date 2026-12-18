@@ -7,9 +7,11 @@
 
 namespace Feriae\Modules\Tickets;
 
+use Feriae\Attendance\Fields;
 use Feriae\Attendance\Guard;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
+use Feriae\Rest\Args;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -41,25 +43,38 @@ final class Rest {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'place' ),
+				// Public: anyone can buy a ticket. Checkout::place() turns away
+				// bots (honeypot, signed form timestamp), limits orders per IP, and
+				// sells only for a published event whose tickets are on sale.
 				'permission_callback' => '__return_true',
 				'args'                => array(
-					'name'    => array( 'type' => 'string' ),
-					'email'   => array( 'type' => 'string' ),
-					'sequence' => array(
+					'name'           => Args::text(),
+					'email'          => Args::email(),
+					'sequence'       => array(
 						'description' => __( 'Which date of a repeating event (an occurrence sequence; 0 is the event’s own date).', 'feriae' ),
 						'type'        => 'integer',
 						'minimum'     => 0,
 						'default'     => 0,
 					),
-					'tickets' => array( 'type' => 'object' ),
-					'attendees' => array(
-						'description' => __( 'Per ticket type id, a list of people: name, email, and fields (answers by field key).', 'feriae' ),
-						'type'        => 'object',
+					'tickets'        => array(
+						'description'          => __( 'Quantity per ticket type id.', 'feriae' ),
+						'type'                 => 'object',
+						'additionalProperties' => array(
+							'type'    => 'integer',
+							'minimum' => 0,
+						),
 					),
-					'gateway' => array( 'type' => 'string' ),
-					'waitlist_token' => array( 'type' => 'string' ),
-					'website' => array( 'type' => 'string' ),
-					'ts'      => array( 'type' => 'string' ),
+					'attendees'      => Args::structured(
+						array(
+							'description'          => __( 'Per ticket type id, a list of people: name, email, and fields (answers by field key).', 'feriae' ),
+							'type'                 => 'object',
+							'additionalProperties' => Fields::people_schema(),
+						)
+					),
+					'gateway'        => Args::key(),
+					'waitlist_token' => Args::text(),
+					'website'        => Args::text(),
+					'ts'             => Args::text(),
 				),
 			)
 		);
@@ -69,7 +84,11 @@ final class Rest {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'return_from_gateway' ),
+				// Public: the payment provider sends the buyer's browser here. It
+				// only acts on what the provider confirms (paid or declined); a
+				// cancel releases the order only with the order cookie's token.
 				'permission_callback' => '__return_true',
+				'args'                => array( 'feriae_order' => Args::text() ),
 			)
 		);
 		register_rest_route(
@@ -129,6 +148,17 @@ final class Rest {
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'save_gateways' ),
 					'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+					'args'                => array(
+						'gateways' => array(
+							'description'          => __( 'Changed settings per gateway id: setting key => text, or true/false for a toggle.', 'feriae' ),
+							'type'                 => 'object',
+							'default'              => array(),
+							'additionalProperties' => array(
+								'type'                 => 'object',
+								'additionalProperties' => array( 'type' => array( 'string', 'boolean' ) ),
+							),
+						),
+					),
 				),
 			)
 		);
@@ -201,7 +231,8 @@ final class Rest {
 		if ( Order::COMPLETED === $order->status ) {
 			$state = 'done';
 		} elseif ( $gateway && ! $order->is_final() ) {
-			$query     = array_map( 'sanitize_text_field', array_map( 'strval', $request->get_query_params() ) );
+			// Providers send flat strings; a list (`?token[]=x`) is nobody's.
+			$query     = array_map( 'sanitize_text_field', array_filter( $request->get_query_params(), 'is_scalar' ) );
 			$cancelled = 'cancel' === ( $query['feriae_checkout'] ?? '' );
 			$result    = $gateway->handle_return( $order, $query );
 			if ( 'paid' === $result->status ) {
@@ -322,14 +353,17 @@ final class Rest {
 		$stored = is_array( $stored ) ? $stored : array();
 		foreach ( (array) $request['gateways'] as $id => $values ) {
 			$gateway = Gateways::get( (string) $id );
-			if ( ! $gateway ) {
+			if ( ! $gateway || ! is_array( $values ) ) {
 				continue;
 			}
 			foreach ( $gateway->settings_fields() as $key => $field ) {
-				if ( ! array_key_exists( $key, (array) $values ) ) {
+				if ( ! array_key_exists( $key, $values ) ) {
 					continue;
 				}
 				$value = $values[ $key ];
+				if ( ! is_scalar( $value ) ) {
+					continue; // Settings are text or toggles; the route's schema refuses anything else.
+				}
 				if ( 'secret' === $field['type'] && is_string( $value ) && str_starts_with( $value, self::MASK ) ) {
 					continue; // Unchanged masked secret.
 				}

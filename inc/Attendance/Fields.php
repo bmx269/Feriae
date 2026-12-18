@@ -71,6 +71,32 @@ final class Fields {
 	}
 
 	/**
+	 * REST schema for the people a form books, as people() reads them: a list
+	 * of name, email, and answers by field key (a checkbox answer is a list).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function people_schema(): array {
+		return array(
+			'type'  => 'array',
+			'items' => array(
+				'type'       => 'object',
+				'properties' => array(
+					'name'   => array( 'type' => 'string' ),
+					'email'  => array( 'type' => 'string' ),
+					'fields' => array(
+						'type'                 => 'object',
+						'additionalProperties' => array(
+							'type'  => array( 'string', 'array' ),
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+				),
+			),
+		);
+	}
+
+	/**
 	 * Cleans a list of definitions: known types, unique keys (made from the
 	 * label when missing), and options for choice types.
 	 *
@@ -263,7 +289,8 @@ final class Fields {
 				continue;
 			}
 
-			$value = 'textarea' === $field['type'] ? sanitize_textarea_field( (string) $input ) : trim( sanitize_text_field( is_scalar( $input ) ? (string) $input : '' ) );
+			$input = is_scalar( $input ) ? (string) $input : '';
+			$value = 'textarea' === $field['type'] ? sanitize_textarea_field( $input ) : trim( sanitize_text_field( $input ) );
 			if ( '' === $value ) {
 				if ( $field['required'] ) {
 					/* translators: %s: field label */
@@ -326,8 +353,8 @@ final class Fields {
 				$person['name']  = (string) $lead['name'];
 				$person['email'] = (string) $lead['email'];
 			} elseif ( 'none' !== $details ) {
-				$person['name']  = trim( sanitize_text_field( (string) ( $input['name'] ?? '' ) ) );
-				$person['email'] = sanitize_email( (string) ( $input['email'] ?? '' ) );
+				$person['name']  = trim( sanitize_text_field( is_scalar( $input['name'] ?? null ) ? (string) $input['name'] : '' ) );
+				$person['email'] = sanitize_email( is_scalar( $input['email'] ?? null ) ? (string) $input['email'] : '' );
 				if ( 'required' === $details && ( '' === $person['name'] || ! is_email( $person['email'] ) ) ) {
 					return array(
 						'people' => array(),
