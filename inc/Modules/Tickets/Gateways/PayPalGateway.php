@@ -41,6 +41,14 @@ final class PayPalGateway extends AbstractGateway {
 	/** Webhooks verified per IP per minute. Over it, PayPal retries later. */
 	private const WEBHOOK_RATE = 60;
 
+	/**
+	 * How far, in seconds, a webhook's signed transmission time may be from
+	 * now. PayPal signs the time, so a captured delivery replayed later fails
+	 * this even though its signature still verifies. Retries are new
+	 * transmissions with a fresh time.
+	 */
+	private const TOLERANCE = 300;
+
 	public function id(): string {
 		return 'paypal';
 	}
@@ -166,6 +174,10 @@ final class PayPalGateway extends AbstractGateway {
 				return new \WP_REST_Response( array( 'ok' => false ), 400 );
 			}
 		}
+		$sent = strtotime( (string) $request->get_header( 'paypal-transmission-time' ) );
+		if ( ! $sent || abs( time() - $sent ) > self::TOLERANCE ) {
+			return new \WP_REST_Response( array( 'ok' => false ), 400 );
+		}
 		$event = json_decode( $body, true );
 		if ( ! is_array( $event ) || '' === (string) $this->setting( 'webhook_id' ) ) {
 			return new \WP_REST_Response( array( 'ok' => false ), 400 );
@@ -198,7 +210,7 @@ final class PayPalGateway extends AbstractGateway {
 				break;
 			case 'PAYMENT.CAPTURE.COMPLETED':
 				$order = $orders->by_gateway_ref( $this->id(), (string) ( $resource['supplementary_data']['related_ids']['order_id'] ?? '' ) );
-				if ( $order && ( $resource['custom_id'] ?? '' ) === $order->uuid && Money::to_minor( (string) ( $resource['amount']['value'] ?? '' ), $order->currency ) === $order->total_minor ) {
+				if ( $order && ( $resource['custom_id'] ?? '' ) === $order->uuid && self::pays_total( (array) ( $resource['amount'] ?? array() ), $order ) ) {
 					$recorded = $checkout->record_payment( $order, (string) ( $resource['id'] ?? '' ) );
 				}
 				break;
@@ -322,8 +334,18 @@ final class PayPalGateway extends AbstractGateway {
 	private function matches( array $capture, array $paypal, Order $order ): bool {
 		$unit = $paypal['purchase_units'][0] ?? array();
 		return ( $unit['reference_id'] ?? ( $capture['custom_id'] ?? '' ) ) === $order->uuid
-			&& strtoupper( (string) ( $capture['amount']['currency_code'] ?? '' ) ) === $order->currency
-			&& Money::to_minor( (string) ( $capture['amount']['value'] ?? '' ), $order->currency ) === $order->total_minor;
+			&& self::pays_total( (array) ( $capture['amount'] ?? array() ), $order );
+	}
+
+	/**
+	 * Whether a PayPal amount is the order's full total in the order's
+	 * currency. The value alone isn't enough: 50.00 JPY is not 50.00 USD.
+	 *
+	 * @param array<string, mixed> $amount PayPal amount: currency_code and value.
+	 */
+	private static function pays_total( array $amount, Order $order ): bool {
+		return strtoupper( (string) ( $amount['currency_code'] ?? '' ) ) === $order->currency
+			&& Money::to_minor( (string) ( $amount['value'] ?? '' ), $order->currency ) === $order->total_minor;
 	}
 
 	private function by_capture( string $capture_id ): ?Order {
