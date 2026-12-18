@@ -1,0 +1,48 @@
+# Changelog
+
+## 0.2.0
+
+Security release. It hardens bookings, payments, and calendar import, with 67 new security tests, and changes how some forms reply. It also brings a new filter bar, check-in from each date's guest list, and design options for every block.
+
+### Added
+
+- Calendar filters update the calendar as soon as a visitor chooses, on a computer. Filters in use show as chips with a count of matching events, and each chip removes one filter. On a phone the filters open in a sheet with a Show events button.
+- New filters: date shortcuts (Today, Tomorrow, This weekend, This week, Next 30 days), venue, free events only, and ACF choice fields.
+- Settings → Filters: choose which filters calendars offer, in what order, with what label, and as a dropdown, radio buttons, checkboxes, or buttons, in the bar or under More filters. Each Calendar block can have its own list.
+- Check-in works from each date's guest list: today and upcoming dates with how many are checked in, parties kept together, Check in all, Undo, and search. Scanning a pass is still there, and refuses passes for another date, or for a cancelled or postponed one.
+- Every Feriae block has design options in its Styles tab, so two calendars on a site can look different. New options for the focus ring, form fields, error colour, today marker, badge shapes, popup width, and week view day height.
+- Add-ons can add fields to the event panels in the block editor and the classic editor. A sample add-on in the source repository shows how.
+
+### Fixed
+
+- Password-protected events no longer leak their excerpt, description, sign-up links, venue, or organizers through the cached calendar, the popup, the REST API, iCal feeds, Google Calendar links, or block bindings.
+- Two changes made at once through one RSVP link can no longer hold extra seats.
+- An RSVP change link can no longer rebuild a response that has been checked in, or reopen one that staff cancelled.
+- RSVP and waitlist replies no longer reveal whether an email address has already responded, and those attempts count toward the rate limit.
+- A ticket type's per-order maximum can't be bypassed with repeated ticket IDs.
+- Arbitrary query strings no longer create new calendar cache entries.
+- Calendar feeds: a rule that can never match, a huge repeat count, or a very long line no longer stalls or aborts the import. One broken feed no longer stops the others.
+- iCal output strips line breaks from organizer names.
+- Multi-day bars stay inside their last day on themes that don't set border-box sizing, like WordPress 7.2's default.
+- Calendar text keeps enough contrast on WordPress 7.2's default theme, and month view events meet the 24px target size.
+- The popup's View event link keeps its colour on hover and focus.
+
+### Hardening
+
+- Cancelling an order from the payment provider's return page needs the buyer's own order cookie.
+- A payment that arrives as its hold expires is always recorded. Webhooks get an error if a payment couldn't be recorded, so Stripe or PayPal retry.
+- PayPal refunds made in the PayPal dashboard now match their order. Partial refunds no longer cancel tickets.
+- PayPal notifications are checked and rate-limited before the plugin calls PayPal to verify them.
+- Responses that carry a private order link are never cached.
+- Forms older than 14 days are refused and given a fresh timestamp (filter: feriae/form_max_age). Rate limits group IPv6 addresses by /64 and no longer skip requests without an address.
+- Permanently deleting an event keeps its paid, refunded, and in-progress orders as financial records.
+- Staff edits to attendees follow the same status and check-in rules as everyone else.
+- Waitlists stop taking sign-ups and making offers once sales or RSVPs close. Erasing a person's data releases seats held for their waitlist offer.
+- Copying a date out of a series gives the copy the editor's own author and publishing rights, and no feed data.
+- Imported feed descriptions can't run shortcodes or add blocks. Feed syncs re-check that the feed's owner may still add events, and limit how many venues one sync creates.
+- Event dates must fall between 1900 and 2200. Saved question sets have size limits. The Abilities API checks venue IDs.
+- Calendar search terms are encoded properly in links.
+
+## 0.1.0
+
+- Initial development release.
