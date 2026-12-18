@@ -171,7 +171,10 @@ final class OccurrencesController {
 	 */
 	public function prepare_item( Occurrence $occurrence ): array {
 		$event = $occurrence->event();
-		$venue = $event?->venue();
+		// Public and cached, like the popup: a password-protected event keeps
+		// its venue and cost behind the password (CalendarEntry::is_protected()).
+		$protected = $event && CalendarEntry::is_protected( $event->post );
+		$venue     = $event && ! $protected ? $event->venue() : null;
 
 		$data = array(
 			'id'         => $occurrence->id,
@@ -189,7 +192,7 @@ final class OccurrencesController {
 			// Scheduled, cancelled, or postponed (this date's, or the whole event's).
 			'status'        => $occurrence->event_status,
 			'status_reason' => \Feriae\Content\EventStatus::reason( $occurrence ),
-			'cost'       => $event ? $event->cost() : '',
+			'cost'       => $event && ! $protected ? $event->cost() : '',
 			'image'      => $event ? get_the_post_thumbnail_url( $event->post, 'large' ) : false,
 			'venue'      => $venue ? array(
 				'id'      => $venue->ID,
