@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Installer {
 
-	public const DB_VERSION        = '3';
+	public const DB_VERSION        = '4';
 	public const DB_VERSION_OPTION = 'feriae_db_version';
 	public const FLUSH_OPTION      = 'feriae_flush_rewrite';
 	public const ERROR_OPTION      = 'feriae_schema_error';
@@ -48,10 +48,18 @@ final class Installer {
 		}
 	}
 
-	public static function activate(): void {
+	/**
+	 * @param bool $network_wide Whether the plugin is being network activated.
+	 */
+	public static function activate( bool $network_wide = false ): void {
 		self::install_schema();
 		self::request_flush();
-		update_option( Admin\AdminApp::REDIRECT_OPTION, 1 );
+		// Only an admin activating on one site in wp-admin gets the wizard. A
+		// network activation, WP-CLI, or code with no user has nobody to send.
+		$user_id = get_current_user_id();
+		if ( ! $network_wide && $user_id && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			set_transient( Admin\AdminApp::REDIRECT_TRANSIENT, $user_id, 5 * MINUTE_IN_SECONDS );
+		}
 	}
 
 	public static function deactivate(): void {
@@ -65,6 +73,10 @@ final class Installer {
 			// v2 added denormalised status/post_type columns; existing rows need filling.
 			if ( $installed && version_compare( (string) $installed, '2', '<' ) ) {
 				add_action( 'wp_loaded', static fn() => Occurrences\Sync::instance()->rebuild_all() );
+			}
+			// v4 replaced the permanent redirect flag with a short-lived transient.
+			if ( $installed && version_compare( (string) $installed, '4', '<' ) ) {
+				delete_option( Admin\AdminApp::REDIRECT_OPTION );
 			}
 		}
 	}
@@ -202,6 +214,7 @@ final class Installer {
 		}
 		// Per-site user option: update_user_option() prefixes the key with the blog prefix.
 		delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . Admin\AdminApp::NOTICE_DISMISSED, '', true );
+		delete_transient( Admin\AdminApp::REDIRECT_TRANSIENT );
 		// Cached calendars (CalendarView, sites without an object cache).
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_feriae\\_cal\\_%' OR option_name LIKE '\\_transient\\_timeout\\_feriae\\_cal\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
