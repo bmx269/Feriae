@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Amounts are integers in the currency's minor unit (cents), never floats.
  */

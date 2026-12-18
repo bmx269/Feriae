@@ -13,6 +13,8 @@ use Feriae\Attendance\Order;
 use Feriae\Attendance\TicketTypes;
 use Feriae\Frontend\Formatter;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Order confirmation: what was bought, payment status, each ticket's
  * check-in code, and event details. Plain text, filterable.

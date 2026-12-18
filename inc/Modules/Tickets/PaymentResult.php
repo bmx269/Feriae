@@ -7,6 +7,8 @@
 
 namespace Feriae\Modules\Tickets;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * redirect: send the buyer to $url. paid: payment confirmed ($txn).
  * unpaid: tickets confirmed, payment later. pending: still processing.

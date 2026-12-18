@@ -9,6 +9,8 @@ namespace Feriae\Modules\Feeds;
 
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Fetches a feed with wp_safe_remote_get() (no private-network addresses,
  * redirects included), a size cap, and conditional requests, so an unchanged

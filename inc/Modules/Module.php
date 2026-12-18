@@ -7,6 +7,8 @@
 
 namespace Feriae\Modules;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A feature that site owners can switch on and off under Events → Settings → Modules.
  *

@@ -13,6 +13,8 @@ use Feriae\Attendance\Fields;
 use Feriae\Attendance\TicketType;
 use Feriae\Content\Event;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Renders the RSVP section. A plain form that posts to admin-post.php (works
  * without JavaScript); the feriae/rsvp script module upgrades it to submit

@@ -16,6 +16,8 @@ use Feriae\Modules\Recurrence\Recurrence;
 use Feriae\Modules\Recurrence\Rule;
 use Feriae\Occurrences\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Creates and updates events from feed items, matched by UID, so syncing
  * again updates rather than duplicates.

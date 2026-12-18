@@ -9,6 +9,8 @@ namespace Feriae\Modules;
 
 use Feriae\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Discovers modules, resolves dependencies, runs installs, and boots enabled ones.
  */

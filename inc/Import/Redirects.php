@@ -7,6 +7,8 @@
 
 namespace Feriae\Import;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * An imported event or venue whose address changed (another plugin used a
  * different base, or its slug was taken) keeps its old address in

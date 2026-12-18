@@ -9,6 +9,8 @@ namespace Feriae\Frontend;
 
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The single path for turning occurrences into display strings, so every view,
  * feed, and email shows the same times.

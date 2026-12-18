@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Shared by the RSVP and ticket forms. No nonces (they break on cached
  * pages); instead a honeypot, a signed timestamp that rejects instant (and

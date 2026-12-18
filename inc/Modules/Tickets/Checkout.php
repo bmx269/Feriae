@@ -17,6 +17,8 @@ use Feriae\Attendance\Schema;
 use Feriae\Attendance\TicketType;
 use Feriae\Attendance\TicketTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Places orders and moves them through their lifecycle. Every status change
  * goes through Orders::transition(), a conditional UPDATE, so completing,

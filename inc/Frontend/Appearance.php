@@ -11,6 +11,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Colors, borders, shapes, the popup, and the filter bar, set under
  * Settings → Appearance. Each option is a CSS custom property the block

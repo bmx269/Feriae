@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads ticket types and reserves seats atomically.
  *

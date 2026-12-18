@@ -10,6 +10,8 @@ namespace Feriae\Frontend;
 use Feriae\Content\Event;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Renders the details panel (date, venue, organizers, cost, links) shared by the
  * event-details block and the classic-theme content filter.

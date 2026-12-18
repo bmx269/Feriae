@@ -9,6 +9,8 @@ namespace Feriae\Frontend;
 
 use const Feriae\PLUGIN_DIR;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers the plugin blocks from the build manifest, and keeps calendar
  * navigation URLs out of search indexes.

@@ -13,6 +13,8 @@ use Feriae\Content\Event;
 use Feriae\Modules\AbstractModule;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Adds an "Online meeting link" field to events and shows it:
  *

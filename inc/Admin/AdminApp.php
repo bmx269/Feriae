@@ -14,6 +14,8 @@ use Feriae\Settings;
 use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Settings and the first-run setup wizard, rendered by one React app built on
  * the WordPress Design System (@wordpress/ui, @wordpress/admin-ui). Both save

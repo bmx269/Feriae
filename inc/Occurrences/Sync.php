@@ -11,6 +11,8 @@ use Feriae\Content\Event;
 use Feriae\Content\Meta;
 use Feriae\Installer;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Rewrites an event's occurrences whenever its schedule or status can have changed.
  *

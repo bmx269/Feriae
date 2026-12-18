@@ -11,6 +11,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Named lists of attendee questions that editors reuse across events (Event
  * Tickets Plus calls them fieldsets). Applying a set copies its questions to

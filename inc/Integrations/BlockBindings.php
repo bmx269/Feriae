@@ -10,6 +10,8 @@ namespace Feriae\Integrations;
 use Feriae\Content\Event;
 use Feriae\Frontend\Formatter;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * "feriae/event" binding source: lets core blocks (Paragraph,
  * Heading, Button, Image) show event fields, so themes can design event

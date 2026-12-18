@@ -13,6 +13,8 @@ use Feriae\Occurrences\Repository;
 use Feriae\Occurrences\Sync;
 use WP_CLI;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Manage Feriae data.
  */

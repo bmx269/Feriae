@@ -7,6 +7,8 @@
 
 namespace Feriae\Modules\Tickets;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Bundled gateways plus any added with the feriae/tickets/gateways filter.
  */

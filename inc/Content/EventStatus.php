@@ -10,6 +10,8 @@ namespace Feriae\Content;
 use DateTimeImmutable;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Whether an event (or one date of a repeating event) is still happening.
  *

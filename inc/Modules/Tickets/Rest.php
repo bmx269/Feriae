@@ -15,6 +15,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * POST /feriae/v1/events/{id}/orders     Place an order (public).
  * GET  /feriae/v1/orders/return          Buyers return from Stripe/PayPal (public).

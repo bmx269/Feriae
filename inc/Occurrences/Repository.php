@@ -13,6 +13,8 @@ use Feriae\Content\Meta;
 use Feriae\Content\PostTypes;
 use Feriae\Installer;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The one place that reads feriae_occurrences. Views, REST, feeds, abilities, and
  * add-ons all query through here so filters, caching, and priming apply everywhere.

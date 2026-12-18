@@ -15,6 +15,8 @@ use Feriae\Occurrences\Occurrence;
 use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Free RSVPs: settings in the editor, a form in event details, confirmation
  * emails with a private change/cancel link, and an attendee list.

@@ -12,6 +12,8 @@ use InvalidArgumentException;
 use Feriae\Content\Event;
 use Feriae\Content\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The `_feriae_recurrence` meta: an RRULE plus extra dates (RDATE) and skipped dates
  * (EXDATE), the same three parts an iCal VEVENT uses.

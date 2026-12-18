@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 final class Order {
 
 	public const PENDING   = 'pending';   // Seats held; waiting for the payment provider.

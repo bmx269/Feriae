@@ -9,6 +9,8 @@ namespace Feriae\Modules\Tickets;
 
 use Feriae\Attendance\Order;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * confirmed: done, show tickets. redirect: send the buyer to the provider.
  * Errors: invalid, stale (form timestamp too old), closed, full,

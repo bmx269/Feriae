@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A row in feriae_ticket_types: an RSVP or a paid ticket with optional capacity.
  */

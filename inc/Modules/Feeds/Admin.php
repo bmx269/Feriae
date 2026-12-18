@@ -9,6 +9,8 @@ namespace Feriae\Modules\Feeds;
 
 use Feriae\Content\PostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The calendar list and the add and import forms, rendered by the attendance
  * admin bundle (which carries DataViews) from the feeds REST routes.

@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Field definitions live on the ticket type (RSVP settings, or each ticket in
  * `_feriae_tickets`) as a list of

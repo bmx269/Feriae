@@ -11,6 +11,8 @@ use Feriae\Content\PostTypes;
 
 use const Feriae\PLUGIN_DIR;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Block themes: plugin-registered templates for the Events post type, editable
  * in the Site Editor. Classic themes: an archive template that renders the

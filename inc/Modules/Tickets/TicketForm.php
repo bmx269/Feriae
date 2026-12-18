@@ -15,6 +15,8 @@ use Feriae\Attendance\Orders;
 use Feriae\Attendance\TicketType;
 use Feriae\Attendance\TicketTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The tickets section: a table of ticket types with quantity pickers, buyer
  * details, and payment options. A plain POST form; the feriae/tickets

@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A small QR Code encoder (ISO/IEC 18004, model 2): byte mode, error
  * correction level M (about 15% of the symbol can be damaged), versions 1

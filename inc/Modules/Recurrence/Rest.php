@@ -18,6 +18,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * - POST /feriae/v1/recurrence/preview: dates and a description for a rule,
  *   without saving (the editor's live preview; also useful to validate a rule).

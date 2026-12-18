@@ -14,6 +14,8 @@ use Feriae\Occurrences\Generator;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Repeating events. A rule expands into rows in the occurrences table, so
  * calendars, listings, search, and the REST API see every date with no extra

@@ -21,6 +21,8 @@ use Feriae\Occurrences\Repository;
 use Feriae\Occurrences\Sync;
 use Feriae\Rest\OccurrencesController;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Holds the shared service instances and registers their hooks.
  *

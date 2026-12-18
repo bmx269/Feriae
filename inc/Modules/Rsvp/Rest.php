@@ -15,6 +15,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * POST /feriae/v1/events/{id}/rsvp       Respond, change, or cancel (public).
  * GET  /feriae/v1/events/{id}/rsvp       Counts and open/closed state (public).

@@ -13,6 +13,8 @@ use Feriae\Modules\AbstractModule;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * .ics downloads for single events (?ical=1) and an upcoming-events feed
  * (/events/?ical=1), plus "Add to calendar" links.

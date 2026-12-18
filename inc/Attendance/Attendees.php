@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads and writes feriae_attendees. Responses and orders are groups of rows (one
  * per person) sharing a group_uuid.

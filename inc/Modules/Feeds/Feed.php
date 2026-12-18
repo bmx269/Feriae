@@ -11,6 +11,8 @@ use Feriae\Content\PostTypes;
 use WP_Error;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Stored as a private `feriae_feed` post (title = name) with its settings in meta.
  *

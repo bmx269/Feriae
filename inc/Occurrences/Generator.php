@@ -12,6 +12,8 @@ use DateTimeZone;
 use Feriae\Content\Event;
 use Feriae\Content\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Turns an event's schedule meta into the rows that should exist in feriae_occurrences.
  */

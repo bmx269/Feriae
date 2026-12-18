@@ -18,6 +18,8 @@ use Feriae\Occurrences\Occurrence;
 use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Free and paid tickets: ticket types in the editor, checkout in event
  * details, Stripe / PayPal / pay-at-the-door gateways, order emails, and an

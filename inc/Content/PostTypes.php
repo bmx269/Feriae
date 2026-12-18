@@ -10,6 +10,8 @@ namespace Feriae\Content;
 use Feriae\Installer;
 use Feriae\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers the optional Events post type, venues, organizers, and event
  * categories, and attaches event support to existing post types chosen in setup.

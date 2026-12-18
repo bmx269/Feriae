@@ -11,6 +11,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A parsed RRULE. Stored and exchanged as the standard string (what iCal feeds,
  * Google Calendar, and TEC exports use), so rules round-trip without a custom

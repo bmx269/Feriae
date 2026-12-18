@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Hooks attendees, orders, and waitlist entries into Tools → Export Personal
  * Data and Erase Personal Data, and suggests privacy policy text.
