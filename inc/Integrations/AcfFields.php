@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * radio, checkbox, button group) or a yes/no (true/false). Those are the
  * ones a visitor can pick values from. Nothing here runs without ACF.
  */
-final class Acf {
+final class AcfFields {
 
 	/** Field types with a fixed list of choices. */
 	private const CHOICE_TYPES = array( 'select', 'radio', 'checkbox', 'button_group' );
