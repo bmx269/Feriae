@@ -10,7 +10,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="$ROOT/dist/stage/feriae"
 
 cd "$ROOT"
-[ -f build/blocks-manifest.php ] || npm run build
+# Always a fresh build: build/ is gitignored, and files from an old build
+# would otherwise ship in the zip.
+npm run build
 
 rm -rf "$ROOT/dist/stage" && mkdir -p "$STAGE"
 cp -R build inc templates feriae.php uninstall.php readme.txt "$STAGE/"
