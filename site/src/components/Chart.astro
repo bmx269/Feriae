@@ -3,17 +3,17 @@
  * A README performance chart, in the drawing that matches the page theme.
  */
 import { Image } from 'astro:assets';
-import tecLight from '../assets/performance/tec-light.svg';
-import tecDark from '../assets/performance/tec-dark.svg';
-import eeLight from '../assets/performance/ee-light.svg';
-import eeDark from '../assets/performance/ee-dark.svg';
+import siteALight from '../assets/performance/site-a-light.svg';
+import siteADark from '../assets/performance/site-a-dark.svg';
+import siteBLight from '../assets/performance/site-b-light.svg';
+import siteBDark from '../assets/performance/site-b-dark.svg';
 
 interface Props {
-	name: 'tec' | 'ee';
+	name: 'site-a' | 'site-b';
 	alt: string;
 }
 const { name, alt } = Astro.props;
-const [ light, dark ] = name === 'tec' ? [ tecLight, tecDark ] : [ eeLight, eeDark ];
+const [ light, dark ] = name === 'site-a' ? [ siteALight, siteADark ] : [ siteBLight, siteBDark ];
 ---
 
 <figure class="chart not-content">

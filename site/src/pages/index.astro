@@ -19,8 +19,8 @@ import popup from '../assets/screenshots/screenshot-10.png';
 import appearance from '../assets/screenshots/screenshot-14.png';
 import blockStyles from '../assets/screenshots/screenshot-17.png';
 import checkIn from '../assets/screenshots/screenshot-18.png';
-import tecLight from '../assets/performance/tec-light.svg';
-import tecDark from '../assets/performance/tec-dark.svg';
+import chartLight from '../assets/performance/site-a-light.svg';
+import chartDark from '../assets/performance/site-a-dark.svg';
 import affinityBridge from '../assets/affinity-bridge.svg?raw';
 import { siteNav } from '../data/nav';
 
@@ -139,8 +139,8 @@ const safeguards = [
 
 			<section class="facts" aria-label="At a glance">
 				<div class="wrap facts__grid">
-					<p><strong>26%</strong> fewer queries than The Events Calendar Pro on a real site</p>
-					<p><strong>0</strong> queries added to a home page with no events (The Events Calendar added 43)</p>
+					<p><strong>26%</strong> fewer queries than the calendar plugin a real site used before</p>
+					<p><strong>0</strong> queries added to a home page with no events (the previous plugin added 43)</p>
 					<p><strong>0%</strong> platform fees on tickets</p>
 					<p><strong>GPL</strong> licensed, every events feature included</p>
 				</div>
@@ -322,8 +322,8 @@ const safeguards = [
 					<div class="perf__copy">
 						<h2>Fast on a real site, and at 5,000 events</h2>
 						<p>
-							We measured Feriae against The Events Calendar Pro on a real site with 97 events,
-							before and after moving its events over. Across six pages Feriae ran 26% fewer queries,
+							We measured Feriae on a real site with 97 events, before and after moving them over from
+							a popular calendar plugin and its Pro add-ons. Across six pages Feriae ran 26% fewer queries,
 							spent 23% less time in the database, and used 30% less memory.
 						</p>
 						<p>
@@ -334,8 +334,8 @@ const safeguards = [
 						<a class="more" href={ `${ base }performance/` }>How we measured</a>
 					</div>
 					<figure class="chart">
-						<Image class="chart-light" src={ tecLight } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page." />
-						<Image class="chart-dark" src={ tecDark } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page." />
+						<Image class="chart-light" src={ chartLight } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below the previous plugin's on every page." />
+						<Image class="chart-dark" src={ chartDark } alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below the previous plugin's on every page." />
 					</figure>
 				</div>
 			</section>
@@ -346,7 +346,7 @@ const safeguards = [
 					<p class="lede">
 						An events site takes bookings and payments from people who never log in. Feriae treats
 						every public form, private link, and payment notification as untrusted, and checks it
-						before anything changes. Version 0.2.0 hardens the plugin, with 67 new security tests.
+						before anything changes. Version 0.2.0 hardens the plugin, with a regression test for every fix.
 					</p>
 					<ul class="grid">
 						{ safeguards.map( ( [ name, text ] ) => (

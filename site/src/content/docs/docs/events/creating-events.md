@@ -42,7 +42,7 @@ When someone adds your event to Google Calendar, Outlook, or Apple Calendar, or 
 Under **Events → Settings**, on the **Event content** tab, **Edit events with** offers two choices for the Events post type:
 
 - **The block editor** puts the event details in the editor sidebar, and you build the content from blocks.
-- **The classic editor** gives a plain text editor with the event details in an **Event details** box below it. This suits events moved from The Events Calendar, whose content was written this way.
+- **The classic editor** gives a plain text editor with the event details in an **Event details** box below it. This suits events moved from another events plugin that stored its content this way.
 
 In the classic editor, changes in the **Event details** box are saved with the event when you click **Publish** or **Update**. The box has the same sections as the block editor sidebar: Event, Repeat, RSVP, and Tickets, depending on which modules are on.
 

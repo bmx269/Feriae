@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads the VEVENTs of an iCalendar document (Google Calendar, Outlook,
- * Apple Calendar, Meetup, another Feriae or TEC site).
+ * Apple Calendar, Meetup, another Feriae site, or another events plugin's feed).
  *
  * Times keep the zone they were written in (TZID, including Outlook's Windows
  * names and Mozilla-style prefixed ids); UTC and floating times use the

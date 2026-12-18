@@ -119,10 +119,6 @@ All need `manage_options`.
 
 | Route | Who | Purpose |
 | --- | --- | --- |
-| `GET /feriae/v1/import/{source}` | `manage_options` | Preview, remaining events, last run, and plugins for `tec` or `ee`. |
-| `POST /feriae/v1/import/{source}` | `manage_options` | Runs an import. `deactivate` (default `true`) also needs `deactivate_plugins`. |
-| `GET /feriae/v1/import/{source}/verify` | `manage_options` | Compares the source's data with Feriae's. |
-| `POST /feriae/v1/import/{source}/rollback` | `manage_options` | Undoes an import. |
 | `POST /feriae/v1/appearance/preview` | `manage_options` | Renders the calendar with unsaved `appearance` and `settings` for the live preview. |
 
 ## Permissions on list routes

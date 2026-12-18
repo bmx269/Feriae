@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * and answers are stored per attendee in `feriae_attendees.fields` as key => value
  * (a list of strings for checkboxes). Each ticket type also says whether every
  * person gives their own name and email (`attendee_details`: none, optional,
- * required), as Event Tickets Plus's per-attendee collection does.
+ * required).
  *
  * Forms render one group of inputs per person. Without JavaScript every group
  * is shown and only the first carries `required`; the server checks the

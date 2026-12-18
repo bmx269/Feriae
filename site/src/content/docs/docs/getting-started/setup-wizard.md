@@ -17,7 +17,7 @@ You can create a dedicated Events post type, add event dates to post types you a
 
 **Create an Events post type** adds an Events menu to the admin with its own archive page. It's on by default. Turning it off later hides existing events but doesn't delete them. With it on, you also choose:
 
-- **Edit events with**: **The block editor** (event details in the editor sidebar) or **The classic editor** (a plain text editor with the event details in a box below it). The classic editor suits events moved from The Events Calendar, whose content was written that way.
+- **Edit events with**: **The block editor** (event details in the editor sidebar) or **The classic editor** (a plain text editor with the event details in a box below it). The classic editor suits events moved from another events plugin that stored its content that way.
 - **Events URL slug**: the address of the events archive. The default is `events`, so the calendar lives at `yoursite.com/events/`.
 
 **Add events to existing post types** lists your site's public post types, such as Posts and Pages, with the number of published items in each. Tick any you want. An Event panel then appears in the editor for those types. Existing posts aren't changed: an item only becomes an event once you give it a date.
