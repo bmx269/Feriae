@@ -45,14 +45,13 @@ final class Admin {
 
 	/**
 	 * Late payments that landed after their seats were resold need a human.
+	 * Shown on the Dashboard and Feriae's own screens only.
 	 */
 	public function oversold_notice(): void {
-		global $wpdb;
-		if ( ! \Feriae\Modules\Rsvp\Rest::can_view_all() ) {
+		if ( ! self::is_notice_screen( get_current_screen() ) || ! \Feriae\Modules\Rsvp\Rest::can_view_all() ) {
 			return;
 		}
-		$table = \Feriae\Attendance\Schema::orders();
-		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'completed' AND meta LIKE %s", $table, '%' . $wpdb->esc_like( '"oversold":true' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$count = ( new \Feriae\Attendance\Orders() )->oversold_count();
 		if ( $count ) {
 			printf(
 				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
@@ -62,5 +61,13 @@ final class Admin {
 				esc_html__( 'Review orders', 'feriae' )
 			);
 		}
+	}
+
+	/**
+	 * The Dashboard and Feriae's own screens: its admin pages and its post
+	 * types' list and edit screens all carry "feriae" in the screen id.
+	 */
+	public static function is_notice_screen( ?\WP_Screen $screen ): bool {
+		return $screen && ( 'dashboard' === $screen->id || str_contains( $screen->id, 'feriae' ) );
 	}
 }
