@@ -22,7 +22,7 @@ use Feriae\Modules\Tickets\PaymentResult;
  * approved orders whose buyers never came back, and records refunds made in
  * PayPal.
  */
-final class PayPal extends AbstractGateway {
+final class PayPalGateway extends AbstractGateway {
 
 	private const LIVE    = 'https://api-m.paypal.com';
 	private const SANDBOX = 'https://api-m.sandbox.paypal.com';

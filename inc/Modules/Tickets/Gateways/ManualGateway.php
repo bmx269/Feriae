@@ -15,7 +15,7 @@ use Feriae\Modules\Tickets\PaymentResult;
  * Confirms tickets immediately and records them as unpaid; an organiser
  * marks the order paid later (cash at the door, invoice, e-transfer).
  */
-final class Manual extends AbstractGateway {
+final class ManualGateway extends AbstractGateway {
 
 	public function id(): string {
 		return 'manual';

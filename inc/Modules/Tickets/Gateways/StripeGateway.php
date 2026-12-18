@@ -19,7 +19,7 @@ use Feriae\Modules\Tickets\PaymentResult;
  * touches the site. Confirmed on return (by retrieving the session) and by
  * signed webhooks; whichever arrives first completes the order.
  */
-final class Stripe extends AbstractGateway {
+final class StripeGateway extends AbstractGateway {
 
 	private const API       = 'https://api.stripe.com/v1/';
 	private const TOLERANCE = 300; // Webhook timestamp tolerance, seconds.

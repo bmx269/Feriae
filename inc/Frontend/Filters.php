@@ -10,7 +10,7 @@ namespace Feriae\Frontend;
 
 use Feriae\Content\Attributes;
 use Feriae\Content\PostTypes;
-use Feriae\Integrations\Acf;
+use Feriae\Integrations\AcfFields;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -58,7 +58,7 @@ final class Filters {
 		foreach ( Attributes::all() as $taxonomy => $label ) {
 			$catalog[ 'tax:' . $taxonomy ] = $entry( 'tax:' . $taxonomy, $label, 'attribute', self::CHOICES, 'checkbox', 'more', true, __( 'Event attribute', 'feriae' ) );
 		}
-		foreach ( Acf::fields() as $name => $field ) {
+		foreach ( AcfFields::fields() as $name => $field ) {
 			$toggle                    = 'true_false' === $field['type'];
 			$catalog[ 'acf:' . $name ] = $entry( 'acf:' . $name, $field['label'], 'acf', $toggle ? array( 'toggle' ) : self::CHOICES, $toggle ? 'toggle' : 'checkbox', 'more', false, __( 'Custom field (ACF)', 'feriae' ) );
 		}
@@ -258,7 +258,7 @@ final class Filters {
 				);
 			}
 		} elseif ( str_starts_with( $key, 'acf:' ) ) {
-			foreach ( Acf::fields()[ substr( $key, 4 ) ]['choices'] ?? array() as $value => $label ) {
+			foreach ( AcfFields::fields()[ substr( $key, 4 ) ]['choices'] ?? array() as $value => $label ) {
 				$out[ (string) $value ] = array(
 					'label' => $label,
 					'depth' => 0,
@@ -397,7 +397,7 @@ final class Filters {
 				$options                        = self::options( $key );
 				$args['terms'][ substr( $key, 4 ) ] = array_map( static fn( string $slug ) => $options[ $slug ]['id'], $values );
 			} elseif ( str_starts_with( $key, 'acf:' ) ) {
-				$field          = Acf::fields()[ substr( $key, 4 ) ] ?? null;
+				$field          = AcfFields::fields()[ substr( $key, 4 ) ] ?? null;
 				$args['meta'][] = array(
 					'key'      => substr( $key, 4 ),
 					'values'   => true === $values ? array( '1' ) : (array) $values,

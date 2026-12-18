@@ -14,8 +14,8 @@ use Feriae\Attendance\TicketTypes;
 use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\Checkout;
 use Feriae\Modules\Tickets\Gateways;
-use Feriae\Modules\Tickets\Gateways\PayPal;
-use Feriae\Modules\Tickets\Gateways\Stripe;
+use Feriae\Modules\Tickets\Gateways\PayPalGateway;
+use Feriae\Modules\Tickets\Gateways\StripeGateway;
 use Feriae\Tests\TestCase;
 
 final class GatewaysTest extends TestCase {
@@ -389,7 +389,7 @@ final class GatewaysTest extends TestCase {
 
 	public function test_gateways_need_credentials_and_constants_win(): void {
 		update_option( AbstractGateway::OPTION, array( 'stripe' => array( 'enabled' => true ) ) );
-		$this->assertFalse( ( new Stripe() )->is_available( 'USD' ), 'No key, not available.' );
-		$this->assertFalse( ( new PayPal() )->is_available( 'USD' ) );
+		$this->assertFalse( ( new StripeGateway() )->is_available( 'USD' ), 'No key, not available.' );
+		$this->assertFalse( ( new PayPalGateway() )->is_available( 'USD' ) );
 	}
 }

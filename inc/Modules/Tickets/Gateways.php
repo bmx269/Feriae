@@ -20,7 +20,7 @@ final class Gateways {
 	 */
 	public static function all(): array {
 		if ( null === self::$all ) {
-			$gateways = array( new Gateways\Manual(), new Gateways\Stripe(), new Gateways\PayPal() );
+			$gateways = array( new Gateways\ManualGateway(), new Gateways\StripeGateway(), new Gateways\PayPalGateway() );
 
 			/**
 			 * Filters the payment gateways.
