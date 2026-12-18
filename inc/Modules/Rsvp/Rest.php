@@ -10,6 +10,7 @@ namespace Feriae\Modules\Rsvp;
 use Feriae\Attendance\Attendee;
 use Feriae\Attendance\Attendees;
 use Feriae\Attendance\TicketTypes;
+use Feriae\Content\PlainText;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -290,7 +291,7 @@ final class Rest {
 				return array_merge(
 					$a->to_array(),
 					array(
-						'event_title' => html_entity_decode( get_the_title( $a->event_id ), ENT_QUOTES ),
+						'event_title' => PlainText::title( $a->event_id ),
 						'date'        => $repo->date_label( $a->ticket_type_id, $dates ),
 						'code'        => $a->security_code,
 						// For organisers to send again when someone can't find their email.

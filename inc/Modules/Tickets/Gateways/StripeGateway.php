@@ -10,6 +10,7 @@ namespace Feriae\Modules\Tickets\Gateways;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
 use Feriae\Attendance\TicketTypes;
+use Feriae\Content\PlainText;
 use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\Checkout;
 use Feriae\Modules\Tickets\PaymentResult;
@@ -63,7 +64,7 @@ final class StripeGateway extends AbstractGateway {
 					'currency'     => strtolower( $order->currency ),
 					'unit_amount'  => (int) $item->unit_price_minor,
 					'product_data' => array(
-						'name' => wp_strip_all_tags( get_the_title( $order->event_id ) ) . ' — ' . ( $type ? $type->name : __( 'Ticket', 'feriae' ) ),
+						'name' => PlainText::title( $order->event_id ) . ' — ' . ( $type ? $type->name : __( 'Ticket', 'feriae' ) ),
 					),
 				),
 			);

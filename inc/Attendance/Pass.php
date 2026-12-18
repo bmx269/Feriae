@@ -8,6 +8,7 @@
 namespace Feriae\Attendance;
 
 use Feriae\Content\EventStatus;
+use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 
 defined( 'ABSPATH' ) || exit;
@@ -122,7 +123,7 @@ final class Pass {
 		$title = __( 'Check-in pass', 'feriae' );
 		$body  = $attendee ? self::body( $attendee ) : '<h1>' . esc_html( $title ) . '</h1><p>' . esc_html__( 'This pass link isn’t valid. Check the link in your email.', 'feriae' ) . '</p>';
 		if ( $attendee ) {
-			$title = html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ) . ' · ' . $title;
+			$title = PlainText::title( $attendee->event_id ) . ' · ' . $title;
 		}
 		return '<!doctype html><html ' . get_language_attributes() . '><head><meta charset="' . esc_attr( get_bloginfo( 'charset' ) ) . '">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
@@ -138,7 +139,7 @@ final class Pass {
 		$cancelled  = $occurrence && EventStatus::CANCELLED === $occurrence->event_status;
 
 		$html = '<p class="feriae-pass__kicker">' . esc_html__( 'Check-in pass', 'feriae' ) . '</p>';
-		$html .= '<h1>' . esc_html( html_entity_decode( get_the_title( $attendee->event_id ), ENT_QUOTES ) ) . '</h1>';
+		$html .= '<h1>' . esc_html( PlainText::title( $attendee->event_id ) ) . '</h1>';
 
 		if ( $occurrence && $occurrence->is_called_off() ) {
 			$reason = EventStatus::reason( $occurrence );
