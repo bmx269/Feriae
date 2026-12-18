@@ -355,13 +355,15 @@ final class Module extends AbstractModule {
 	public function handle_form(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- public form; honeypot, signed timestamp, and rate limit instead of a nonce (cached pages).
 		$event_id = absint( $_POST['event_id'] ?? 0 );
+		// Quantities by ticket type id. A nested array isn't a quantity, so it's dropped.
+		$tickets  = array_filter( map_deep( wp_unslash( (array) ( $_POST['tickets'] ?? array() ) ), 'absint' ), 'is_int' );
 		$result   = ( new Checkout() )->place(
 			$event_id,
 			array(
 				'name'    => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
 				'email'   => sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
 				'sequence' => absint( $_POST['sequence'] ?? 0 ),
-				'tickets' => array_map( 'absint', array_filter( (array) wp_unslash( $_POST['tickets'] ?? array() ), 'is_scalar' ) ),
+				'tickets' => $tickets,
 				'attendees' => map_deep( wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ), 'sanitize_textarea_field' ),
 				'gateway' => sanitize_key( wp_unslash( $_POST['gateway'] ?? '' ) ),
 				'waitlist_token' => sanitize_text_field( wp_unslash( $_POST['waitlist_token'] ?? '' ) ),
