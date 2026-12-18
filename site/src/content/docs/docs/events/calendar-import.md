@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Calendar import copies events from another calendar into your site and keeps them up to date. It works with Google Calendar, Outlook, Apple Calendar, and any other calendar that publishes an iCal address, including event sites and other Feriae or The Events Calendar sites. There are no API keys or accounts to connect.
+Calendar import copies events from another calendar into your site and keeps them up to date. It works with Google Calendar, Outlook, Apple Calendar, and any other calendar that publishes an iCal address, including event sites, other Feriae sites, and most other WordPress events plugins. There are no API keys or accounts to connect.
 
 This needs the **Calendar import** module, which is off by default. Turn it on under **Events → Settings → Modules**. It also turns on **Recurring events**, so repeating events come in as repeating events. The screen is at **Events → Calendar import**, for administrators.
 

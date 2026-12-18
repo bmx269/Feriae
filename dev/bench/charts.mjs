@@ -18,9 +18,9 @@ const OUT = join(
 // For Feriae's attendee and order screens, the page and its first REST
 // request are added together, so both sides count everything the screen needs.
 const SITES = {
-	tec: {
-		title: 'Site A: The Events Calendar Pro vs Feriae',
-		rival: 'The Events Calendar Pro',
+	'site-a': {
+		title: 'Site A: calendar plugin with Pro add-ons vs Feriae',
+		rival: 'Previous plugin',
 		pages: [ 'Month', 'Next month', 'List', 'Filter', 'Single', 'iCal' ],
 		metrics: [
 			{
@@ -43,9 +43,9 @@ const SITES = {
 			},
 		],
 	},
-	ee: {
-		title: 'Site B: Event Espresso vs Feriae',
-		rival: 'Event Espresso',
+	'site-b': {
+		title: 'Site B: registration plugin vs Feriae',
+		rival: 'Previous plugin',
 		pages: [ 'Event page', 'Events list', 'Attendees', 'Orders' ],
 		metrics: [
 			{

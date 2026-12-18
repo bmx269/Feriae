@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 358" width="960" height="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t">
-<title id="t">Site B: Event Espresso vs Feriae. Lower is better.</title>
+<title id="t">Site B: registration plugin vs Feriae. Lower is better.</title>
 <rect width="100%" height="100%" fill="#0d1117" rx="6"/>
-<text x="25" y="24" fill="#efefef" font-size="16" font-weight="600">Site B: Event Espresso vs Feriae<tspan fill="#9c9c9c" font-weight="400" font-size="13">  ·  lower is better</tspan></text>
+<text x="25" y="24" fill="#efefef" font-size="16" font-weight="600">Site B: registration plugin vs Feriae<tspan fill="#9c9c9c" font-weight="400" font-size="13">  ·  lower is better</tspan></text>
 <line x1="25" x2="47" y1="44" y2="44" stroke="#338ced" stroke-width="2"/><circle cx="36" cy="44" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2"/><text x="55" y="48" fill="#efefef" font-size="13">Feriae</text>
-<line x1="115" x2="137" y1="44" y2="44" stroke="#e76624" stroke-width="2"/><circle cx="126" cy="44" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"/><text x="145" y="48" fill="#efefef" font-size="13">Event Espresso</text>
+<line x1="115" x2="137" y1="44" y2="44" stroke="#e76624" stroke-width="2"/><circle cx="126" cy="44" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2"/><text x="145" y="48" fill="#efefef" font-size="13">Previous plugin</text>
 <text x="25" y="74" fill="#efefef" font-size="14" font-weight="600">Queries</text>
 <line x1="63" x2="305" y1="286.0" y2="286.0" stroke="#4a5058" stroke-width="1"/>
 <text x="57" y="286.0" dy="4" text-anchor="end" fill="#9c9c9c" font-size="11">0</text>

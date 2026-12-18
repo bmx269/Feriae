@@ -1,6 +1,6 @@
 # Feriae
 
-Open-source events for WordPress, built to replace The Events Calendar and its paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free.
+Open-source events for WordPress, built to replace calendar plugins that lock features behind paid add-ons. The calendar is the core; RSVP, tickets, recurring events, calendar import, and series are modules you switch on, all free.
 
 ![Feriae: a month calendar on desktop that becomes an agenda on phones](.wordpress-org/screenshot-1.png)
 
@@ -78,23 +78,23 @@ Visitors narrow the calendar down by search, category, date, venue, free events,
 
 ## Performance
 
-We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that [dev/bench/](dev/bench/) adds. After the warm-ups, each plugin's own caches are filled; Feriae's calendar pages come from its stored calendar HTML, which an edit replaces on the next request.
+We measured Feriae against the events plugins two real sites used before, each before and after moving its events to Feriae. Each site was tested with the same database, theme, and other plugins, and only one events plugin active. The numbers are medians of 15 requests after 3 warm-ups, with page caching off and no object cache, read from the `Server-Timing` header that [dev/bench/](dev/bench/) adds. After the warm-ups, each plugin's own caches are filled; Feriae's calendar pages come from its stored calendar HTML, which an edit replaces on the next request.
 
 We report queries, database time, and peak memory because they held steady from run to run. Total PHP time didn't: on both sites the other plugins (40 and 37 of them) take most of each request, and the same page varied by up to 250 ms between runs.
 
-### The Events Calendar Pro
+### Site A: a calendar plugin with Pro add-ons
 
-Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colors, and has 97 events.
+Site A ran a popular calendar plugin with its Pro, filter bar, and category colour add-ons, and has 97 events.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/tec-dark.svg">
-  <img alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below The Events Calendar Pro's on every page: 26% fewer queries, 23% less database time, and 30% less memory in total." src="docs/performance/tec-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/site-a-dark.svg">
+  <img alt="Line charts of queries, database time, and peak memory on six pages. Feriae's line sits below the previous plugin's on every page: 26% fewer queries, 23% less database time, and 30% less memory in total." src="docs/performance/site-a-light.svg">
 </picture>
 
 <details>
 <summary>The numbers</summary>
 
-| Page | Queries (TEC → Feriae) | DB time | Peak memory |
+| Page | Queries (before → Feriae) | DB time | Peak memory |
 | --- | --- | --- | --- |
 | Month view | 226 → 161 (−29%) | 32.5 → 23.1 ms | 24.6 → 16.7 MB |
 | Next month | 214 → 161 (−25%) | 29.8 → 23.4 ms | 24.1 → 16.7 MB |
@@ -105,23 +105,23 @@ Site A runs The Events Calendar 6.18 with Pro 7.8, Filter Bar, and Category Colo
 
 </details>
 
-TEC also slows pages that show no events. On the home page, against the same site with no events plugin, TEC added 43 queries and 7.4 MB. Feriae added no queries and 0.6 MB.
+The previous plugin also slowed pages that show no events. On the home page, against the same site with no events plugin, it added 43 queries and 7.4 MB. Feriae added no queries and 0.6 MB.
 
-### Event Espresso
+### Site B: a registration plugin
 
-Site B runs Event Espresso 5.0.60 and has 100 events (38 published), 13,302 registrations, and 5,114 orders. The Events Calendar stays active in both runs because the site also uses it.
+Site B ran an event registration and ticketing plugin, and has 100 events (38 published), 13,302 registrations, and 5,114 orders. A separate calendar plugin stays active in both runs because the site also uses it.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/ee-dark.svg">
-  <img alt="Line charts of queries, database time, and peak memory on four pages. Feriae uses less database time and memory on every page, and fewer queries on all but the orders screen, which loads 50 rows to Event Espresso's 10." src="docs/performance/ee-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/performance/site-b-dark.svg">
+  <img alt="Line charts of queries, database time, and peak memory on four pages. Feriae uses less database time and memory on every page, and fewer queries on all but the orders screen, which loads 50 rows to the previous plugin's 10." src="docs/performance/site-b-light.svg">
 </picture>
 
-Feriae's attendee and order screens load the page, then fetch rows over REST. The chart adds the two requests together; the table shows them separately. Event Espresso's screens show 10 rows. Feriae's first REST request returns 50, which is why its orders screen runs more queries in total.
+Feriae's attendee and order screens load the page, then fetch rows over REST. The chart adds the two requests together; the table shows them separately. The previous plugin's screens show 10 rows. Feriae's first REST request returns 50, which is why its orders screen runs more queries in total.
 
 <details>
 <summary>The numbers</summary>
 
-| Page | Queries (EE → Feriae) | DB time | Peak memory |
+| Page | Queries (before → Feriae) | DB time | Peak memory |
 | --- | --- | --- | --- |
 | Event page with tickets | 463 → 372 (−20%) | 107.9 → 89.1 ms | 46.8 → 42.1 MB |
 | Admin: events list | 512 → 331 (−35%) | 113.6 → 54.0 ms | 44.9 → 40.0 MB |
@@ -130,13 +130,13 @@ Feriae's attendee and order screens load the page, then fetch rows over REST. Th
 
 </details>
 
-On an admin screen unrelated to events (the Posts list), Event Espresso added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
+On an admin screen unrelated to events (the Posts list), the previous plugin added 14 queries and 3.6 MB over no events plugin. Feriae added 3 queries and 0.5 MB.
 
 ### At scale
 
 Two real sites only show so much. `npm run bench` starts Playground with 5,000 generated events. There a month view costs 2 more queries than a plain page, because listings read one indexed table and batch-load what they render. `PerformanceTest` fails the build if a view's query count grows with the number of events.
 
-*The Events Calendar and Event Espresso measured on 2026-11-27, Feriae on 2026-11-28, with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow [dev/bench/README.md](dev/bench/README.md) before and after an import.*
+*The previous plugins measured on 2026-11-27, Feriae on 2026-11-28, with DDEV on an Intel Core i9-9900K, MariaDB 10.11, and WordPress 7.1.5, under PHP 8.2 (site A) and 8.4 (site B). Your numbers will differ. To compare your own site, follow [dev/bench/README.md](dev/bench/README.md) before and after an import.*
 
 ## How it works
 
@@ -184,7 +184,6 @@ wp feriae generate --count=5000   # load-test data; never on production
 
 - [User and developer docs](https://bmx269.github.io/Feriae/docs/), built from [`site/`](site/) (Astro and Starlight; `cd site && npm install && npm run dev`). [`site.yml`](.github/workflows/site.yml) publishes it to GitHub Pages.
 - [Architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md). Photo and map views are planned next.
-- Research: [TEC support forum pain points](docs/research/tec-support-forum.md), [TEC data model](docs/research/tec-data-model.md), [Event Tickets data model](docs/research/event-tickets-data-model.md)
 
 ### Extending
 

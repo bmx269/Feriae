@@ -30,7 +30,7 @@ A rule with no end adds dates two years ahead, and a daily task keeps extending 
 
 ## Custom rules
 
-**Custom rule** lets you type a standard iCalendar RRULE in **Rule (iCalendar RRULE)**. For example, `FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1` repeats on the last weekday of each month. Rules imported from other calendars or from The Events Calendar use the same format.
+**Custom rule** lets you type a standard iCalendar RRULE in **Rule (iCalendar RRULE)**. For example, `FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1` repeats on the last weekday of each month. Rules imported from other calendars and events plugins use the same format.
 
 Feriae accepts FREQ (daily to yearly), INTERVAL, COUNT, UNTIL, BYDAY (including ordinals such as `2TU` or `-1FR`), BYMONTHDAY, BYMONTH, BYSETPOS, and WKST. Rules with other parts are refused rather than expanded wrongly.
 
