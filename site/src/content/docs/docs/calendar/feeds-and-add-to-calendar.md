@@ -11,9 +11,9 @@ To bring events from someone else's calendar into your site, see [Calendar impor
 
 ## Subscribing to your calendar
 
-Every calendar shows a **Subscribe (iCal)** link underneath it. It points to your calendar page (or events archive) with `?ical=1` added, for example `yoursite.com/events/?ical=1`. Visitors paste that address into their calendar app's "subscribe" or "add by URL" option, and the app checks it for changes.
+Every calendar shows a **Subscribe (iCal)** link underneath it. It points to your calendar page (or events archive) with `?feriae_ical=1` added, for example `yoursite.com/events/?feriae_ical=1`. Addresses ending in `?ical=1` work too, so older subscriptions keep updating. Visitors paste that address into their calendar app's "subscribe" or "add by URL" option, and the app checks it for changes.
 
-The feed holds your next 100 upcoming events. A category page's feed, such as `yoursite.com/events/category/music/?ical=1`, holds only that category's events.
+The feed holds your next 100 upcoming events. A category page's feed, such as `yoursite.com/events/category/music/?feriae_ical=1`, holds only that category's events.
 
 ## Adding one event
 

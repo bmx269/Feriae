@@ -72,7 +72,7 @@ final class Module extends AbstractModule {
 				),
 				'public'       => true,
 				'show_in_rest' => true,
-				'rest_base'    => 'series',
+				'rest_base'    => 'feriae-series',
 				'show_in_menu' => PostTypes::menu_parent( feriae()->settings() ),
 				'rewrite'      => array(
 					'slug'       => 'series',
