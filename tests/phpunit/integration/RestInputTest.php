@@ -142,7 +142,7 @@ final class RestInputTest extends TestCase {
 		$this->assertSame( 400, rest_do_request( $return )->get_status() );
 	}
 
-	public function test_waitlist_join_passes_on_only_its_declared_fields(): void {
+	public function test_waitlist_join_checks_answers_against_its_schema(): void {
 		// A full RSVP whose waitlist asks a required question.
 		$this->rsvp(
 			array(
@@ -172,19 +172,20 @@ final class RestInputTest extends TestCase {
 		);
 		$type = ( new Rsvp() )->ticket_type( $this->event, 0 );
 
-		// RSVP waitlists take their answers through the RSVP form; this route
-		// declares no attendees, so posting them here passes nothing on.
-		$response = $this->post(
+		$join = fn( $attendees ) => $this->post(
 			"/feriae/v1/events/{$this->event}/waitlist",
 			array(
 				'ticket_type_id' => $type->id,
 				'name'           => 'Second',
 				'email'          => 'second@example.com',
 				'ts'             => Guard::sign_timestamp( time() - 10 ),
-				'attendees'      => $answers,
+				'attendees'      => $attendees,
 			)
 		);
-		$this->assertSame( 'fields', $response->get_data()['code'] );
+
+		// Answers in the wrong shape are refused by the route's schema.
+		$this->assertSame( 400, $join( 'Vegan' )->get_status() );
+		$this->assertSame( 400, $join( array( array( 'fields' => array( 'diet' => array( 'a' => array( 'b' ) ) ) ) ) )->get_status() );
 		$this->assertSame( 0, ( new Waitlist() )->query( array( 'event_id' => $this->event ) )['total'] );
 	}
 }
