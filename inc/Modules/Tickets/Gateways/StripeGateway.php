@@ -76,6 +76,13 @@ final class StripeGateway extends AbstractGateway {
 		return PaymentResult::redirect( $session['url'], (string) $session['id'] );
 	}
 
+	/**
+	 * Stripe Checkout's hosted payment page.
+	 */
+	public function redirect_hosts(): array {
+		return array( 'checkout.stripe.com' );
+	}
+
 	public function handle_return( Order $order, array $query ): PaymentResult {
 		if ( 'cancel' === ( $query['feriae_checkout'] ?? '' ) ) {
 			return PaymentResult::failed( __( 'Payment was cancelled. Your tickets were not reserved.', 'feriae' ) );

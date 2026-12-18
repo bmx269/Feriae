@@ -285,6 +285,13 @@ final class PayPalGateway extends AbstractGateway {
 		);
 	}
 
+	/**
+	 * The approval page ("payer-action" or "approve" link) for the mode in use.
+	 */
+	public function redirect_hosts(): array {
+		return array( 'live' === $this->setting( 'mode', 'sandbox' ) ? 'www.paypal.com' : 'www.sandbox.paypal.com' );
+	}
+
 	private function base(): string {
 		return 'live' === $this->setting( 'mode', 'sandbox' ) ? self::LIVE : self::SANDBOX;
 	}
