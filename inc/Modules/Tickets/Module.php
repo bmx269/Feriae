@@ -78,7 +78,10 @@ final class Module extends AbstractModule {
 		if ( is_admin() ) {
 			( new Admin() )->register();
 		}
-		add_action( 'feriae/uninstall', array( self::class, 'uninstall' ) );
+	}
+
+	public function cron_hooks(): array {
+		return array( self::CRON_HOOK, \Feriae\Attendance\WaitlistService::CRON_HOOK );
 	}
 
 	/**
@@ -97,9 +100,13 @@ final class Module extends AbstractModule {
 		( new Checkout() )->expire_due( 200 );
 	}
 
-	public static function uninstall(): void {
-		wp_clear_scheduled_hook( self::CRON_HOOK );
+	/**
+	 * Gateway credentials and ticket settings on events. Orders and attendees
+	 * are shared with RSVP and dropped with the attendance tables.
+	 */
+	public function remove_data(): void {
 		delete_option( AbstractGateway::OPTION );
+		delete_post_meta_by_key( self::META_KEY );
 	}
 
 	/**

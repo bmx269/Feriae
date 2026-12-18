@@ -25,7 +25,7 @@ feriae-online-events/
 
 The main file only registers the module. It loads the module class inside the `feriae/modules` callback, because `Feriae\Modules\AbstractModule` only exists while Feriae is active. The `Requires Plugins: feriae` header stops WordPress activating it without Feriae.
 
-The module's `boot()` adds six hooks, and runs only while a site owner has the module switched on:
+The module's `boot()` adds five hooks, and runs only while a site owner has the module switched on:
 
 | Hook | What the sample does with it |
 | --- | --- |
@@ -34,7 +34,8 @@ The module's `boot()` adds six hooks, and runs only while a site owner has the m
 | `feriae/event_details/rows` | Adds an **Online** row with a **Join the meeting** link to the event page. |
 | `feriae/calendar_entry/links` | Adds **Join online** to the popup's buttons and to the description calendar apps receive. |
 | `feriae/rsvp/email` | Adds the link to the confirmation email of people who RSVP "going". |
-| `feriae/uninstall` | Deletes the meta when the site owner deletes Feriae with its data. |
+
+Its `remove_data()` deletes the meta when the site owner deletes Feriae with its data.
 
 The link is hidden for dates that are over, cancelled, or postponed, using the occurrence's `has_ended()` and `is_called_off()`.
 

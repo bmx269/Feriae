@@ -56,7 +56,6 @@ final class WaitlistService {
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
 		}
-		add_action( 'feriae/uninstall', static fn() => wp_clear_scheduled_hook( self::CRON_HOOK ) );
 	}
 
 	/**

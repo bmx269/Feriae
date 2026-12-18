@@ -155,7 +155,7 @@ final class ExampleModuleTest extends TestCase {
 	public function test_uninstall_removes_the_links(): void {
 		$occurrence = $this->occurrence();
 		update_post_meta( $occurrence->event_id, Module::PRIVATE_KEY, true );
-		do_action( 'feriae/uninstall' );
+		$this->module->remove_data();
 		$this->assertSame( '', get_post_meta( $occurrence->event_id, Module::META_KEY, true ) );
 		$this->assertSame( '', get_post_meta( $occurrence->event_id, Module::PRIVATE_KEY, true ) );
 	}

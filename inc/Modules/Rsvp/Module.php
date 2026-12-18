@@ -68,7 +68,18 @@ final class Module extends AbstractModule {
 		if ( is_admin() ) {
 			( new Admin( $this->service ) )->register();
 		}
-		add_action( 'feriae/uninstall', array( Schema::class, 'uninstall' ) );
+	}
+
+	public function cron_hooks(): array {
+		return array( \Feriae\Attendance\WaitlistService::CRON_HOOK );
+	}
+
+	/**
+	 * RSVP settings on events. Responses live in the attendance tables, which
+	 * are shared with Tickets and dropped by the core uninstall.
+	 */
+	public function remove_data(): void {
+		delete_post_meta_by_key( Service::META_KEY );
 	}
 
 	/**

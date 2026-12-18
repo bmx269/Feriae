@@ -558,6 +558,7 @@ final class SecurityRegressionTest extends TestCase {
 		$event = $this->rsvp_event();
 		$this->rsvp( $event, 'someone@example.com' );
 		update_option( AbstractGateway::OPTION, array( 'stripe' => array( 'secret_key' => 'sk_test_DUMMY' ) ), false );
+		$this->settings( array( 'remove_data_on_uninstall' => true ) );
 
 		// The delete-plugin request: plugins_loaded has fired and nothing booted.
 		remove_all_actions( 'feriae/uninstall' );

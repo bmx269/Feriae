@@ -60,7 +60,15 @@ final class Module extends AbstractModule {
 		add_action( self::CRON_HOOK, array( self::class, 'extend_all' ) );
 		add_action( 'init', array( self::class, 'schedule_cron' ) );
 		( new Rest() )->register();
-		add_action( 'feriae/uninstall', array( self::class, 'unschedule_cron' ) );
+	}
+
+	public function cron_hooks(): array {
+		return array( self::CRON_HOOK );
+	}
+
+	public function remove_data(): void {
+		delete_post_meta_by_key( Recurrence::META_KEY );
+		delete_post_meta_by_key( Series::PARENT_KEY );
 	}
 
 	/**
@@ -265,10 +273,6 @@ final class Module extends AbstractModule {
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );
 		}
-	}
-
-	public static function unschedule_cron(): void {
-		wp_clear_scheduled_hook( self::CRON_HOOK );
 	}
 
 	/**

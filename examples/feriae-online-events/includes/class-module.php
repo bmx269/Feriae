@@ -64,6 +64,8 @@ final class Module extends AbstractModule {
 	 * install():  creates tables or default options. Runs the first time the
 	 *     module boots and whenever version() changes; keep it safe to re-run.
 	 * version():  bump it after changing what install() creates.
+	 * cron_hooks(): WP-Cron hooks the module schedules in boot(). Feriae
+	 *     clears them when the module is switched off or Feriae is deactivated.
 	 */
 
 	/**
@@ -84,9 +86,6 @@ final class Module extends AbstractModule {
 
 		// 4. Send it with the RSVP confirmation (the only place, if private).
 		add_filter( 'feriae/rsvp/email', array( $this, 'rsvp_email' ), 10, 4 );
-
-		// Remove the data when the site owner deletes Feriae with its data.
-		add_action( 'feriae/uninstall', array( self::class, 'uninstall' ) );
 	}
 
 	/**
@@ -243,10 +242,12 @@ final class Module extends AbstractModule {
 	}
 
 	/**
-	 * Runs from Feriae's uninstall when the site owner chose to delete all
-	 * event data. Also delete any tables or options install() created.
+	 * Runs when the site owner deletes Feriae with "Remove all data on
+	 * uninstall" on, whether or not this module is switched on. boot() has not
+	 * run then, so hooks added there can't do this. Also delete any tables or
+	 * options install() created.
 	 */
-	public static function uninstall(): void {
+	public function remove_data(): void {
 		delete_post_meta_by_key( self::META_KEY );
 		delete_post_meta_by_key( self::PRIVATE_KEY );
 	}

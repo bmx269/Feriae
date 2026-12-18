@@ -58,6 +58,24 @@ final class Module extends AbstractModule {
 		add_filter( 'feriae/series/sections', array( self::class, 'dates_section' ), 10, 2 );
 	}
 
+	/**
+	 * Series and every event's link to one.
+	 */
+	public function remove_data(): void {
+		$ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			)
+		);
+		foreach ( $ids as $id ) {
+			wp_delete_post( (int) $id, true );
+		}
+		delete_post_meta_by_key( self::META_KEY );
+	}
+
 	public static function register_type(): void {
 		register_post_type(
 			self::POST_TYPE,

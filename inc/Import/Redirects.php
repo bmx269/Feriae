@@ -17,6 +17,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Redirects {
 
+	public const META_KEY = '_feriae_source_path';
+
 	public function register(): void {
 		add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 9 );
 	}
@@ -37,7 +39,7 @@ final class Redirects {
 			array(
 				'post_type'        => 'any',
 				'post_status'      => 'publish',
-				'meta_key'         => '_feriae_source_path', // phpcs:ignore WordPress.DB.SlowDBQuery -- 404s only.
+				'meta_key'         => self::META_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery -- 404s only.
 				'meta_value'       => $path, // phpcs:ignore WordPress.DB.SlowDBQuery
 				'posts_per_page'   => 1,
 				'fields'           => 'ids',
