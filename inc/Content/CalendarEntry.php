@@ -73,14 +73,14 @@ final class CalendarEntry {
 			$status_text = '' !== $reason ? sprintf( __( '%1$s: %2$s', 'feriae' ), $label, $reason ) : $label;
 		}
 
-		$name     = $venue ? self::plain( get_the_title( $venue ) ) : '';
+		$name     = $venue ? PlainText::title( $venue ) : '';
 		$address  = $venue ? Event::venue_address( $venue ) : '';
 		$lat      = $venue ? get_post_meta( $venue->ID, '_feriae_lat', true ) : '';
 		$lng      = $venue ? get_post_meta( $venue->ID, '_feriae_lng', true ) : '';
 		$terms    = get_the_terms( $post, PostTypes::CATEGORY );
 
 		$entry = array(
-			'title'       => self::plain( get_the_title( $post ) ),
+			'title'       => PlainText::title( $post ),
 			'status'      => $status,
 			'status_text' => $status_text,
 			'start'       => $occurrence->start,
@@ -95,7 +95,7 @@ final class CalendarEntry {
 			'url'         => feriae_occurrence_url( $occurrence ),
 			'organizers'  => array_map(
 				static fn( \WP_Post $o ) => array(
-					'name'  => self::plain( get_the_title( $o ) ),
+					'name'  => PlainText::title( $o ),
 					'email' => (string) sanitize_email( (string) get_post_meta( $o->ID, '_feriae_email', true ) ),
 				),
 				$protected ? array() : $event->organizers()
@@ -167,7 +167,7 @@ final class CalendarEntry {
 		if ( self::FULL !== get_post_meta( $post->ID, self::META_KEY, true ) ) {
 			// The event's Description field; events without one fall back to the excerpt.
 			$field = trim( (string) get_post_meta( $post->ID, '_feriae_description', true ) );
-			return '' !== $field ? $field : self::plain( get_the_excerpt( $post ) );
+			return '' !== $field ? $field : PlainText::of( get_the_excerpt( $post ) );
 		}
 		// Blocks rendered, but not the_content filters: those add sharing bars, our own details panel, and the like.
 		$html = do_blocks( strip_shortcodes( $post->post_content ) );
@@ -187,7 +187,7 @@ final class CalendarEntry {
 		);
 		$html = preg_replace( '#<li[^>]*>#i', "\n• ", $html );
 		$html = preg_replace( '#<(br|/p|/h[1-6]|/blockquote|/div|/figure|/ul|/ol)[^>]*>#i', "\n", $html ); // Each <li> starts its own line.
-		$text = self::plain( $html );
+		$text = PlainText::of( $html );
 		$text = trim( preg_replace( "/[ \t]+\n/", "\n", preg_replace( "/\n{3,}/", "\n\n", $text ) ) );
 		if ( mb_strlen( $text ) > self::MAX_DESCRIPTION ) {
 			$text = rtrim( mb_substr( $text, 0, self::MAX_DESCRIPTION - 1 ) ) . '…';
@@ -212,9 +212,5 @@ final class CalendarEntry {
 	 */
 	public static function is_protected( \WP_Post $post ): bool {
 		return '' !== $post->post_password;
-	}
-
-	private static function plain( string $value ): string {
-		return trim( html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' ) );
 	}
 }

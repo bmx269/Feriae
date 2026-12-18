@@ -272,7 +272,7 @@ final class AppearanceTest extends TestCase {
 		$data       = CalendarView::popup_data( $occurrence );
 		$this->assertSame( 'Vancouver', $data['address'] );
 		$this->assertSame( '$10', $data['cost'] );
-		$this->assertStringContainsString( 'ical=1', $data['ics'] );
+		$this->assertStringContainsString( 'feriae_ical=1', $data['ics'] );
 		$this->assertArrayNotHasKey( 'when', $data, 'Hidden elements send nothing.' );
 		$this->assertArrayNotHasKey( 'venue', $data );
 

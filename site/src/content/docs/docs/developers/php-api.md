@@ -50,7 +50,7 @@ Queries the occurrences table. Returns `array{items: Occurrence[], total: int, p
 | `event_ids` | `[]` | Limit to these events |
 | `post_types` | `[]` | Defaults to every event-enabled post type |
 | `search` | `''` | Keyword search |
-| `include_protected` | `false` | Let search match password-protected events (trusted callers only) |
+| `include_protected` | `false` | Let `search`, `venue`, `venues`, and `free` match password-protected events (trusted callers only) |
 | `include_hidden` | `false` | Include events flagged "hide from listings" |
 | `order` | `'ASC'` | By start |
 | `per_page` | `10` | `-1` for no limit |
@@ -122,6 +122,25 @@ if ( $event ) {
 	$cost  = $event->cost();        // string
 	$tz    = $event->timezone();    // DateTimeZone
 	$next  = feriae()->occurrences()->requested( $event->id() ); // the date being viewed
+}
+```
+
+## Attendees
+
+### feriae_attendee_occurrence()
+
+```php
+function feriae_attendee_occurrence( Feriae\Attendance\Attendee $attendee ): ?Occurrence
+```
+
+The date an attendee (an RSVP or a ticket holder) is booked for. Each date of a repeating event has its own RSVP and ticket types, so this returns that date. For a series pass, or a booking whose date has left the schedule, it returns the event's next date, else its most recent one. It returns `null` when the event has no dates.
+
+Attendees reach add-ons through hooks such as `feriae/rsvp/email`, whose `$people` argument lists them, the respondent first. The [sample add-on](/Feriae/docs/developers/sample-plugin/) uses it to send a meeting link only while that date is still ahead:
+
+```php
+$date = feriae_attendee_occurrence( $people[0] );
+if ( $date && ! $date->has_ended() && ! $date->is_called_off() ) {
+	// Add the link to the email.
 }
 ```
 

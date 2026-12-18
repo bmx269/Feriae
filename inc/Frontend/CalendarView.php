@@ -10,6 +10,7 @@ namespace Feriae\Frontend;
 use DateTimeImmutable;
 use Feriae\Content\CalendarEntry;
 use Feriae\Content\EventStatus;
+use Feriae\Content\PlainText;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
 
@@ -943,7 +944,8 @@ final class CalendarView {
 		);
 
 		$image = $options['image'] ? get_the_post_thumbnail( $event->post, 'medium', array( 'class' => 'feriae-event-card__image', 'alt' => '' ) ) : '';
-		$venue = $options['venue'] ? $event->venue() : null;
+		// Rendered lists are cached and shared: a protected event keeps where it is behind the password.
+		$venue = $options['venue'] && ! CalendarEntry::is_protected( $event->post ) ? $event->venue() : null;
 
 		$html  = sprintf( '<article class="feriae-event-card%s%s" style="%s">', $image ? ' has-image' : '', $occurrence->is_called_off() ? ' is-called-off' : '', esc_attr( CategoryColors::style_for( $event->id() ) ) );
 		$html .= sprintf(
@@ -992,7 +994,7 @@ final class CalendarView {
 		$event = $occurrence->event();
 		$shown = array_flip( Appearance::popup_shown() );
 		$data  = array(
-			'title'   => html_entity_decode( get_the_title( $event->post ), ENT_QUOTES ),
+			'title'   => PlainText::title( $event->post ),
 			'url'     => feriae_occurrence_url( $occurrence ),
 			'src'     => rest_url( sprintf( 'feriae/v1/popup/%d/%d', $occurrence->event_id, $occurrence->sequence ) ),
 			'loading' => true,
@@ -1083,7 +1085,7 @@ final class CalendarView {
 					$data['website'] = $event->url();
 					break;
 				case 'ics':
-					$data['ics'] = $ical ? add_query_arg( 'ical', '1', feriae_occurrence_url( $occurrence ) ) : '';
+					$data['ics'] = $ical ? add_query_arg( \Feriae\Modules\ICal\Module::QUERY_VAR, '1', feriae_occurrence_url( $occurrence ) ) : '';
 					break;
 				case 'google':
 					$data['google'] = $ical ? \Feriae\Modules\ICal\Module::google_url( $occurrence, $event ) : '';

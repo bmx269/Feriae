@@ -65,7 +65,7 @@ final class ExampleModuleTest extends TestCase {
 
 	public function test_it_is_a_module_with_a_stable_id(): void {
 		$this->assertInstanceOf( ModuleContract::class, $this->module );
-		$this->assertSame( 'online-events', $this->module->id() );
+		$this->assertSame( 'feriae-online-events', $this->module->id() );
 		$this->assertNotSame( '', $this->module->label() );
 	}
 
@@ -76,6 +76,40 @@ final class ExampleModuleTest extends TestCase {
 			$this->assertSame( 'boolean', $fields[ Module::PRIVATE_KEY ]['type'] ?? null );
 		}
 		$this->assertArrayNotHasKey( Module::META_KEY, apply_filters( 'feriae/meta_fields', array(), 'feriae_venue' ) );
+	}
+
+	public function test_keys_and_id_carry_the_plugin_prefix(): void {
+		$this->assertStringStartsWith( '_feriae_online_events_', Module::META_KEY );
+		$this->assertStringStartsWith( '_feriae_online_events_', Module::PRIVATE_KEY );
+		$editor = (string) file_get_contents( dirname( __DIR__, 3 ) . '/examples/feriae-online-events/assets/editor.js' );
+		$this->assertStringContainsString( "'" . Module::META_KEY . "'", $editor, 'editor.js edits the same key.' );
+		$this->assertStringContainsString( "'" . Module::PRIVATE_KEY . "'", $editor );
+	}
+
+	public function test_the_link_is_only_in_rest_for_people_who_can_edit_the_event(): void {
+		$id = $this->occurrence()->event_id;
+		( new \Feriae\Content\Meta( feriae()->settings() ) )->register_meta(); // With the module's fields.
+		$get = static function ( string $context ) use ( $id ): array {
+			$request = new \WP_REST_Request( 'GET', rest_get_route_for_post( $id ) );
+			$request->set_param( 'context', $context );
+			return rest_do_request( $request )->get_data()['meta'] ?? array();
+		};
+
+		$this->assertArrayNotHasKey( Module::META_KEY, $get( 'view' ), 'Not for visitors, even when the link is public.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( self::URL, $get( 'edit' )[ Module::META_KEY ] ?? null, 'The editor still reads it.' );
+	}
+
+	public function test_uninstall_php_removes_the_links(): void {
+		$occurrence = $this->occurrence();
+		update_post_meta( $occurrence->event_id, Module::PRIVATE_KEY, true );
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'feriae-online-events/feriae-online-events.php' );
+		}
+		include dirname( __DIR__, 3 ) . '/examples/feriae-online-events/uninstall.php';
+		$this->assertSame( '', get_post_meta( $occurrence->event_id, Module::META_KEY, true ) );
+		$this->assertSame( '', get_post_meta( $occurrence->event_id, Module::PRIVATE_KEY, true ) );
 	}
 
 	public function test_only_a_full_link_is_saved(): void {

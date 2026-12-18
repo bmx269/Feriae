@@ -8,7 +8,6 @@
 namespace FeriaeOnlineEvents;
 
 use Feriae\Attendance\Attendee;
-use Feriae\Attendance\TicketTypes;
 use Feriae\Content\Event;
 use Feriae\Modules\AbstractModule;
 use Feriae\Occurrences\Occurrence;
@@ -33,10 +32,10 @@ defined( 'ABSPATH' ) || exit;
 final class Module extends AbstractModule {
 
 	/** Post meta holding the link. Prefix keys with your plugin's name. */
-	public const META_KEY = '_online_events_url';
+	public const META_KEY = '_feriae_online_events_url';
 
 	/** Post meta: true to send the link only to people who RSVP "going". */
-	public const PRIVATE_KEY = '_online_events_private';
+	public const PRIVATE_KEY = '_feriae_online_events_private';
 
 	/*
 	 * Identity. The id is stored in the site's settings when the module is
@@ -45,7 +44,7 @@ final class Module extends AbstractModule {
 	 */
 
 	public function id(): string {
-		return 'online-events';
+		return 'feriae-online-events';
 	}
 
 	public function label(): string {
@@ -93,6 +92,11 @@ final class Module extends AbstractModule {
 	 * arguments to register_post_meta(), shows the fields in the REST API, and
 	 * lets anyone who can edit the event change them.
 	 *
+	 * 'feriae_private' keeps the link out of REST responses for anyone who
+	 * can't edit the event. Visitors get a public link from the page, popup,
+	 * and feeds, which respect the private option; the REST API would hand
+	 * them every link, private ones included. The editor still reads it.
+	 *
 	 * @param array<string, array<string, mixed>> $fields    Meta key => register_post_meta() args.
 	 * @param string                              $post_type Post type.
 	 * @return array<string, array<string, mixed>>
@@ -102,6 +106,7 @@ final class Module extends AbstractModule {
 			$fields[ self::META_KEY ]     = array(
 				'type'              => 'string',
 				'sanitize_callback' => array( self::class, 'sanitize_url' ),
+				'feriae_private'    => true,
 			);
 			$fields[ self::PRIVATE_KEY ] = array(
 				'type'    => 'boolean',
@@ -217,9 +222,10 @@ final class Module extends AbstractModule {
 		}
 		$event = feriae_get_event( $event_id );
 		// The date this RSVP is for: each date of a repeating event has its own.
-		$rsvp  = ( new TicketTypes() )->get( $people[0]->ticket_type_id );
-		$date  = ( $rsvp ? TicketTypes::date_of( $rsvp ) : null ) ?? feriae()->occurrences()->for_event( $event_id );
-		$url   = ( $event && $date ) ? self::url_for( $event, $date, true ) : '';
+		// Like feriae_get_event(), it's Feriae's public PHP API (inc/functions.php):
+		// use those functions rather than Feriae's internal classes.
+		$date = feriae_attendee_occurrence( $people[0] );
+		$url  = ( $event && $date ) ? self::url_for( $event, $date, true ) : '';
 		if ( $url ) {
 			$email['message'] .= "\n\n" . __( 'Join online:', 'feriae-online-events' ) . "\n" . $url;
 		}
@@ -246,6 +252,8 @@ final class Module extends AbstractModule {
 	 * uninstall" on, whether or not this module is switched on. boot() has not
 	 * run then, so hooks added there can't do this. Also delete any tables or
 	 * options install() created.
+	 * Deleting this add-on on its own runs uninstall.php, which removes the
+	 * same keys: keep the two lists in step.
 	 */
 	public function remove_data(): void {
 		delete_post_meta_by_key( self::META_KEY );

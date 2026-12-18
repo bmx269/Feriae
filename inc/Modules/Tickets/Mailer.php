@@ -11,6 +11,7 @@ use Feriae\Attendance\Attendees;
 use Feriae\Attendance\Money;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\TicketTypes;
+use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
 final class Mailer {
 
 	public function confirmation( Order $order ): void {
-		$title = wp_strip_all_tags( get_the_title( $order->event_id ) );
+		$title = PlainText::title( $order->event_id );
 		$types = new TicketTypes();
 		$lines = array(
 			/* translators: %s: buyer name */
@@ -45,7 +46,7 @@ final class Mailer {
 		$venue = feriae_get_event( $order->event_id )?->venue();
 		if ( $venue ) {
 			/* translators: %s: venue */
-			$lines[] = sprintf( __( 'Where: %s', 'feriae' ), wp_strip_all_tags( get_the_title( $venue ) ) );
+			$lines[] = sprintf( __( 'Where: %s', 'feriae' ), PlainText::title( $venue ) );
 		}
 		$lines[] = '';
 

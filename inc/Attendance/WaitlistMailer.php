@@ -7,6 +7,7 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 
 defined( 'ABSPATH' ) || exit;
@@ -111,7 +112,7 @@ final class WaitlistMailer {
 	}
 
 	private function title( WaitlistEntry $entry ): string {
-		return wp_strip_all_tags( get_the_title( $entry->event_id ) );
+		return PlainText::title( $entry->event_id );
 	}
 
 	/**

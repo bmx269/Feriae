@@ -16,10 +16,13 @@ use Feriae\Occurrences\Repository;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * .ics downloads for single events (?ical=1) and an upcoming-events feed
- * (/events/?ical=1), plus "Add to calendar" links.
+ * .ics downloads for single events (?feriae_ical=1) and an upcoming-events
+ * feed (/events/?feriae_ical=1), plus "Add to calendar" links.
  */
 final class Module extends AbstractModule {
+
+	/** Query var that asks for an .ics file. */
+	public const QUERY_VAR = 'feriae_ical';
 
 	private const FEED_LIMIT = 100;
 
@@ -47,12 +50,24 @@ final class Module extends AbstractModule {
 	 * @return string[]
 	 */
 	public function query_vars( array $vars ): array {
-		$vars[] = 'ical';
+		$vars[] = self::QUERY_VAR;
 		return $vars;
 	}
 
+	/**
+	 * Whether this request asks for iCal. Besides Feriae's own query var, a
+	 * plain ?ical=1 is read straight from the URL (not registered as a public
+	 * query var) so subscriptions made with that address, including The
+	 * Events Calendar's feed address on sites that moved over, keep working.
+	 * It only counts on the event pages and calendars handled below.
+	 */
+	private static function requested(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only download.
+		return (bool) get_query_var( self::QUERY_VAR ) || '' !== sanitize_key( wp_unslash( $_GET['ical'] ?? '' ) );
+	}
+
 	public function maybe_serve(): void {
-		if ( ! get_query_var( 'ical' ) ) {
+		if ( ! self::requested() ) {
 			return;
 		}
 
@@ -105,7 +120,7 @@ final class Module extends AbstractModule {
 		);
 		$links[] = array(
 			'label' => __( 'Download .ics', 'feriae' ),
-			'url'   => add_query_arg( 'ical', '1', feriae_occurrence_url( $occurrence ) ),
+			'url'   => add_query_arg( self::QUERY_VAR, '1', feriae_occurrence_url( $occurrence ) ),
 		);
 		return $links;
 	}
@@ -117,7 +132,7 @@ final class Module extends AbstractModule {
 	public function calendar_links( array $links ): array {
 		$links[] = array(
 			'label' => __( 'Subscribe (iCal)', 'feriae' ),
-			'url'   => add_query_arg( 'ical', '1', feriae_calendar_url() ),
+			'url'   => add_query_arg( self::QUERY_VAR, '1', feriae_calendar_url() ),
 		);
 		return $links;
 	}

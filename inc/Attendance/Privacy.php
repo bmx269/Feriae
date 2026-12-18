@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Content\PlainText;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -72,7 +74,7 @@ final class Privacy {
 		$data = array();
 		$types = array();
 		foreach ( $rows as $row ) {
-			$title = html_entity_decode( (string) get_the_title( (int) $row->event_id ), ENT_QUOTES ) ?: sprintf( '#%d', (int) $row->event_id );
+			$title = PlainText::title( (int) $row->event_id ) ?: sprintf( '#%d', (int) $row->event_id );
 			if ( 'attendee' === $row->kind ) {
 				$attendee = Attendee::from_row( $row );
 				$type     = ( new TicketTypes() )->get( $attendee->ticket_type_id );

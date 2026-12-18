@@ -259,10 +259,10 @@ final class GatewaysTest extends TestCase {
 		$this->assertCount( 1, $tokens );
 	}
 
-	private function paypal_webhook( array $event, string $signature = 'transmission-sig-ok' ): \WP_REST_Response {
+	private function paypal_webhook( array $event, string $signature = 'transmission-sig-ok', ?int $time = null ): \WP_REST_Response {
 		$request = new \WP_REST_Request( 'POST', '/feriae/v1/gateways/paypal/webhook' );
 		$request->set_body( wp_json_encode( $event ) );
-		foreach ( array( 'paypal-auth-algo' => 'SHA256withRSA', 'paypal-cert-url' => 'https://api.paypal.com/cert', 'paypal-transmission-id' => 't1', 'paypal-transmission-sig' => $signature, 'paypal-transmission-time' => gmdate( 'c' ) ) as $k => $v ) {
+		foreach ( array( 'paypal-auth-algo' => 'SHA256withRSA', 'paypal-cert-url' => 'https://api.paypal.com/cert', 'paypal-transmission-id' => 't1', 'paypal-transmission-sig' => $signature, 'paypal-transmission-time' => gmdate( 'Y-m-d\TH:i:s\Z', $time ?? time() ) ) as $k => $v ) {
 			$request->set_header( $k, $v );
 		}
 		return Gateways::get( 'paypal' )->handle_webhook( $request );
@@ -376,6 +376,65 @@ final class GatewaysTest extends TestCase {
 		$this->assertSame( 200, $this->paypal_webhook( $capture )->get_status() );
 		$this->assertSame( Order::COMPLETED, $this->order( $result )->status );
 		$this->assertSame( 2, ( new TicketTypes() )->get( $this->type )->sold, 'Seats taken back.' );
+	}
+
+	public function test_paypal_webhook_replays_outside_the_time_window_are_refused(): void {
+		$this->paypal_routes();
+		$result                      = $this->place( 'paypal' );
+		$GLOBALS['feriae_test_uuid'] = $result->order->uuid;
+		$approved                    = array( 'event_type' => 'CHECKOUT.ORDER.APPROVED', 'resource' => array( 'id' => 'PP-1' ) );
+
+		$this->assertSame( 400, $this->paypal_webhook( $approved, 'transmission-sig-ok', time() - 600 )->get_status(), 'Sent ten minutes ago.' );
+		$this->assertSame( 400, $this->paypal_webhook( $approved, 'transmission-sig-ok', time() + 600 )->get_status(), 'Dated ten minutes ahead.' );
+		$this->assertSame( 0, $this->verify_calls(), 'Refused before asking PayPal.' );
+		$this->assertSame( Order::PENDING, $this->order( $result )->status );
+
+		$this->assertSame( 200, $this->paypal_webhook( $approved, 'transmission-sig-ok', time() - 60 )->get_status(), 'A minute of clock drift is fine.' );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status );
+		unset( $GLOBALS['feriae_test_uuid'] );
+	}
+
+	public function test_paypal_capture_webhook_in_another_currency_does_not_complete_the_order(): void {
+		$this->paypal_routes();
+		$result  = $this->place( 'paypal' );
+		$capture = array(
+			'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+			'resource'   => array(
+				'id'                 => 'CAP-1',
+				'custom_id'          => $result->order->uuid,
+				'amount'             => array( 'currency_code' => 'JPY', 'value' => '50.00' ),
+				'supplementary_data' => array( 'related_ids' => array( 'order_id' => 'PP-1' ) ),
+			),
+		);
+
+		$this->assertSame( 200, $this->paypal_webhook( $capture )->get_status() );
+		$this->assertSame( Order::PENDING, $this->order( $result )->status, '50 yen is not 50 dollars.' );
+
+		$capture['resource']['amount']['currency_code'] = 'USD';
+		$this->paypal_webhook( $capture );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status );
+	}
+
+	public function test_event_titles_reach_providers_and_emails_as_plain_text(): void {
+		wp_update_post( array( 'ID' => $this->event, 'post_title' => "Trent's <em>Gala</em> & Ball" ) );
+		$plain = "Trent\u{2019}s Gala & Ball"; // wptexturize() curls the apostrophe; the entity is decoded.
+
+		$this->stripe_session_routes();
+		$stripe = $this->place( 'stripe' );
+		parse_str( $this->last_request( '/v1/checkout/sessions' )['args']['body'], $body );
+		$this->assertStringStartsWith( $plain . ' — ', $body['line_items'][0]['price_data']['product_data']['name'] );
+
+		$this->paypal_routes();
+		$this->place( 'paypal' );
+		$body = json_decode( $this->last_request( '/v2/checkout/orders' )['args']['body'], true );
+		$this->assertSame( $plain, $body['purchase_units'][0]['description'] );
+
+		reset_phpmailer_instance();
+		( new Checkout() )->complete( $this->order( $stripe ), 'pi_1' );
+		$email = tests_retrieve_phpmailer_instance()->get_sent();
+		$this->assertStringContainsString( $plain, $email->subject );
+		$this->assertStringContainsString( $plain, $email->body );
+		$this->assertStringNotContainsString( '&#', $email->subject . $email->body );
 	}
 
 	public function test_paypal_refund_calls_the_captures_api(): void {
