@@ -209,5 +209,6 @@ final class Schema {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::ticket_types() ) );
 		// phpcs:enable
 		delete_option( self::VERSION_OPTION );
+		delete_transient( Orders::OVERSOLD_CACHE );
 	}
 }

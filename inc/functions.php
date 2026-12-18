@@ -8,6 +8,8 @@
  * @package Feriae
  */
 
+use Feriae\Attendance\Attendee;
+use Feriae\Attendance\TicketTypes;
 use Feriae\Content\Event;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Plugin;
@@ -108,6 +110,19 @@ function feriae_occurrence_url( Occurrence $occurrence ): string {
 		return trailingslashit( $url ) . $date . '/';
 	}
 	return add_query_arg( 'feriae_occurrence', $date, $url );
+}
+
+/**
+ * The date an attendee (an RSVP or a ticket holder) is booked for. Each date
+ * of a repeating event has its own RSVP and ticket types, so this is that
+ * date. For a series pass, or a booking whose date has left the schedule,
+ * it is the event's next date (else its most recent one); null when the
+ * event has no dates. Attendees come with the feriae/rsvp/email filter and
+ * other attendance hooks.
+ */
+function feriae_attendee_occurrence( Attendee $attendee ): ?Occurrence {
+	$type = ( new TicketTypes() )->get( $attendee->ticket_type_id );
+	return ( $type ? TicketTypes::date_of( $type ) : null ) ?? feriae()->occurrences()->for_event( $attendee->event_id );
 }
 
 function feriae_is_module_enabled( string $id ): bool {

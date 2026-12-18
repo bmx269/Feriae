@@ -9,6 +9,7 @@ namespace Feriae\Modules\Rsvp;
 
 use Feriae\Attendance\Attendees;
 use Feriae\Attendance\Fields;
+use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 
 defined( 'ABSPATH' ) || exit;
@@ -89,7 +90,7 @@ final class Admin {
 			if ( current_user_can( 'edit_post', $id ) ) {
 				$events[] = array(
 					'value' => $id,
-					'label' => html_entity_decode( get_the_title( $id ), ENT_QUOTES ),
+					'label' => PlainText::title( $id ),
 				);
 			}
 		}
@@ -159,7 +160,7 @@ final class Admin {
 						array(
 							self::safe_cell( $a->name ),
 							self::safe_cell( $a->email ),
-							self::safe_cell( html_entity_decode( get_the_title( $a->event_id ), ENT_QUOTES ) ),
+							self::safe_cell( PlainText::title( $a->event_id ) ),
 							$tickets->date_label( $a->ticket_type_id, $dates ),
 							$a->status,
 							$a->checked_in_utc ?? '',

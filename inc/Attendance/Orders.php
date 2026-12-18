@@ -12,6 +12,12 @@ defined( 'ABSPATH' ) || exit;
 final class Orders {
 
 	/**
+	 * Cached number of completed orders flagged oversold, shown in an admin
+	 * notice. Cleared whenever an order's meta or status changes.
+	 */
+	public const OVERSOLD_CACHE = 'feriae_oversold_count';
+
+	/**
 	 * @param array<string, mixed>                                     $data  Order columns.
 	 * @param array<int, array{ticket_type_id: int, quantity: int, unit_price_minor: int}> $items Line items.
 	 */
@@ -87,6 +93,7 @@ final class Orders {
 		}
 		$data['updated_utc'] = gmdate( 'Y-m-d H:i:s' );
 		$wpdb->update( Schema::orders(), $data, array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		delete_transient( self::OVERSOLD_CACHE );
 	}
 
 	/**
@@ -114,7 +121,26 @@ final class Orders {
 		}
 		$values = array_merge( $values, array( $id ), $from );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sets is fixed SQL and placeholders (column names go through %i), never values; the values are in $values, in order.
-		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (' . implode( ', ', array_fill( 0, count( $from ), '%s' ) ) . ')', $values ) );
+		$moved = 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (' . implode( ', ', array_fill( 0, count( $from ), '%s' ) ) . ')', $values ) );
+		if ( $moved ) {
+			delete_transient( self::OVERSOLD_CACHE );
+		}
+		return $moved;
+	}
+
+	/**
+	 * Completed orders flagged oversold (paid after their seats were resold).
+	 * Cached because the admin notice asks on every page it shows on, and the
+	 * flag lives in the JSON meta column, which no index covers.
+	 */
+	public function oversold_count(): int {
+		global $wpdb;
+		$count = get_transient( self::OVERSOLD_CACHE );
+		if ( false === $count ) {
+			$count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s AND meta LIKE %s', Schema::orders(), Order::COMPLETED, '%' . $wpdb->esc_like( '"oversold":true' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			set_transient( self::OVERSOLD_CACHE, $count, DAY_IN_SECONDS );
+		}
+		return (int) $count;
 	}
 
 	/**

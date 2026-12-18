@@ -200,6 +200,8 @@ final class Installer {
 		foreach ( $options as $option ) {
 			delete_option( $option );
 		}
+		// Per-site user option: update_user_option() prefixes the key with the blog prefix.
+		delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . Admin\AdminApp::NOTICE_DISMISSED, '', true );
 		// Cached calendars (CalendarView, sites without an object cache).
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_feriae\\_cal\\_%' OR option_name LIKE '\\_transient\\_timeout\\_feriae\\_cal\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 

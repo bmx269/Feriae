@@ -10,6 +10,7 @@ namespace Feriae\Modules\Tickets;
 use Feriae\Attendance\Guard;
 use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
+use Feriae\Content\PlainText;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -246,7 +247,7 @@ final class Rest {
 				$o->to_array(),
 				array(
 					// A kept order of a deleted event shows the title saved when it was deleted.
-					'event_title'   => get_post( $o->event_id ) ? html_entity_decode( get_the_title( $o->event_id ), ENT_QUOTES ) : (string) ( $o->meta['event_title'] ?? '' ),
+					'event_title'   => get_post( $o->event_id ) ? PlainText::title( $o->event_id ) : (string) ( $o->meta['event_title'] ?? '' ),
 					'gateway_label' => Gateways::get( $o->gateway )?->label() ?? ( 'free' === $o->gateway ? __( 'Free', 'feriae' ) : $o->gateway ),
 					'oversold'      => ! empty( $o->meta['oversold'] ),
 				)
