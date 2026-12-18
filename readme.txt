@@ -43,7 +43,7 @@ Open-source events for WordPress, built to replace The Events Calendar and its p
 
 = Performance =
 
-We measured Feriae against the plugins it replaces on two real sites, each before and after moving its events to Feriae, with medians of 15 requests and page caching off. Against The Events Calendar Pro, Feriae ran 26% fewer queries, used 23% less database time, and 30% less memory across six pages. On a home page with no events, The Events Calendar added 43 queries; Feriae added none. Full numbers and method: [Performance](https://bmx269.github.io/Feriae/performance/).
+Each event date is a row in its own table, so calendars find dates through an index instead of searching post meta. Blocks load their scripts and styles only on pages that use them, and modules you leave off don't load at all. Measurements and method: [Performance](https://bmx269.github.io/Feriae/performance/).
 
 = About the name =
 
