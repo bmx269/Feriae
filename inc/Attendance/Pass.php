@@ -126,8 +126,24 @@ final class Pass {
 		}
 		return '<!doctype html><html ' . get_language_attributes() . '><head><meta charset="' . esc_attr( get_bloginfo( 'charset' ) ) . '">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
-			. '<title>' . esc_html( $title ) . '</title><style>' . self::CSS . '</style></head>'
+			. '<title>' . esc_html( $title ) . '</title>' . self::styles() . '</head>'
 			. '<body><main class="feriae-pass">' . $body . '<p class="feriae-pass__site">' . esc_html( get_bloginfo( 'name' ) ) . '</p></main></body></html>';
+	}
+
+	/**
+	 * The page's style tag, through the styles API: the page is a whole
+	 * document of its own and doesn't run wp_head(), so it prints its one
+	 * handle itself. do_item() rather than wp_print_styles(), which prints
+	 * a handle once per request and would leave a second page bare.
+	 */
+	private static function styles(): string {
+		if ( ! wp_style_is( 'feriae-pass', 'registered' ) ) {
+			wp_register_style( 'feriae-pass', false, array(), \Feriae\VERSION );
+			wp_add_inline_style( 'feriae-pass', self::CSS );
+		}
+		ob_start();
+		wp_styles()->do_item( 'feriae-pass' );
+		return (string) ob_get_clean();
 	}
 
 	private static function body( Attendee $attendee ): string {

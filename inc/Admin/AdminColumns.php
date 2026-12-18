@@ -113,8 +113,11 @@ final class AdminColumns {
 		$screen = get_current_screen();
 		if ( $screen && PostTypes::CATEGORY === $screen->taxonomy && in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) ) {
 			wp_enqueue_style( 'wp-color-picker' );
-			wp_enqueue_script( 'wp-color-picker' );
-			wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$(".feriae-color-field").wpColorPicker();});' );
+			// A handle of our own (no file) for the one line that starts the
+			// picker, rather than adding it to the core handle.
+			wp_register_script( 'feriae-category-color', false, array( 'jquery', 'wp-color-picker' ), \Feriae\VERSION, true );
+			wp_add_inline_script( 'feriae-category-color', 'jQuery(function($){$(".feriae-color-field").wpColorPicker();});' );
+			wp_enqueue_script( 'feriae-category-color' );
 		}
 	}
 

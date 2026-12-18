@@ -41,7 +41,7 @@
 			"width": true
 		}
 	},
-	"editorScript": "file:./index.js",
+	"editorScript": [ "feriae-editor-data", "file:./index.js" ],
 	"style": "file:./style-index.css",
 	"render": "file:./render.php"
 }
