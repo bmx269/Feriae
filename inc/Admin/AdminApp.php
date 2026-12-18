@@ -27,6 +27,17 @@ final class AdminApp {
 
 	public const SETTINGS_SLUG   = 'feriae-settings';
 	public const SETUP_SLUG      = 'feriae-setup';
+
+	/**
+	 * Holds the id of the admin who just activated the plugin, briefly, so that
+	 * admin alone is sent to the wizard on their next screen.
+	 */
+	public const REDIRECT_TRANSIENT = 'feriae_activation_redirect';
+
+	/**
+	 * Permanent flag earlier versions used for the same purpose. Deleted on
+	 * upgrade: it could send whichever admin came along next to the wizard.
+	 */
 	public const REDIRECT_OPTION = 'feriae_setup_redirect';
 
 	/**
@@ -322,14 +333,20 @@ final class AdminApp {
 	}
 
 	/**
-	 * Sends the activating admin to the wizard once, unless this was a bulk activation.
+	 * Sends the activating admin to the wizard once, on their next normal admin
+	 * screen. Requests that cannot or should not redirect leave the flag for
+	 * that screen; it expires on its own if the admin never gets there.
 	 */
 	public function maybe_redirect(): void {
-		if ( ! get_option( self::REDIRECT_OPTION ) ) {
+		$user_id = (int) get_transient( self::REDIRECT_TRANSIENT );
+		if ( ! $user_id ) {
 			return;
 		}
-		delete_option( self::REDIRECT_OPTION );
-		if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) || isset( $_GET['activate-multi'] ) || $this->settings->is_setup_complete() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( wp_doing_ajax() || wp_doing_cron() || wp_is_serving_rest_request() || is_network_admin() || get_current_user_id() !== $user_id ) {
+			return;
+		}
+		delete_transient( self::REDIRECT_TRANSIENT );
+		if ( ! current_user_can( 'manage_options' ) || isset( $_GET['activate-multi'] ) || $this->settings->is_setup_complete() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 		wp_safe_redirect( self::setup_url() );

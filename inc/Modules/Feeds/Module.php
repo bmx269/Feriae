@@ -44,7 +44,6 @@ final class Module extends AbstractModule {
 		add_action( self::CRON_HOOK, array( self::class, 'run' ) );
 		add_action( 'rest_api_init', array( new Rest(), 'routes' ) );
 		add_action( 'wp_abilities_api_init', array( Rest::class, 'abilities' ) );
-		add_action( 'feriae/uninstall', array( self::class, 'uninstall' ) );
 		if ( is_admin() ) {
 			( new Admin() )->register();
 		}
@@ -77,8 +76,11 @@ final class Module extends AbstractModule {
 		}
 	}
 
-	public static function uninstall(): void {
-		wp_clear_scheduled_hook( self::CRON_HOOK );
+	public function cron_hooks(): array {
+		return array( self::CRON_HOOK );
+	}
+
+	public function remove_data(): void {
 		Feed::uninstall();
 		foreach ( array( ...Importer::META_KEYS, Importer::VENUE_KEY ) as $key ) {
 			delete_post_meta_by_key( $key );

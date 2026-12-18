@@ -119,4 +119,9 @@ Editor controls go into the event, venue, and organizer panels through SlotFill;
 
 ## Cleaning up
 
-When a site owner deletes Feriae with the "Remove all data on uninstall" setting on, `feriae/uninstall` fires. Hook it to drop your module's tables and options.
+Two optional `AbstractModule` methods keep a site clean:
+
+- `cron_hooks()` returns the WP-Cron hooks your module schedules. Feriae clears them when the module is switched off and when Feriae is deactivated or deleted, so schedule them in `boot()` whenever `wp_next_scheduled()` finds none.
+- `remove_data()` runs when a site owner deletes Feriae with the "Remove all data on uninstall" setting on, whether or not your module is switched on. Drop your tables, options, and meta there. Feriae is not booted during uninstall, so hooks added in `boot()` never run then; on multisite it runs once per site that chose to remove its data.
+
+The `feriae/uninstall` action also fires at that point, for code that isn't a module.

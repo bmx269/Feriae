@@ -86,6 +86,37 @@ final class Registry {
 		return $resolved;
 	}
 
+	/**
+	 * Cron hooks of the given modules, or of every module.
+	 *
+	 * @param string[]|null $ids Module ids; null for all.
+	 * @return string[]
+	 */
+	public function cron_hooks( ?array $ids = null ): array {
+		$hooks = array();
+		foreach ( $this->all() as $id => $module ) {
+			if ( $module instanceof AbstractModule && ( null === $ids || in_array( $id, $ids, true ) ) ) {
+				array_push( $hooks, ...$module->cron_hooks() );
+			}
+		}
+		return array_values( array_unique( $hooks ) );
+	}
+
+	/**
+	 * Clears the cron events of modules that are switched off, keeping any hook
+	 * an enabled module shares (RSVP and Tickets share the waitlist sweep).
+	 * Checked on every boot rather than when the setting is saved, so a module
+	 * turned off any way (settings screen, WP-CLI, a restored database) stops
+	 * running its jobs. wp_unschedule_hook() reads the autoloaded cron option
+	 * and writes only when it removes something, so this costs no queries.
+	 */
+	public function unschedule_disabled(): void {
+		$off = array_diff( $this->cron_hooks( array_diff( array_keys( $this->all() ), $this->booted ) ), $this->cron_hooks( $this->booted ) );
+		foreach ( $off as $hook ) {
+			wp_unschedule_hook( $hook );
+		}
+	}
+
 	public function boot(): void {
 		// Third-party modules may be registered by plugins that load after us.
 		add_action( 'plugins_loaded', array( $this, 'boot_enabled' ), 20 );
@@ -110,6 +141,8 @@ final class Registry {
 		if ( $changed ) {
 			update_option( self::VERSIONS_OPTION, $versions );
 		}
+
+		$this->unschedule_disabled();
 
 		/**
 		 * Fires after enabled modules have booted.

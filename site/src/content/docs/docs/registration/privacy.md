@@ -43,4 +43,4 @@ Feriae adds suggested text to WordPress's privacy policy guide, under **Settings
 
 ## Uninstalling
 
-Under **Events → Settings → Advanced**, **Delete all event data when the plugin is deleted** removes events, venues, organizers, categories, and settings when you delete the plugin. It's off by default.
+Under **Events → Settings → Advanced**, **Delete all event data when the plugin is deleted** removes events, venues, organizers, series, categories, attribute lists, attendees, orders, and settings when you delete the plugin. It's off by default. On a multisite network each site's own setting decides for that site.

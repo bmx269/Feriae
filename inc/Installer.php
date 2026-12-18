@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Installer {
 
-	public const DB_VERSION        = '3';
+	public const DB_VERSION        = '4';
 	public const DB_VERSION_OPTION = 'feriae_db_version';
 	public const FLUSH_OPTION      = 'feriae_flush_rewrite';
 	public const ERROR_OPTION      = 'feriae_schema_error';
@@ -48,14 +48,68 @@ final class Installer {
 		}
 	}
 
-	public static function activate(): void {
+	/**
+	 * @param bool $network_wide Whether the plugin is being network activated.
+	 */
+	public static function activate( bool $network_wide = false ): void {
 		self::install_schema();
 		self::request_flush();
-		update_option( Admin\AdminApp::REDIRECT_OPTION, 1 );
+		// Only an admin activating on one site in wp-admin gets the wizard. A
+		// network activation, WP-CLI, or code with no user has nobody to send.
+		$user_id = get_current_user_id();
+		if ( ! $network_wide && $user_id && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			set_transient( Admin\AdminApp::REDIRECT_TRANSIENT, $user_id, 5 * MINUTE_IN_SECONDS );
+		}
 	}
 
-	public static function deactivate(): void {
-		flush_rewrite_rules();
+	/**
+	 * Stops Feriae's cron jobs and drops its rewrite rules.
+	 *
+	 * Flushing here would rebuild the rules while Feriae's post types are still
+	 * registered in this request, keeping them. Deleting the stored rules makes
+	 * WordPress rebuild them without Feriae on the next request. Activation
+	 * flushes again, and modules schedule their jobs again when they boot.
+	 *
+	 * @param bool $network_wide Whether the plugin is being network deactivated.
+	 */
+	public static function deactivate( bool $network_wide = false ): void {
+		self::for_each_site(
+			$network_wide,
+			static function (): void {
+				self::unschedule_cron();
+				delete_option( 'rewrite_rules' );
+			}
+		);
+	}
+
+	/**
+	 * Clears every cron hook Feriae and its modules schedule.
+	 */
+	public static function unschedule_cron(): void {
+		foreach ( feriae()->modules()->cron_hooks() as $hook ) {
+			wp_unschedule_hook( $hook );
+		}
+	}
+
+	/**
+	 * Runs $callback on every site of the network when $all_sites is true on
+	 * multisite, otherwise on the current site only.
+	 */
+	private static function for_each_site( bool $all_sites, callable $callback ): void {
+		if ( ! $all_sites || ! is_multisite() ) {
+			$callback();
+			return;
+		}
+		foreach ( get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		) as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			$callback();
+			restore_current_blog();
+		}
 	}
 
 	public static function maybe_upgrade(): void {
@@ -65,6 +119,10 @@ final class Installer {
 			// v2 added denormalised status/post_type columns; existing rows need filling.
 			if ( $installed && version_compare( (string) $installed, '2', '<' ) ) {
 				add_action( 'wp_loaded', static fn() => Occurrences\Sync::instance()->rebuild_all() );
+			}
+			// v4 replaced the permanent redirect flag with a short-lived transient.
+			if ( $installed && version_compare( (string) $installed, '4', '<' ) ) {
+				delete_option( Admin\AdminApp::REDIRECT_OPTION );
 			}
 		}
 	}
@@ -145,11 +203,45 @@ final class Installer {
 	}
 
 	/**
-	 * Removes everything the plugin created. Called from uninstall.php only when
-	 * the site owner opted in.
+	 * Runs from uninstall.php. Every site loses Feriae's cron jobs; sites whose
+	 * owner turned on "Remove all data on uninstall" lose its data too, each
+	 * site deciding for itself on multisite.
 	 */
 	public static function uninstall(): void {
+		self::for_each_site(
+			true,
+			static function (): void {
+				self::unschedule_cron();
+				$settings = get_option( Settings::OPTION, array() );
+				if ( is_array( $settings ) && ! empty( $settings['remove_data_on_uninstall'] ) ) {
+					self::remove_data();
+				}
+			}
+		);
+	}
+
+	/**
+	 * Removes everything the plugin created on the current site.
+	 *
+	 * uninstall.php runs after plugins_loaded with the plugin inactive, so
+	 * Plugin::boot() never ran: no module booted and no post type, taxonomy, or
+	 * module listener is registered. Everything is removed directly, and each
+	 * module removes its own data through remove_data(), whether or not it is
+	 * switched on.
+	 */
+	public static function remove_data(): void {
 		global $wpdb;
+
+		// Post types and taxonomies must exist for wp_delete_post() and
+		// wp_delete_term() to clean up meta, terms, and relationships.
+		( new PostTypes( feriae()->settings() ) )->register_types();
+		Content\Attributes::register_taxonomies();
+
+		foreach ( feriae()->modules()->all() as $module ) {
+			if ( $module instanceof Modules\AbstractModule ) {
+				$module->remove_data();
+			}
+		}
 
 		foreach ( array( PostTypes::EVENT, PostTypes::VENUE, PostTypes::ORGANIZER ) as $post_type ) {
 			$ids = get_posts(
@@ -165,16 +257,19 @@ final class Installer {
 			}
 		}
 
-		$terms = get_terms(
-			array(
-				'taxonomy'   => PostTypes::CATEGORY,
-				'hide_empty' => false,
-				'fields'     => 'ids',
-			)
-		);
-		if ( is_array( $terms ) ) {
-			foreach ( $terms as $term_id ) {
-				wp_delete_term( $term_id, PostTypes::CATEGORY );
+		// Categories, and the site's attribute lists (Audiences, Format...).
+		foreach ( array( PostTypes::CATEGORY, ...array_keys( Content\Attributes::all() ) ) as $taxonomy ) {
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'fields'     => 'ids',
+				)
+			);
+			if ( is_array( $terms ) ) {
+				foreach ( $terms as $term_id ) {
+					wp_delete_term( $term_id, $taxonomy );
+				}
 			}
 		}
 
@@ -182,8 +277,13 @@ final class Installer {
 		foreach ( array_keys( Content\Meta::event_fields() ) as $key ) {
 			delete_post_meta_by_key( $key );
 		}
+		delete_post_meta_by_key( Import\Redirects::META_KEY );
 
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::occurrences_table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// Attendees, orders, waitlist, and ticket types, shared by RSVP and Tickets.
+		Attendance\Schema::uninstall();
+		delete_option( Attendance\FieldSets::OPTION );
 
 		$options = array(
 			Settings::OPTION,
@@ -202,24 +302,21 @@ final class Installer {
 		}
 		// Per-site user option: update_user_option() prefixes the key with the blog prefix.
 		delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . Admin\AdminApp::NOTICE_DISMISSED, '', true );
-		// Cached calendars (CalendarView, sites without an object cache).
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_feriae\\_cal\\_%' OR option_name LIKE '\\_transient\\_timeout\\_feriae\\_cal\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
-		// Bundled module data, removed directly: uninstall.php runs after
-		// plugins_loaded with the plugin inactive, so Plugin::boot() never ran and
-		// no module listener is attached. Removed whether or not a module was on.
-		Attendance\Schema::uninstall(); // Attendees, orders, waitlist, ticket types.
-		Modules\Tickets\Module::uninstall(); // Gateway credentials.
-		Modules\Feeds\Module::uninstall();
-		Modules\Recurrence\Module::unschedule_cron();
-		wp_clear_scheduled_hook( Attendance\WaitlistService::CRON_HOOK );
-		delete_option( Attendance\FieldSets::OPTION );
-		foreach ( array( '_feriae_rsvp', '_feriae_tickets' ) as $key ) {
-			delete_post_meta_by_key( $key ); // Also set on posts of existing types.
-		}
+		// Every Feriae transient (cached calendars, rate limits, previews), for
+		// sites without an object cache, where they are stored as options.
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s',
+				$wpdb->options,
+				$wpdb->esc_like( '_transient_feriae_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_feriae_' ) . '%'
+			)
+		);
 
 		/**
-		 * Lets extensions remove their own tables and options.
+		 * Lets extensions remove their own tables and options. Modules can
+		 * implement AbstractModule::remove_data() instead.
 		 */
 		do_action( 'feriae/uninstall' );
 	}
