@@ -127,4 +127,13 @@ final class TemplateTest extends TestCase {
 		$this->assertStringContainsString( 'Choir night', $html, 'Category slugs limit the calendar.' );
 		$this->assertStringNotContainsString( 'Book sale', $html );
 	}
+
+	public function test_events_archive_title_comes_from_the_post_type_label(): void {
+		$content = (string) file_get_contents( \Feriae\PLUGIN_DIR . '/templates/archive-feriae_event.html' );
+		$this->assertDoesNotMatchRegularExpression( '#<h[1-6][^>]*>[^<]+</h[1-6]>#', $content, 'No fixed, untranslatable heading text.' );
+		$this->assertSame( 1, preg_match( '#<!-- wp:query-title \{[^}]*"type":"archive"[^}]*\} /-->#', $content, $title ) );
+
+		$this->go_to( get_post_type_archive_link( PostTypes::EVENT ) );
+		$this->assertSame( get_post_type_object( PostTypes::EVENT )->labels->name, wp_strip_all_tags( do_blocks( $title[0] ) ) );
+	}
 }
