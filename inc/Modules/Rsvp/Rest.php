@@ -9,8 +9,10 @@ namespace Feriae\Modules\Rsvp;
 
 use Feriae\Attendance\Attendee;
 use Feriae\Attendance\Attendees;
+use Feriae\Attendance\Fields;
 use Feriae\Attendance\TicketTypes;
 use Feriae\Content\PlainText;
+use Feriae\Rest\Args;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -42,6 +44,10 @@ final class Rest {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'summary' ),
+					// Public: what the RSVP form shows anyone, whether it's open, seats
+					// left and (if the event shows it) the going count. Read-only, no
+					// attendee details, and only for an event a visitor can open
+					// (published, not password-protected).
 					'permission_callback' => '__return_true',
 					'args'                => array( 'sequence' => self::sequence_arg() ),
 				),
@@ -51,21 +57,24 @@ final class Rest {
 					// Public form; protected by honeypot, signed timestamp, and rate limit.
 					'permission_callback' => '__return_true',
 					'args'                => array(
-						'name'     => array( 'type' => 'string' ),
-						'email'    => array( 'type' => 'string' ),
-						'status'   => array(
+						'name'      => Args::text(),
+						'email'     => Args::email(),
+						'status'    => array(
 							'type' => 'string',
 							'enum' => array( 'going', 'not_going', 'waitlist' ),
 						),
-						'quantity' => array(
+						'quantity'  => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'sequence' => self::sequence_arg(),
-						'token'    => array( 'type' => 'string' ),
-						'website'  => array( 'type' => 'string' ),
-						'ts'       => array( 'type' => 'string' ),
-						'cancel'   => array( 'type' => 'boolean' ),
+						'sequence'  => self::sequence_arg(),
+						'attendees' => Args::structured(
+							array( 'description' => __( 'Each person going, in order: name, email, and fields (answers by field key). Person 1 is the respondent.', 'feriae' ) ) + Fields::people_schema()
+						),
+						'token'     => Args::text(),
+						'website'   => Args::text(),
+						'ts'        => Args::text(),
+						'cancel'    => array( 'type' => 'boolean' ),
 					),
 				),
 			)

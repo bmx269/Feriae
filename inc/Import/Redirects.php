@@ -27,7 +27,8 @@ final class Redirects {
 		if ( ! is_404() ) {
 			return;
 		}
-		$path = trim( (string) wp_parse_url( (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared, not output.
+		// esc_url_raw() keeps the percent-encoded octets a non-Latin path is made of.
+		$path = trim( (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), PHP_URL_PATH ), '/' );
 		$home = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
 		if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
 			$path = substr( $path, strlen( $home ) + 1 );

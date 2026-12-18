@@ -9,6 +9,7 @@ namespace Feriae\Attendance;
 
 use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
+use Feriae\Rest\Args;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -56,14 +57,16 @@ final class WaitlistController {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'join' ),
-				'permission_callback' => '__return_true', // Honeypot, signed timestamp, and rate limit.
+				'permission_callback' => '__return_true', // Public form: honeypot, signed timestamp, per-IP rate limit, published events only.
 				'args'                => array(
 					'ticket_type_id' => array( 'type' => 'integer', 'required' => true ),
-					'name'           => array( 'type' => 'string' ),
-					'email'          => array( 'type' => 'string' ),
+					'name'           => Args::text(),
+					'email'          => Args::email(),
 					'quantity'       => array( 'type' => 'integer', 'minimum' => 1 ),
-					'website'        => array( 'type' => 'string' ),
-					'ts'             => array( 'type' => 'string' ),
+					'website'        => Args::text(),
+					'ts'             => Args::text(),
+					// RSVP waitlists keep each person's answers now (WaitlistService::join()).
+					'attendees'      => Args::structured( Fields::people_schema() ),
 				),
 			)
 		);
@@ -73,8 +76,8 @@ final class WaitlistController {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'leave' ),
-				'permission_callback' => '__return_true', // The token is the authorisation.
-				'args'                => array( 'token' => array( 'type' => 'string', 'required' => true ) ),
+				'permission_callback' => '__return_true', // Public: the private token from the joiner's email is the authorisation.
+				'args'                => array( 'token' => Args::text( array( 'required' => true ) ) ),
 			)
 		);
 		register_rest_route(
@@ -135,7 +138,19 @@ final class WaitlistController {
 	}
 
 	public function join( WP_REST_Request $request ): WP_REST_Response {
-		$result = $this->do_join( (int) $request['id'], $request->get_params() );
+		// Only the declared fields: nothing else posted reaches the service.
+		$result = $this->do_join(
+			(int) $request['id'],
+			array(
+				'ticket_type_id' => (int) $request['ticket_type_id'],
+				'name'           => (string) $request['name'],
+				'email'          => (string) $request['email'],
+				'quantity'       => (int) ( $request['quantity'] ?? 1 ),
+				'website'        => (string) $request['website'],
+				'ts'             => (string) $request['ts'],
+				'attendees'      => (array) ( $request['attendees'] ?? array() ),
+			)
+		);
 		$codes  = array( 'invalid' => 422, 'stale' => 422, 'disabled' => 404, 'closed' => 403, 'available' => 409, 'rate_limited' => 429 );
 		$data   = $result->to_array();
 		if ( 'stale' === $result->code ) {

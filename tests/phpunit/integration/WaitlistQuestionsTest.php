@@ -218,4 +218,31 @@ final class WaitlistQuestionsTest extends TestCase {
 		$this->assertSame( '604 555 0100', $entry->people[0]['fields']['phone-number'] );
 		$this->assertSame( array(), Privacy::export( 'gus@example.com' )['data'] );
 	}
+
+	public function test_rest_join_keeps_each_persons_answers(): void {
+		$this->fill();
+		$type    = ( new TicketTypes() )->find( $this->event, Rsvp::TYPE_KEY );
+		$request = new \WP_REST_Request( 'POST', "/feriae/v1/events/{$this->event}/waitlist" );
+		$request->set_body_params(
+			array(
+				'ticket_type_id' => $type->id,
+				'name'           => 'Lead',
+				'email'          => 'lead@example.com',
+				'quantity'       => 2,
+				'ts'             => Guard::sign_timestamp( time() - 10 ),
+				'attendees'      => array(
+					array( 'fields' => array( 'age-range' => '18 or over' ) ),
+					array(
+						'name'   => 'Gus Guest',
+						'fields' => array( 'age-range' => 'Under 18' ),
+					),
+				),
+			)
+		);
+
+		$response = rest_do_request( $request );
+
+		$this->assertSame( 200, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 1, ( new Waitlist() )->query( array( 'event_id' => $this->event ) )['total'], 'Joined with both people answered.' );
+	}
 }

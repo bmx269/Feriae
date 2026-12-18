@@ -320,26 +320,29 @@ final class Filters {
 		foreach ( $items as $item ) {
 			$key   = $item['key'];
 			$param = self::param( $key );
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is checked against the filter's options below.
-			$raw = wp_unslash( $_GET[ $param ] ?? null );
-			if ( null === $raw || '' === $raw || array() === $raw ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public, read-only filters.
+			if ( ! isset( $_GET[ $param ] ) ) {
 				continue;
 			}
 			if ( 'search' === $key ) {
-				$search = mb_substr( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ), 0, 100 );
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$search = mb_substr( sanitize_text_field( wp_unslash( $_GET[ $param ] ) ), 0, 100 );
 				if ( '' !== $search ) {
 					$out[ $key ] = $search;
 				}
 				continue;
 			}
 			if ( 'toggle' === $item['display'] && ! str_starts_with( $key, 'acf:' ) ) {
-				if ( ! is_array( $raw ) && '1' === (string) $raw ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( '1' === sanitize_key( wp_unslash( $_GET[ $param ] ) ) ) {
 					$out[ $key ] = true;
 				}
 				continue;
 			}
-			$values  = is_array( $raw ) ? $raw : explode( ',', (string) $raw );
-			$values  = array_map( static fn( $v ) => is_scalar( $v ) ? (string) $v : '', $values );
+			$values = self::values( $key );
+			if ( ! $values ) {
+				continue;
+			}
 			$options = self::options( $key, $allowed );
 			// Term slugs are stored percent-encoded; compare the same way.
 			$picked = array_values(
@@ -365,6 +368,29 @@ final class Filters {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * A list filter's values from the URL, cleaned as they're read. They come
+	 * as a list (`?x[]=a&x[]=b`) or comma-separated (`?x=a,b`), so each value
+	 * is cleaned on its own after the split: term slugs as slugs, which keeps
+	 * the percent-encoded octets a non-Latin slug is stored as (where
+	 * sanitize_text_field() would strip them), ids, days and date shortcuts
+	 * as keys, and ACF choices as plain text. Anything that isn't a string
+	 * (a nested list) is dropped.
+	 *
+	 * @return string[]
+	 */
+	private static function values( string $key ): array {
+		$clean = match ( true ) {
+			'category' === $key, str_starts_with( $key, 'tax:' ) => 'sanitize_title',
+			str_starts_with( $key, 'acf:' ) => 'sanitize_text_field',
+			default => 'sanitize_key',
+		};
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned value by value with $clean, below.
+		$raw    = wp_unslash( $_GET[ self::param( $key ) ] ?? '' );
+		$values = is_array( $raw ) ? array_filter( $raw, 'is_string' ) : explode( ',', is_string( $raw ) ? $raw : '' );
+		return array_values( array_filter( array_map( $clean, $values ), static fn( string $v ) => '' !== $v ) );
 	}
 
 	/**

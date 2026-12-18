@@ -361,7 +361,7 @@ final class Module extends AbstractModule {
 				'name'    => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
 				'email'   => sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
 				'sequence' => absint( $_POST['sequence'] ?? 0 ),
-				'tickets' => array_map( 'absint', (array) wp_unslash( $_POST['tickets'] ?? array() ) ),
+				'tickets' => array_map( 'absint', array_filter( (array) wp_unslash( $_POST['tickets'] ?? array() ), 'is_scalar' ) ),
 				'attendees' => map_deep( wp_unslash( (array) ( $_POST['attendees'] ?? array() ) ), 'sanitize_textarea_field' ),
 				'gateway' => sanitize_key( wp_unslash( $_POST['gateway'] ?? '' ) ),
 				'waitlist_token' => sanitize_text_field( wp_unslash( $_POST['waitlist_token'] ?? '' ) ),
