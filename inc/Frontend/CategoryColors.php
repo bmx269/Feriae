@@ -130,9 +130,54 @@ final class CategoryColors {
 	 */
 	private const LIGHT = 8.0;
 
+	/**
+	 * Category colours are hex. The default event colour can also be a theme
+	 * palette reference ("var:preset|color|slug"), which the hex maths can't
+	 * read, so it gets its own rules.
+	 */
 	private static function style( string $color ): string {
-		$fill = self::fill( $color );
+		if ( str_starts_with( $color, 'var:preset|color|' ) ) {
+			return self::palette_style( $color );
+		}
+		$hex = sanitize_hex_color( $color );
+		if ( ! $hex ) {
+			return '';
+		}
+		$fill = self::fill( $hex );
 		return sprintf( '--feriae-event-bg:%s;--feriae-event-fg:%s;', $fill, self::contrast( $fill ) );
+	}
+
+	/**
+	 * A palette colour stays a reference, so the fill follows the theme when
+	 * its palette changes, and isn't darkened. The text is black or white,
+	 * whichever contrasts more with the palette's current value. When that
+	 * value isn't a hex colour, the stylesheet's own text colour applies.
+	 */
+	private static function palette_style( string $color ): string {
+		$style = '--feriae-event-bg:' . Appearance::color_css( $color ) . ';';
+		$hex   = self::palette_hex( substr( $color, strlen( 'var:preset|color|' ) ) );
+		if ( $hex ) {
+			$luminance = self::luminance( self::rgb( $hex ) );
+			$style    .= '--feriae-event-fg:' . ( self::ratio( $luminance, 0.0 ) >= self::ratio( 1.0, $luminance ) ? '#000000' : '#ffffff' ) . ';';
+		}
+		return $style;
+	}
+
+	/**
+	 * The hex value behind a palette slug, from the origin whose
+	 * --wp--preset--color--{slug} wins in the page's CSS: the user's custom
+	 * palette, then the theme's, then core's.
+	 */
+	private static function palette_hex( string $slug ): string {
+		$palette = (array) wp_get_global_settings( array( 'color', 'palette' ) );
+		foreach ( array( 'custom', 'theme', 'default' ) as $origin ) {
+			foreach ( (array) ( $palette[ $origin ] ?? array() ) as $entry ) {
+				if ( $slug === ( $entry['slug'] ?? '' ) ) {
+					return (string) sanitize_hex_color( (string) ( $entry['color'] ?? '' ) );
+				}
+			}
+		}
+		return '';
 	}
 
 	/**

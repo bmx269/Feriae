@@ -219,6 +219,38 @@ final class AppearanceTest extends TestCase {
 		$this->assertStringContainsString( '--feriae-event-bg:#045191', \Feriae\Frontend\CategoryColors::style_for( $event ) );
 	}
 
+	public function test_a_palette_default_event_color_stays_a_palette_reference(): void {
+		$event = $this->event( array( '_feriae_start' => '2030-05-12 10:00:00' ) );
+
+		// Core's default palette: black is #000000, white is #ffffff.
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|black' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--black);--feriae-event-fg:#ffffff;', \Feriae\Frontend\CategoryColors::style_for( $event ) );
+
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|white' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--white);--feriae-event-fg:#000000;', \Feriae\Frontend\CategoryColors::style_for( $event ) );
+
+		update_option( Settings::OPTION, array( 'appearance' => array( 'event' => 'var:preset|color|not-in-the-palette' ) ) );
+		$this->assertSame( '--feriae-event-bg:var(--wp--preset--color--not-in-the-palette);', \Feriae\Frontend\CategoryColors::style_for( $event ), 'Nothing to measure: the stylesheet picks the text colour.' );
+	}
+
+	public function test_calendar_per_page_is_bounded(): void {
+		update_option( Settings::OPTION, array( 'register_event_type' => true, 'per_page' => 2 ) );
+		add_filter( 'feriae/calendar/cache', '__return_false' );
+		$day = current_datetime()->modify( '+3 days' )->format( 'Y-m-d' );
+		foreach ( array( 'Alpha', 'Beta', 'Gamma' ) as $i => $title ) {
+			$this->rows( $this->event( array( '_feriae_start' => "{$day} 1{$i}:00:00" ), array( 'post_title' => "{$title} night" ) ) );
+		}
+		$html = do_blocks( '<!-- wp:feriae/calendar {"views":["list"],"perPage":-1} /-->' );
+		remove_filter( 'feriae/calendar/cache', '__return_false' );
+		$this->assertSame( 2, substr_count( $html, ' night<' ), 'A list page of -1 shows the site setting\'s two.' );
+
+		$this->assertSame( 2, CalendarView::per_page( -1 ), '-1 is not "every event".' );
+		$this->assertSame( 2, CalendarView::per_page( 0 ) );
+		$this->assertSame( 2, CalendarView::per_page( 'many' ) );
+		$this->assertSame( 7, CalendarView::per_page( 7 ) );
+		$this->assertSame( 100, CalendarView::per_page( 5000 ) );
+	}
+
 	public function test_popup_options_keep_order_and_fill_in_new_elements(): void {
 		$popup = Appearance::sanitize_popup(
 			array(

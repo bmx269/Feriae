@@ -281,7 +281,7 @@ final class Templates {
 			'categories'  => $categories,
 			'showLegend'  => 'no' !== $atts['legend'],
 			'showFilters' => 'no' !== $atts['filters'],
-			'perPage'     => absint( $atts['per_page'] ),
+			'perPage'     => min( CalendarView::MAX_PER_PAGE, max( 0, (int) $atts['per_page'] ) ),
 		);
 		return do_blocks( '<!-- wp:feriae/calendar ' . wp_json_encode( $attributes ) . ' /-->' );
 	}
