@@ -60,4 +60,47 @@ final class ClassicEditorTest extends TestCase {
 		$this->assertNotSame( 'Forged', get_post_meta( $event, '_feriae_description', true ), 'Bad nonce: nothing saved.' );
 		unset( $_POST['feriae_classic_event'], $_POST[ Editor::CLASSIC_FIELD ] );
 	}
+
+	public function test_classic_box_keeps_only_registered_meta_and_sanitizes_each_value(): void {
+		$organizer = self::factory()->post->create( array( 'post_type' => 'feriae_organizer' ) );
+		$clean     = Editor::sanitize_classic(
+			Settings::EVENT_TYPE,
+			wp_json_encode(
+				array(
+					'_feriae_organizer_ids' => array( (string) $organizer, 'nine', -3, $organizer ),
+					'_feriae_featured'      => 'yes',
+					'_feriae_cost'          => '<b>$10</b>',
+					'_feriae_url'           => null,
+					'_wp_page_template'     => 'evil.php',
+					'_edit_lock'            => '1',
+				)
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'_feriae_organizer_ids' => array( $organizer ),
+				'_feriae_featured'      => true,
+				'_feriae_cost'          => '$10',
+				'_feriae_url'           => null,
+			),
+			$clean,
+			'Unregistered keys dropped, values sanitized, null kept to delete.'
+		);
+		$this->assertSame( array(), Editor::sanitize_classic( Settings::EVENT_TYPE, 'not json' ) );
+	}
+
+	public function test_every_meta_field_feriae_registers_has_a_sanitize_callback(): void {
+		$types = array_merge( feriae_event_post_types(), array( 'feriae_venue', 'feriae_organizer' ) );
+		foreach ( $types as $type ) {
+			foreach ( get_registered_meta_keys( 'post', $type ) as $key => $args ) {
+				if ( str_starts_with( $key, '_feriae_' ) ) {
+					$this->assertIsCallable( $args['sanitize_callback'] ?? null, "{$type} {$key} has no sanitize callback." );
+				}
+			}
+		}
+		foreach ( get_registered_meta_keys( 'term', 'feriae_event_category' ) as $key => $args ) {
+			$this->assertIsCallable( $args['sanitize_callback'] ?? null, "Category {$key} has no sanitize callback." );
+		}
+	}
 }

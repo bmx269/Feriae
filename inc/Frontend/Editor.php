@@ -184,15 +184,46 @@ final class Editor {
 		) {
 			return;
 		}
-		$changes = json_decode( (string) wp_unslash( $_POST[ self::CLASSIC_FIELD ] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON; each value is validated and sanitized by its registered schema below.
+		$changes = self::sanitize_classic( $post->post_type, (string) wp_unslash( $_POST[ self::CLASSIC_FIELD ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, sanitized key by key in sanitize_classic().
 		// phpcs:enable
-		if ( ! is_array( $changes ) || ! $changes ) {
+		if ( ! $changes ) {
 			return;
 		}
+		// The REST meta handler validates each value against its schema again and saves it.
 		$result = ( new \WP_REST_Post_Meta_Fields( $post->post_type ) )->update_value( $changes, $post_id );
 		if ( is_wp_error( $result ) ) {
 			set_transient( 'feriae_classic_error_' . get_current_user_id(), $result->get_error_message(), MINUTE_IN_SECONDS );
 		}
+	}
+
+	/**
+	 * The box's JSON, reduced to the meta registered for this post type with
+	 * REST access, each value run through its registered sanitize callback.
+	 * Unknown keys are dropped. A null value stays null: it deletes the meta.
+	 *
+	 * @return array<string, mixed> REST meta name => sanitized value.
+	 */
+	public static function sanitize_classic( string $post_type, string $json ): array {
+		$changes = json_decode( $json, true );
+		if ( ! is_array( $changes ) ) {
+			return array();
+		}
+
+		$fields = array();
+		foreach ( get_registered_meta_keys( 'post', $post_type ) + get_registered_meta_keys( 'post' ) as $key => $args ) {
+			if ( ! empty( $args['show_in_rest'] ) ) {
+				$fields[ (string) ( $args['show_in_rest']['name'] ?? $key ) ] = (string) $key;
+			}
+		}
+
+		$clean = array();
+		foreach ( $changes as $name => $value ) {
+			$key = $fields[ (string) $name ] ?? null;
+			if ( null !== $key ) {
+				$clean[ (string) $name ] = null === $value ? null : sanitize_meta( $key, $value, 'post', $post_type );
+			}
+		}
+		return $clean;
 	}
 
 	public function classic_notice(): void {
