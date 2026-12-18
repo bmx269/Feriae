@@ -5,6 +5,7 @@
 	"description": "Open-source WordPress events calendar.",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
+		"prebuild": "node -e \"require('fs').rmSync('build', { recursive: true, force: true })\"",
 		"build": "wp-scripts build --experimental-modules --webpack-copy-php --blocks-manifest",
 		"start": "wp-scripts start --experimental-modules --webpack-copy-php --blocks-manifest",
 		"format": "wp-scripts format",
