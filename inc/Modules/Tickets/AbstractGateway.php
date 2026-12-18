@@ -9,6 +9,8 @@ namespace Feriae\Modules\Tickets;
 
 use Feriae\Attendance\Order;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Settings live in the feriae_gateways option (not autoloaded, never in
  * REST settings). Any setting can instead come from a constant such as

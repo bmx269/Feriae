@@ -9,6 +9,8 @@ namespace Feriae\Frontend;
 
 use Feriae\Content\PostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Per-category background colour (term meta), with a text colour picked for
  * contrast so labels stay readable whatever colour an editor chooses.

@@ -10,6 +10,8 @@ namespace Feriae\Content;
 use Feriae\Frontend\Formatter;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The fields of an iCalendar VEVENT (RFC 5545) for one occurrence, built in
  * one place so the iCal feed, "Download .ics", Google Calendar links, and the

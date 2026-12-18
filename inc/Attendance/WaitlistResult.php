@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Codes: waitlisted, left (success); invalid, stale (form timestamp too old),
  * disabled, closed, available, rate_limited.

@@ -11,6 +11,8 @@ use Feriae\Content\PostTypes;
 use Feriae\Frontend\CategoryColors;
 use Feriae\Frontend\Formatter;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Adds an "Event date" column to every event-enabled post type, and a colour
  * field to event categories.

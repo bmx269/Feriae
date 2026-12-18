@@ -11,6 +11,8 @@ use Feriae\Attendance\Attendees;
 use Feriae\Attendance\Fields;
 use Feriae\Content\PostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Events → Attendees: a DataViews list (rendered by the admin app) backed by
  * the attendees REST route, plus a CSV export.

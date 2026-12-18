@@ -10,6 +10,8 @@ namespace Feriae\Attendance;
 use Feriae\Content\EventStatus;
 use Feriae\Frontend\Formatter;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Each attendee (RSVP guest or ticket holder) has a pass at a private link:
  * the event, date, ticket, their check-in code, and a QR code that opens

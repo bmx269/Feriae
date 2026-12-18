@@ -16,6 +16,8 @@ use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\Checkout;
 use Feriae\Modules\Tickets\PaymentResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The buyer approves on paypal.com and returns; the site then captures the
  * payment and checks the captured amount. A verified webhook also captures

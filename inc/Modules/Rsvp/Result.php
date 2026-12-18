@@ -7,6 +7,8 @@
 
 namespace Feriae\Modules\Rsvp;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Outcome of respond()/cancel(). `code` is machine-readable: going, not_going,
  * cancelled (success) or invalid, stale (form timestamp too old), closed,

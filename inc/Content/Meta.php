@@ -7,6 +7,8 @@
 
 namespace Feriae\Content;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers event, venue, and organizer meta so it is typed, sanitised, and
  * editable over REST (which the editor sidebar uses).

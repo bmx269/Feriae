@@ -12,6 +12,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * POST /feriae/v1/events/{id}/waitlist  Join a ticket type's waitlist (public).
  * POST /feriae/v1/waitlist/leave        Leave, with the private token (public).

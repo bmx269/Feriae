@@ -15,6 +15,8 @@ use Feriae\Attendance\TicketTypes;
 use Feriae\Content\Event;
 use Feriae\Content\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Turns event RSVP settings into a ticket type, and handles responses.
  *

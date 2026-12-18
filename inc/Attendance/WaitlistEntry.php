@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 final class WaitlistEntry {
 
 	public const WAITING = 'waiting';  // In the queue.

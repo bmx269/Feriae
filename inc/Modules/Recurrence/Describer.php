@@ -9,6 +9,8 @@ namespace Feriae\Modules\Recurrence;
 
 use DateTimeImmutable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Turns a rule into a sentence such as "Every 2 weeks on Monday and Wednesday,
  * until March 1, 2027". Used on event pages, in the editor preview, and in REST.

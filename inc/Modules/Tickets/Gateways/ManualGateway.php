@@ -11,6 +11,8 @@ use Feriae\Attendance\Order;
 use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\PaymentResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Confirms tickets immediately and records them as unpaid; an organiser
  * marks the order paid later (cash at the door, invoice, e-transfer).

@@ -9,6 +9,8 @@ namespace Feriae\Attendance;
 
 use Feriae\Frontend\Formatter;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Joined (with place in line), manage link, promoted (RSVP), and offer
  * (tickets, with a deadline). Plain text; filter feriae/waitlist/email.

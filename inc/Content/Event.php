@@ -11,6 +11,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Read-only view of an event post and its meta.
  */

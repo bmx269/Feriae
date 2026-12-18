@@ -12,6 +12,8 @@ use Feriae\Content\PostTypes;
 use const Feriae\PLUGIN_DIR;
 use const Feriae\PLUGIN_FILE;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Loads the event, venue, and organizer panels: in the block editor's
  * sidebar, or, when Settings → Event content → "Edit events with" is the

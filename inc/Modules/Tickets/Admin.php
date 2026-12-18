@@ -9,6 +9,8 @@ namespace Feriae\Modules\Tickets;
 
 use Feriae\Content\PostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Events → Orders, rendered by the attendance admin entry (DataViews).
  */

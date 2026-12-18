@@ -15,6 +15,8 @@ use Feriae\Modules\AbstractModule;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Series group related events (a film season, a weekly class) under one page
  * that lists their dates, and can sell series passes when Tickets is on.

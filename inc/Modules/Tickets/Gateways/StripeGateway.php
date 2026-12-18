@@ -14,6 +14,8 @@ use Feriae\Modules\Tickets\AbstractGateway;
 use Feriae\Modules\Tickets\Checkout;
 use Feriae\Modules\Tickets\PaymentResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Hosted Stripe Checkout: the buyer pays on stripe.com, so card data never
  * touches the site. Confirmed on return (by retrieving the session) and by

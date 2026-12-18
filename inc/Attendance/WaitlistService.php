@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Joins, leaves, and fills from the queue whenever seats are released.
  *

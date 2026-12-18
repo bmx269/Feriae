@@ -7,6 +7,8 @@
 
 namespace Feriae\Modules;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Sensible defaults for optional Module methods.
  */

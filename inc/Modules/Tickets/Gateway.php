@@ -9,6 +9,8 @@ namespace Feriae\Modules\Tickets;
 
 use Feriae\Attendance\Order;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A way to pay for tickets. Register with the feriae/tickets/gateways
  * filter; extend AbstractGateway for settings storage and defaults.

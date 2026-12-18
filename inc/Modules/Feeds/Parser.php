@@ -13,6 +13,8 @@ use DateTimeZone;
 use Feriae\Modules\Recurrence\Rule;
 use InvalidArgumentException;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads the VEVENTs of an iCalendar document (Google Calendar, Outlook,
  * Apple Calendar, Meetup, another Feriae or TEC site).

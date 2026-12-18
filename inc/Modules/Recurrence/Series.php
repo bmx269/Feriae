@@ -13,6 +13,8 @@ use Feriae\Modules\Feeds\Importer;
 use Feriae\Occurrences\Occurrence;
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The three editing scopes, as calendar apps offer them:
  *

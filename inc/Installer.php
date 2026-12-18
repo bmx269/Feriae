@@ -9,6 +9,8 @@ namespace Feriae;
 
 use Feriae\Content\PostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Creates and upgrades custom tables, and handles activation side effects.
  *

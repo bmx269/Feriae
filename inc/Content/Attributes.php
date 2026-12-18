@@ -7,6 +7,8 @@
 
 namespace Feriae\Content;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Lists a site adds to describe events beyond categories, such as Audiences
  * (Kids, Teens, Adults) or Format (In person, Online). Each is a taxonomy on

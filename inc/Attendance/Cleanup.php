@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * When an event (or a series selling passes) is deleted permanently, its
  * attendees, ticket types, waitlist entries, and the orders that never took

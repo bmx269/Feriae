@@ -9,6 +9,8 @@ namespace Feriae\Modules\Feeds;
 
 use Feriae\Modules\AbstractModule;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Imports events from iCal feeds (Google Calendar, Outlook, Apple Calendar,
  * Meetup, other event sites) on a schedule, and from .ics files once.

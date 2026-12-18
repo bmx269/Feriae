@@ -7,6 +7,8 @@
 
 namespace Feriae;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads and sanitises the feriae_settings option.
  */

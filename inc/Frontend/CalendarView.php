@@ -13,6 +13,8 @@ use Feriae\Content\EventStatus;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Occurrences\Repository;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Server-renders the calendar block's month and list views.
  *

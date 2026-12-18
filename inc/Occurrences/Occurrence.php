@@ -13,6 +13,8 @@ use Feriae\Content\Event;
 use Feriae\Content\EventStatus;
 use Feriae\Content\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * One dated instance of an event (a row in feriae_occurrences).
  */

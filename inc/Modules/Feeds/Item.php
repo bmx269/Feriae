@@ -9,6 +9,8 @@ namespace Feriae\Modules\Feeds;
 
 use DateTimeImmutable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A VEVENT, normalised: times in the event's own timezone, text unescaped,
  * all-day end dates inclusive (iCal's DTEND is the day after).

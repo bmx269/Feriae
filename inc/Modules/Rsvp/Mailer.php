@@ -12,6 +12,8 @@ use Feriae\Attendance\TicketTypes;
 use Feriae\Frontend\Formatter;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Plain-text emails: confirmation (with a private change/cancel link) and a
  * "manage your RSVP" link when someone responds again with the same email.

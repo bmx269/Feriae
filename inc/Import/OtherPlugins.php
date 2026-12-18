@@ -7,6 +7,8 @@
 
 namespace Feriae\Import;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Finds events left by other events plugins (see SIGNATURES). Feriae doesn't
  * convert them itself: an importer plugin registers its screen with the

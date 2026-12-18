@@ -11,6 +11,8 @@ use Feriae\Content\CalendarEntry;
 use Feriae\Content\Event;
 use Feriae\Occurrences\Occurrence;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Serialises occurrences as an iCalendar document. Times are written in UTC
  * ("Z") so no VTIMEZONE blocks are needed; all-day events use DATE values.

@@ -7,6 +7,8 @@
 
 namespace Feriae\Attendance;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Creates feriae_ticket_types and feriae_attendees. An RSVP is a free ticket type, so
  * attendee lists, emails, exports, and check-in are written once for both.

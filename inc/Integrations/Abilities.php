@@ -14,6 +14,8 @@ use Feriae\Occurrences\Repository;
 use Feriae\Rest\OccurrencesController;
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers event abilities so AI assistants, automation tools, and other
  * plugins get a typed, permission-checked interface (also exposed at
