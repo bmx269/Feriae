@@ -1401,8 +1401,8 @@ final class CalendarView {
 			foreach ( self::params() as $key ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				if ( isset( $_GET[ $key ] ) ) {
-					$value        = wp_unslash( $_GET[ $key ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-					$keep[ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( $value );
+					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					$keep[ $key ] = is_array( $_GET[ $key ] ) ? array_map( 'sanitize_text_field', wp_unslash( $_GET[ $key ] ) ) : sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 				}
 			}
 		}

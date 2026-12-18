@@ -286,7 +286,9 @@ final class CheckIn {
 
 	public function render(): void {
 		// A scanned pass opens this page with its code: look it up, don't check in.
-		$code = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( $_GET['code'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to letters and digits.
+		// A list (`?code[]=x`) comes out of sanitize_text_field() empty, not as "Array".
+		$code = sanitize_text_field( wp_unslash( $_GET['code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a lookup, nothing changes.
+		$code = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', $code ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which list to open.
 		$event    = absint( $_GET['event'] ?? 0 );
 		$sequence = isset( $_GET['sequence'] ) ? absint( $_GET['sequence'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
