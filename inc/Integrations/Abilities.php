@@ -161,7 +161,8 @@ final class Abilities {
 				'execute_callback'    => array( $this, 'create_event' ),
 				'permission_callback' => static function ( $input ): bool {
 					$type   = get_post_type_object( (string) ( $input['post_type'] ?? feriae_event_post_types()[0] ?? '' ) );
-					return $type && current_user_can( $type->cap->edit_posts );
+					// create_posts, as core's posts endpoint checks; it is edit_posts unless the type maps it.
+					return $type && current_user_can( $type->cap->create_posts );
 				},
 				'meta'                => array(
 					'show_in_rest' => true,
