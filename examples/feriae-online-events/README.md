@@ -21,7 +21,7 @@ It uses the same module system as Feriae's own RSVP, tickets, and recurring even
 | `includes/class-module.php` | The module: its id, label, and description, and the hooks it adds in `boot()`. |
 | `assets/editor.js` | A field in Feriae's Event panel, in the block editor and the classic editor, with no build step. |
 
-The module adds six hooks. Each is one way to extend Feriae:
+The module adds five hooks. Each is one way to extend Feriae:
 
 | Hook | Used for |
 | --- | --- |
@@ -30,7 +30,6 @@ The module adds six hooks. Each is one way to extend Feriae:
 | `feriae/event_details/rows` (filter) | Adds an "Online" row to the details on the event page. |
 | `feriae/calendar_entry/links` (filter) | Adds a "Join online" button to the popup and a line to the description calendar apps receive. |
 | `feriae/rsvp/email` (filter) | Adds the link to the confirmation email of people going. |
-| `feriae/uninstall` (action) | Deletes the meta when the site owner deletes Feriae with its data. |
 
 ## How a module runs
 
@@ -38,6 +37,7 @@ The module adds six hooks. Each is one way to extend Feriae:
 - `boot()` runs on every request while the module is on, and never while it's off, so hooks inside it need no "is this enabled?" checks.
 - `requires()` lists other module ids this one needs; switching it on boots them too.
 - `install()` runs the first time the module boots and again whenever `version()` changes. Use it to create tables or default options.
+- `remove_data()` runs when the site owner deletes Feriae with its data, whether or not the module is on, and without `boot()`. The sample deletes its meta there.
 
 ## Make it yours
 
