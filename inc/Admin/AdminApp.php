@@ -156,7 +156,7 @@ final class AdminApp {
 
 		// Without the Events post type there is no Events menu to hang off, so add one.
 		if ( ! $this->settings->registers_event_type() ) {
-			add_menu_page( __( 'Events', 'feriae' ), __( 'Events', 'feriae' ), 'edit_posts', $parent, array( $this, 'render_overview' ), 'dashicons-calendar-alt', 6 );
+			add_menu_page( __( 'Events', 'feriae' ), __( 'Events', 'feriae' ), 'edit_posts', $parent, array( $this, 'render_overview' ), 'dashicons-calendar-alt', PostTypes::MENU_POSITION );
 			add_submenu_page( $parent, __( 'Events', 'feriae' ), __( 'Overview', 'feriae' ), 'edit_posts', $parent, array( $this, 'render_overview' ) );
 			add_submenu_page( $parent, __( 'Event Categories', 'feriae' ), __( 'Event Categories', 'feriae' ), 'manage_categories', 'edit-tags.php?taxonomy=' . PostTypes::CATEGORY );
 		}
