@@ -98,7 +98,7 @@ Yes, block and classic themes. Blocks follow your theme's colours and fonts. Blo
 
 = What happens to my events if I delete the plugin? =
 
-Nothing, unless you first turn on **Delete all event data when the plugin is deleted** under **Events → Settings**. With it on, events, venues, organizers, categories, and settings are removed. On existing post types only the event fields go; the posts stay.
+Nothing, unless you first turn on **Delete all event data when the plugin is deleted** under **Events → Settings**. With it on, events, venues, organizers, series, categories, attendees, orders, and settings are removed. On existing post types only the event fields go; the posts stay.
 
 == Screenshots ==
 
