@@ -943,7 +943,8 @@ final class CalendarView {
 		);
 
 		$image = $options['image'] ? get_the_post_thumbnail( $event->post, 'medium', array( 'class' => 'feriae-event-card__image', 'alt' => '' ) ) : '';
-		$venue = $options['venue'] ? $event->venue() : null;
+		// Rendered lists are cached and shared: a protected event keeps where it is behind the password.
+		$venue = $options['venue'] && ! CalendarEntry::is_protected( $event->post ) ? $event->venue() : null;
 
 		$html  = sprintf( '<article class="feriae-event-card%s%s" style="%s">', $image ? ' has-image' : '', $occurrence->is_called_off() ? ' is-called-off' : '', esc_attr( CategoryColors::style_for( $event->id() ) ) );
 		$html .= sprintf(
