@@ -151,11 +151,13 @@ final class AdminColumns {
 	}
 
 	public function save_color( int $term_id ): void {
-		if (
-			! isset( $_POST['feriae_category_color_nonce'] )
-			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['feriae_category_color_nonce'] ) ), 'feriae_category_color' )
-			|| ! current_user_can( 'edit_term', $term_id )
-		) {
+		if ( ! isset( $_POST['feriae_category_color_nonce'] ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['feriae_category_color_nonce'] ) ), 'feriae_category_color' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_term', $term_id ) ) {
 			return;
 		}
 		$color = sanitize_hex_color( wp_unslash( $_POST['feriae_color'] ?? '' ) );

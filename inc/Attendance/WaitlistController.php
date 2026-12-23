@@ -167,7 +167,15 @@ final class WaitlistController {
 	}
 
 	public function handle_join(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- public form; see do_join().
+		// Public form, so no capability check: anyone may join. The nonce
+		// checks the post came from the form; do_join() stops bots.
+		$nonce = isset( $_POST[ Guard::NONCE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ Guard::NONCE_FIELD ] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'feriae_waitlist' ) ) {
+			// Usually a page cached longer than the nonce lives: back to the
+			// form (never cached with an outcome) to submit again.
+			wp_safe_redirect( add_query_arg( 'feriae_waitlist_result', 'stale', self::page( absint( $_POST['event_id'] ?? 0 ), absint( $_POST['ticket_type_id'] ?? 0 ) ) ) . '#tickets', 303 );
+			exit;
+		}
 		$event_id = absint( $_POST['event_id'] ?? 0 );
 		$type_id  = absint( $_POST['ticket_type_id'] ?? 0 );
 		$result   = $this->do_join(
@@ -181,7 +189,6 @@ final class WaitlistController {
 				'ts'             => sanitize_text_field( wp_unslash( $_POST['ts'] ?? '' ) ),
 			)
 		);
-		// phpcs:enable
 		wp_safe_redirect( add_query_arg( 'feriae_waitlist_result', $result->code, self::page( $event_id, $type_id ) ) . '#tickets', 303 );
 		exit;
 	}
@@ -195,14 +202,23 @@ final class WaitlistController {
 	}
 
 	public function handle_leave(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- the private token authorises this.
+		// The private token authorises this; the nonce checks the post came
+		// from the form.
+		$nonce    = isset( $_POST[ Guard::NONCE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ Guard::NONCE_FIELD ] ) ) : '';
+		$verified = (bool) wp_verify_nonce( $nonce, 'feriae_waitlist_leave' );
 		$token    = sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) );
 		$event_id = absint( $_POST['event_id'] ?? 0 );
 		$anchor   = sanitize_key( wp_unslash( $_POST['anchor'] ?? 'tickets' ) );
-		// phpcs:enable
-		$entry  = ( new Waitlist() )->by_token( $token );
+		$entry    = ( new Waitlist() )->by_token( $token );
+		$page     = self::page( $event_id, $entry ? $entry->ticket_type_id : 0 );
+		if ( ! $verified ) {
+			// A tab left open longer than the nonce lives: back to the private
+			// link (never cached) to try again.
+			wp_safe_redirect( add_query_arg( array( 'feriae_waitlist' => rawurlencode( $token ), 'feriae_waitlist_result' => 'stale' ), $page ) . '#' . $anchor, 303 );
+			exit;
+		}
 		$result = ( new WaitlistService() )->leave( $token );
-		wp_safe_redirect( add_query_arg( 'feriae_waitlist_result', $result->ok ? 'left' : 'invalid', self::page( $event_id, $entry ? $entry->ticket_type_id : 0 ) ) . '#' . $anchor, 303 );
+		wp_safe_redirect( add_query_arg( 'feriae_waitlist_result', $result->ok ? 'left' : 'invalid', $page ) . '#' . $anchor, 303 );
 		exit;
 	}
 
@@ -350,7 +366,7 @@ final class WaitlistController {
 		$html = '<div class="feriae-waitlist__entry" role="status" tabindex="-1"><p>' . esc_html( $status ) . '</p>';
 		if ( in_array( $entry->status, array( WaitlistEntry::WAITING, WaitlistEntry::OFFERED ), true ) ) {
 			$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-wp-on--submit="actions.leaveWaitlist">';
-			$html .= '<input type="hidden" name="action" value="feriae_waitlist_leave"><input type="hidden" name="token" value="' . esc_attr( $token ) . '">';
+			$html .= '<input type="hidden" name="action" value="feriae_waitlist_leave">' . Guard::nonce_field( 'feriae_waitlist_leave' ) . '<input type="hidden" name="token" value="' . esc_attr( $token ) . '">';
 			$html .= '<input type="hidden" name="event_id" value="' . esc_attr( (string) $entry->event_id ) . '"><input type="hidden" name="anchor" value="' . esc_attr( $anchor ) . '">';
 			$html .= '<button type="submit" class="feriae-waitlist__leave">' . esc_html( WaitlistEntry::OFFERED === $entry->status ? __( 'No thanks, release these tickets', 'feriae' ) : __( 'Leave the waitlist', 'feriae' ) ) . '</button></form>';
 		}

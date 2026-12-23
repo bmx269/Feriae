@@ -124,7 +124,7 @@ final class Form {
 			'going'    => $pick_going,
 		);
 		$html      .= '<form class="feriae-rsvp__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-wp-on--submit="actions.submit" data-wp-bind--hidden="context.done" data-wp-context="' . esc_attr( (string) wp_json_encode( $form_state ) ) . '">';
-		$html .= '<input type="hidden" name="action" value="feriae_rsvp">';
+		$html .= '<input type="hidden" name="action" value="feriae_rsvp">' . \Feriae\Attendance\Guard::nonce_field( 'feriae_rsvp' );
 		$html .= '<input type="hidden" name="event_id" value="' . esc_attr( (string) $event_id ) . '">';
 		$html .= '<input type="hidden" name="sequence" value="' . esc_attr( (string) $type->sequence ) . '">';
 		$html .= '<input type="hidden" name="ts" value="' . esc_attr( Service::sign_timestamp() ) . '">';
@@ -186,7 +186,7 @@ final class Form {
 		);
 		$html       = '<form class="feriae-rsvp__form feriae-waitlist" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-wp-on--submit="actions.submit" data-wp-bind--hidden="context.done" data-wp-context="' . esc_attr( (string) wp_json_encode( $form_state ) ) . '">';
 		$html .= '<p class="feriae-waitlist__intro">' . esc_html__( 'Join the waitlist and we’ll confirm you automatically if a spot opens up.', 'feriae' ) . '</p>';
-		$html .= '<input type="hidden" name="action" value="feriae_rsvp"><input type="hidden" name="event_id" value="' . esc_attr( (string) $event_id ) . '"><input type="hidden" name="sequence" value="' . esc_attr( (string) $type->sequence ) . '">';
+		$html .= '<input type="hidden" name="action" value="feriae_rsvp">' . \Feriae\Attendance\Guard::nonce_field( 'feriae_rsvp' ) . '<input type="hidden" name="event_id" value="' . esc_attr( (string) $event_id ) . '"><input type="hidden" name="sequence" value="' . esc_attr( (string) $type->sequence ) . '">';
 		$html .= '<input type="hidden" name="status" value="waitlist"><input type="hidden" name="ts" value="' . esc_attr( Service::sign_timestamp() ) . '">';
 		$html .= '<div class="feriae-rsvp__hp" aria-hidden="true"><label>' . esc_html__( 'Website', 'feriae' ) . ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>';
 		$html .= '<div class="feriae-rsvp__fields">';

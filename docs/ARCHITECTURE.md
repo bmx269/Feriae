@@ -152,7 +152,8 @@ Patterns used throughout:
 - One `feriae_attendees` row per person (guests included) for per-person check-in; a response is a group sharing `group_uuid`.
 - Seats: `UPDATE … SET sold = sold + n WHERE … sold + n <= capacity`; no row changed means full. Changing a response reserves or releases the difference.
 - Privacy: a second response with an already-used email never changes the first. The owner is emailed a fresh private link (token stored as an HMAC hash) to change or cancel.
-- Cache-safe public form: no nonce. Spam defences are a honeypot, a signed timestamp (submissions under 2 seconds are rejected), and a per-IP rate limit (hashed IPs).
+- Cache-safe public form. The no-JS `admin-post.php` post carries a nonce (`feriae_nonce`, action `feriae_rsvp`); when a cached page's nonce has expired the handler redirects back with the `stale` outcome, and outcome pages are never cached, so the form there has a fresh one. Spam defences are a honeypot, a signed timestamp (submissions under 2 seconds are rejected), and a per-IP rate limit (hashed IPs). The same applies to the checkout (`feriae_checkout`) and waitlist (`feriae_waitlist`, `feriae_waitlist_leave`) forms.
+- The public `GET …/rsvp` summary returns `going`, `remaining`, and `capacity` only when the event shows its count; otherwise all three are `null`.
 - Entry points: REST `POST /feriae/v1/events/{id}/rsvp` (status codes 409 full, 403 closed, 422 invalid, 429 rate-limited), the no-JS `admin-post.php` form, and `Service::respond()` for add-ons.
 - Admin: Events → Attendees (DataViews, server-paged) with check-in, cancel, and streamed CSV export protected against spreadsheet formula injection.
 - Hooks: `feriae/rsvp/responded`, `feriae/rsvp/cancelled`, `feriae/rsvp/email`, `feriae/attendees/capability`, `feriae/client_ip`.

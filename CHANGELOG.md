@@ -42,6 +42,9 @@ Security release. It hardens bookings, payments, and calendar import, with 67 ne
 - Imported feed descriptions can't run shortcodes or add blocks. Feed syncs re-check that the feed's owner may still add events, and limit how many venues one sync creates.
 - Event dates must fall between 1900 and 2200. Saved question sets have size limits. The Abilities API checks venue IDs.
 - Calendar search terms are encoded properly in links.
+- The RSVP, ticket, and waitlist forms check a nonce when they post without JavaScript. When a cached page's nonce has expired, the visitor is sent back to a fresh copy of the form to submit again.
+- With "Show how many are going" off, the public RSVP summary also hides seats left and capacity.
+- Attendee, order, and waitlist lists across all events also need the right to edit published and private events.
 
 ## 0.1.0
 

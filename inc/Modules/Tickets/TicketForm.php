@@ -87,7 +87,7 @@ final class TicketForm {
 
 		$gateways = Gateways::available( $currency );
 		$html    .= '<form class="feriae-tickets__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-wp-on--submit="actions.submit" data-wp-on--change="actions.recalculate">';
-		$html    .= '<input type="hidden" name="action" value="feriae_checkout"><input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
+		$html    .= '<input type="hidden" name="action" value="feriae_checkout">' . Guard::nonce_field( 'feriae_checkout' ) . '<input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
 		$html    .= '<input type="hidden" name="sequence" value="' . esc_attr( (string) $first->sequence ) . '">';
 		$html    .= '<input type="hidden" name="ts" value="' . esc_attr( Guard::sign_timestamp() ) . '">';
 		$html    .= '<div class="feriae-tickets__hp" aria-hidden="true"><label>' . esc_html__( 'Website', 'feriae' ) . ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>';
@@ -184,7 +184,7 @@ final class TicketForm {
 		$html .= '<h4 id="' . esc_attr( $id ) . '-title">' . esc_html__( 'Join the waitlist', 'feriae' ) . '</h4>';
 		/* translators: %d: hours */
 		$html .= '<p class="feriae-waitlist__intro">' . esc_html( sprintf( _n( 'If tickets open up, we’ll hold them for you and email you a link. You’ll have %d hour to buy them.', 'If tickets open up, we’ll hold them for you and email you a link. You’ll have %d hours to buy them.', \Feriae\Attendance\WaitlistService::offer_hours(), 'feriae' ), \Feriae\Attendance\WaitlistService::offer_hours() ) ) . '</p>';
-		$html .= '<input type="hidden" name="action" value="feriae_waitlist"><input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
+		$html .= '<input type="hidden" name="action" value="feriae_waitlist">' . Guard::nonce_field( 'feriae_waitlist' ) . '<input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
 		$html .= '<input type="hidden" name="ts" value="' . esc_attr( Guard::sign_timestamp() ) . '">';
 		$html .= '<div class="feriae-tickets__hp" aria-hidden="true"><label>' . esc_html__( 'Website', 'feriae' ) . ' <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>';
 		$html .= '<div class="feriae-tickets__fields">';
@@ -225,7 +225,7 @@ final class TicketForm {
 		$html .= '<p>' . esc_html( sprintf( __( '%1$d × %2$s (%3$s) are held for you until %4$s.', 'feriae' ), $entry->quantity, $type->name, Money::format( $price * $entry->quantity, $currency ), $deadline ) ) . '</p></div>';
 
 		$html .= '<form class="feriae-tickets__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-wp-on--submit="actions.submit">';
-		$html .= '<input type="hidden" name="action" value="feriae_checkout"><input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
+		$html .= '<input type="hidden" name="action" value="feriae_checkout">' . Guard::nonce_field( 'feriae_checkout' ) . '<input type="hidden" name="event_id" value="' . esc_attr( (string) $owner ) . '">';
 		$html .= '<input type="hidden" name="ts" value="' . esc_attr( Guard::sign_timestamp( time() - Guard::MIN_FILL ) ) . '">';
 		$html .= '<input type="hidden" name="waitlist_token" value="' . esc_attr( $token ) . '">';
 		$html .= '<input type="hidden" name="tickets[' . esc_attr( (string) $type->id ) . ']" value="' . esc_attr( (string) $entry->quantity ) . '">';

@@ -237,7 +237,16 @@ final class Module extends AbstractModule {
 	 * No-JS form submission: handle, then redirect back with an outcome code.
 	 */
 	public function handle_form(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- public form, protected by honeypot, signed timestamp, and rate limit (nonces break on cached pages).
+		// Public form, so no capability check: anyone may RSVP. The nonce
+		// checks the post came from the form; the honeypot, signed timestamp,
+		// and rate limit in Service::respond() stop bots.
+		$nonce = isset( $_POST[ \Feriae\Attendance\Guard::NONCE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ \Feriae\Attendance\Guard::NONCE_FIELD ] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'feriae_rsvp' ) ) {
+			// Usually a page cached longer than the nonce lives: back to the
+			// form (never cached with an outcome) to submit again, keeping
+			// their private link if they were changing a response.
+			$this->redirect_back( absint( $_POST['event_id'] ?? 0 ), absint( $_POST['sequence'] ?? 0 ), 'stale', sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) ) );
+		}
 		$event_id = absint( $_POST['event_id'] ?? 0 );
 		$input    = array(
 			'name'     => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
@@ -252,15 +261,21 @@ final class Module extends AbstractModule {
 			'ip'       => self::client_ip(),
 		);
 		$cancel   = ! empty( $_POST['cancel'] );
-		// phpcs:enable
 
 		$result = $cancel ? $this->service->cancel( $input['token'] ) : $this->service->respond( $event_id, $input );
-		// Back to the date the form was for.
-		$occurrence = feriae()->occurrences()->by_sequence( $event_id, $input['sequence'] );
+		$this->redirect_back( $event_id, $input['sequence'], $result->code, $result->ok ? '' : $input['token'] );
+	}
+
+	/**
+	 * Back to the date the form was for, with the outcome code (and, after a
+	 * failed change, the private link so the form keeps their response).
+	 */
+	private function redirect_back( int $event_id, int $sequence, string $code, string $token = '' ): never {
+		$occurrence = feriae()->occurrences()->by_sequence( $event_id, $sequence );
 		$url        = ( $occurrence ? feriae_occurrence_url( $occurrence ) : get_permalink( $event_id ) ) ?: home_url( '/' );
-		$args   = array( 'feriae_rsvp' => $result->code );
-		if ( ! $result->ok && $input['token'] ) {
-			$args['feriae_rsvp_token'] = rawurlencode( $input['token'] );
+		$args       = array( 'feriae_rsvp' => $code );
+		if ( '' !== $token ) {
+			$args['feriae_rsvp_token'] = rawurlencode( $token );
 		}
 		wp_safe_redirect( add_query_arg( $args, $url ) . '#rsvp', 303 );
 		exit;

@@ -44,10 +44,10 @@ final class Rest {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'summary' ),
-					// Public: what the RSVP form shows anyone, whether it's open, seats
-					// left and (if the event shows it) the going count. Read-only, no
-					// attendee details, and only for an event a visitor can open
-					// (published, not password-protected).
+					// Public: what the RSVP form shows anyone: whether it's open and,
+					// only if the event shows its count, the going count, seats left,
+					// and capacity. Read-only, no attendee details, and only for an
+					// event a visitor can open (published, not password-protected).
 					'permission_callback' => '__return_true',
 					'args'                => array( 'sequence' => self::sequence_arg() ),
 				),
@@ -187,13 +187,15 @@ final class Rest {
 		if ( ! $type ) {
 			return new WP_Error( 'feriae_rsvp_disabled', __( 'This event is not taking RSVPs.', 'feriae' ), array( 'status' => 404 ) );
 		}
-		$counts = $this->attendees->counts( $event_id, $type->id );
+		// With the count hidden, seats left and capacity stay hidden too: from
+		// those two anyone could work out the count.
+		$show = (bool) $type->setting( 'show_count', true );
 		return new WP_REST_Response(
 			array(
 				'open'      => null === $this->service->closed_reason( $event_id, $type ),
-				'going'     => $type->setting( 'show_count', true ) ? $counts['going'] : null,
-				'remaining' => $type->remaining(),
-				'capacity'  => $type->capacity,
+				'going'     => $show ? $this->attendees->counts( $event_id, $type->id )['going'] : null,
+				'remaining' => $show ? $type->remaining() : null,
+				'capacity'  => $show ? $type->capacity : null,
 			)
 		);
 	}
@@ -221,11 +223,12 @@ final class Rest {
 		$type = $result->group
 			? $this->service->response_type( $event_id, $this->attendees->group( $result->group ) )
 			: $this->service->ticket_type( $event_id, $input['sequence'] );
+		$show = $type && $type->setting( 'show_count', true );
 		$data = array_merge(
 			$result->to_array(),
 			array(
-				'going'     => $type && $type->setting( 'show_count', true ) ? $this->attendees->counts( $event_id, $type->id )['going'] : null,
-				'remaining' => $type?->remaining(),
+				'going'     => $show ? $this->attendees->counts( $event_id, $type->id )['going'] : null,
+				'remaining' => $show ? $type->remaining() : null,
 			)
 		);
 		if ( null !== $data['going'] ) {
@@ -427,10 +430,11 @@ final class Rest {
 
 	/**
 	 * Whether the current user may see attendees, orders, and waitlists across
-	 * all events: the capability above, plus the right to edit others' posts
-	 * of every event post type. The capability alone is about posts, so on a
-	 * type with its own capabilities it would show people the bookings of
-	 * events they can't edit.
+	 * all events: the capability above, plus every right edit_post needs on
+	 * any event of every event post type: others', published, and private
+	 * ones. The capability alone is about posts, so on a type with its own
+	 * capabilities, or a role missing one of these, it would show people the
+	 * bookings of events they can't edit.
 	 */
 	public static function can_view_all(): bool {
 		if ( ! current_user_can( self::capability() ) ) {
@@ -438,8 +442,13 @@ final class Rest {
 		}
 		foreach ( feriae_event_post_types() as $post_type ) {
 			$object = get_post_type_object( $post_type );
-			if ( $object && ! current_user_can( $object->cap->edit_others_posts ) ) {
-				return false;
+			if ( ! $object ) {
+				continue;
+			}
+			foreach ( array( 'edit_others_posts', 'edit_published_posts', 'edit_private_posts' ) as $cap ) {
+				if ( ! current_user_can( $object->cap->$cap ) ) {
+					return false;
+				}
 			}
 		}
 		return true;

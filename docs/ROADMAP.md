@@ -27,7 +27,7 @@ Priority order, set 2026-10-27. Everything here is free: no paid tier, no platfo
 1. ✅ **RSVP module** (done 2026-10-27; tests in `RsvpTest.php`, `rsvp.spec.js`)
    - Tables: `feriae_ticket_types`, `feriae_attendees`. Capacity is enforced with one atomic conditional `UPDATE`, so two people can't take the last seat.
    - Configured in the editor's Event panel and saved with the post: capacity, guests per response, deadline, and whether to offer "not going".
-   - RSVP form in event details. It works without JavaScript and on cached pages: no nonces, with honeypot, timing, and rate-limit checks instead.
+   - RSVP form in event details. It works without JavaScript and on cached pages: honeypot, timing, and rate-limit checks, plus a nonce on the no-JS post that sends the visitor back to submit again once a cached page's nonce expires.
    - Responding again with the same email updates the earlier response. Switching to "not going" frees the seats.
    - Confirmation email with a private link to change or cancel.
    - Admin attendee list: search, filter by event, CSV export, check-in.

@@ -10,9 +10,14 @@ namespace Feriae\Attendance;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shared by the RSVP and ticket forms. No nonces (they break on cached
- * pages); instead a honeypot, a signed timestamp that rejects instant (and
- * very old) submissions, and a per-IP rate limit on hashed IPs.
+ * Shared by the RSVP, ticket, and waitlist forms: a nonce on the no-JS form
+ * posts, a honeypot, a signed timestamp that rejects instant (and very old)
+ * submissions, and a per-IP rate limit on hashed IPs.
+ *
+ * A visitor's nonce outlives a cached page only for the nonce lifetime, so
+ * a form handler that finds it expired sends the visitor back with the
+ * "stale" outcome. Outcome pages are never cached, so the form there has a
+ * fresh nonce to submit again with.
  */
 final class Guard {
 
@@ -28,8 +33,19 @@ final class Guard {
 	 */
 	public const MAX_AGE = 14 * DAY_IN_SECONDS;
 
+	/** POST field holding a no-JS form's nonce. Not _wpnonce, which the REST API reads as its own. */
+	public const NONCE_FIELD = 'feriae_nonce';
+
 	/** Bucket used when the visitor IP is missing or not an IP address. */
 	private const UNKNOWN_IP = 'unknown';
+
+	/**
+	 * Hidden nonce field for a public form that posts to admin-post.php.
+	 * Its handler checks it with wp_verify_nonce() and the same action.
+	 */
+	public static function nonce_field( string $action ): string {
+		return '<input type="hidden" name="' . esc_attr( self::NONCE_FIELD ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '">';
+	}
 
 	public static function sign_timestamp( ?int $time = null ): string {
 		$time ??= time();
