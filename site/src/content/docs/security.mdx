@@ -7,7 +7,7 @@ An events plugin takes RSVPs, orders, and payments from people who aren't logged
 
 ## Public forms
 
-The RSVP, ticket, and waitlist forms work for visitors who aren't logged in, and with JavaScript off. A WordPress nonce would break on cached pages, so these forms don't use one. Each form has other protections instead:
+The RSVP, ticket, and waitlist forms work for visitors who aren't logged in, and with JavaScript off. With JavaScript off, a form posts a WordPress nonce. A page served from a cache can hold a nonce that has since expired, so Feriae then sends the visitor back to a fresh copy of the form, never cached, to submit again. Each form also has these protections:
 
 - **A honeypot field.** Bots that fill every field get a normal-looking reply, and nothing is saved.
 - **A signed timestamp.** Feriae refuses a form sent faster than a person could fill it in, or more than 14 days after the page was made. A stale form gets a fresh timestamp, so the next submit works. Sites with long page caches can change the limit with the `feriae/form_max_age` filter.

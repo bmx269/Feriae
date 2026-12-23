@@ -50,7 +50,7 @@ const included = [
 ];
 
 const safeguards = [
-	[ 'Forms that work on cached pages', 'No nonce to go stale. A honeypot, a signed timestamp, and rate limits per address stop bots instead.' ],
+	[ 'Forms that work on cached pages', 'A honeypot, a signed timestamp, and rate limits per address stop bots. An expired nonce on a cached page sends the visitor to a fresh form, not a dead end.' ],
 	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens. Only a hash is stored, and no proxy caches the page.' ],
 	[ "No telling who's registered", "Someone who already RSVP'd gets the same reply as a newcomer. Their link goes to their inbox." ],
 	[ 'No overselling', "Seats are claimed in one conditional database update, so two buyers can't both get the last seat." ],

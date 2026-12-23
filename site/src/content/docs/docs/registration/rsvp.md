@@ -17,7 +17,7 @@ Open the event and find the **RSVP** panel in the editor sidebar (or the **RSVP*
 - **People per response**: up to how many people one person can sign up, themselves included. Choose 1 for no guests. The default is 2.
 - **RSVP deadline**: when RSVPs close. Left empty, they close **When the event starts**.
 - **Offer "Not going"**: lets people say they can't make it.
-- **Show how many are going**: shows a count such as "12 going · 8 spots left" on the form.
+- **Show how many are going**: shows a count such as "12 going · 8 spots left" on the form. Turned off, Feriae hides the spots left and the capacity too, since the count could be worked out from them.
 - **Waitlist when full**: see [Waitlists](/Feriae/docs/registration/waitlists/).
 
 **Questions for each person** lets you ask for more than a name and email; see [Attendee questions](/Feriae/docs/registration/attendee-fields/).
@@ -44,6 +44,6 @@ Organisers can also cancel an RSVP from **Events → Attendees**; see [Attendees
 
 ## Cached pages and no JavaScript
 
-The form works on pages served from a page cache, because it doesn't rely on a per-visitor security token. Spam is kept out by a hidden field that bots fill in, a check that rejects forms submitted within two seconds, and a limit of 10 responses per connection every 10 minutes. Pages opened from a private change link are never cached.
+The form works on pages served from a page cache. If a cached page's security token has expired by the time someone submits it without JavaScript, they're sent back to a fresh copy of the form to submit again. Spam is kept out by a hidden field that bots fill in, a check that rejects forms submitted within two seconds, and a limit of 10 responses per connection every 10 minutes. Pages opened from a private change link are never cached.
 
 The form also works without JavaScript: it's a normal form that submits and reloads the page. With JavaScript, it submits in place and shows the result without reloading.

@@ -176,18 +176,19 @@ final class Editor {
 	 * validation and sanitizing as the block editor.
 	 */
 	public function save_classic( int $post_id, \WP_Post $post ): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified here.
-		if (
-			! isset( $_POST[ self::NONCE ], $_POST[ self::CLASSIC_FIELD ] )
-			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE ] ) ), self::NONCE )
-			|| ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
-			|| wp_is_post_revision( $post_id )
-			|| ! current_user_can( 'edit_post', $post_id )
-		) {
+		if ( ! isset( $_POST[ self::NONCE ] ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE ] ) ), self::NONCE ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || ! isset( $_POST[ self::CLASSIC_FIELD ] ) ) {
 			return;
 		}
 		$changes = self::sanitize_classic( $post->post_type, (string) wp_unslash( $_POST[ self::CLASSIC_FIELD ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, sanitized key by key in sanitize_classic().
-		// phpcs:enable
 		if ( ! $changes ) {
 			return;
 		}

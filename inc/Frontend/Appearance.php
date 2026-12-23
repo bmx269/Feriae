@@ -268,7 +268,13 @@ final class Appearance {
 		self::$previewing = false;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the nonce is the value, checked below.
 		$token = isset( $_GET[ self::PREVIEW_PARAM ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::PREVIEW_PARAM ] ) ) : '';
-		if ( '' === $token || ! did_action( 'init' ) || ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $token, 'feriae_preview' ) ) {
+		if ( '' === $token || ! did_action( 'init' ) ) {
+			return $value;
+		}
+		if ( ! wp_verify_nonce( $token, 'feriae_preview' ) ) {
+			return $value;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
 			return $value;
 		}
 		$draft = get_transient( self::draft_key() );

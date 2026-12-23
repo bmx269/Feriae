@@ -353,7 +353,15 @@ final class Module extends AbstractModule {
 	 * No-JS checkout: place the order, then redirect to the provider or back.
 	 */
 	public function handle_form(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- public form; honeypot, signed timestamp, and rate limit instead of a nonce (cached pages).
+		// Public form, so no capability check: anyone may buy. The nonce
+		// checks the post came from the form; the honeypot, signed timestamp,
+		// and rate limit in Checkout::place() stop bots.
+		$nonce = isset( $_POST[ \Feriae\Attendance\Guard::NONCE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ \Feriae\Attendance\Guard::NONCE_FIELD ] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'feriae_checkout' ) ) {
+			// Usually a page cached longer than the nonce lives: back to the
+			// form (never cached with an outcome) to submit again.
+			self::redirect_error( absint( $_POST['event_id'] ?? 0 ), absint( $_POST['sequence'] ?? 0 ), 'stale' );
+		}
 		$event_id = absint( $_POST['event_id'] ?? 0 );
 		// Quantities by ticket type id. A nested array isn't a quantity, so it's dropped.
 		$tickets  = array_filter( map_deep( wp_unslash( (array) ( $_POST['tickets'] ?? array() ) ), 'absint' ), 'is_int' );
@@ -372,17 +380,22 @@ final class Module extends AbstractModule {
 				'ip'      => \Feriae\Attendance\Guard::client_ip(),
 			)
 		);
-		// phpcs:enable
 		nocache_headers(); // A confirmation redirect carries the private order token.
 		if ( $result->ok ) {
 			self::remember_order( $result );
 			self::redirect_to_payment( $result );
 			exit;
 		}
-		// Back to the date the form was for.
-		$occurrence = feriae()->occurrences()->by_sequence( $event_id, absint( $_POST['sequence'] ?? 0 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$page       = $occurrence ? feriae_occurrence_url( $occurrence ) : (string) get_permalink( $event_id );
-		wp_safe_redirect( add_query_arg( array( 'feriae_checkout' => 'error', 'feriae_checkout_code' => $result->code ), $page ) . '#tickets', 303 );
+		self::redirect_error( $event_id, absint( $_POST['sequence'] ?? 0 ), $result->code );
+	}
+
+	/**
+	 * Back to the date the form was for, with the error code.
+	 */
+	private static function redirect_error( int $event_id, int $sequence, string $code ): never {
+		$occurrence = feriae()->occurrences()->by_sequence( $event_id, $sequence );
+		$page       = ( $occurrence ? feriae_occurrence_url( $occurrence ) : (string) get_permalink( $event_id ) ) ?: home_url( '/' );
+		wp_safe_redirect( add_query_arg( array( 'feriae_checkout' => 'error', 'feriae_checkout_code' => $code ), $page ) . '#tickets', 303 );
 		exit;
 	}
 
