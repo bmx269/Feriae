@@ -1,9 +1,9 @@
 ---
 title: Security
-description: How Feriae protects bookings, payments, private links, and password-protected events, and what the 0.2.0 security release changed.
+description: How Feriae protects bookings, payments, private links, and password-protected events, and what the 0.2 security releases changed.
 ---
 
-An events plugin takes RSVPs, orders, and payments from people who aren't logged in. Its public forms, private links, and payment notifications are where attacks land, so that's where most of Feriae's safeguards are. This page lists them, then what the 0.2.0 security release fixed.
+An events plugin takes RSVPs, orders, and payments from people who aren't logged in. Its public forms, private links, and payment notifications are where attacks land, so that's where most of Feriae's safeguards are. This page lists them, then what the 0.2 security releases fixed.
 
 ## Public forms
 
@@ -66,9 +66,9 @@ Staff routes check `edit_post` on the event itself, not a site-wide capability. 
 - Every GitHub Action is pinned to a commit, and workflows get read-only permissions unless a job needs more.
 - Output is escaped where it's printed, and queries pass user input through `$wpdb->prepare()`.
 
-## Hardening in 0.2.0
+## Hardening in 0.2.0 and 0.2.1
 
-Version 0.2.0 hardens the plugin, with a regression test for each fix that runs on every push. Among the changes:
+Versions 0.2.0 and 0.2.1 harden the plugin, with a regression test for each fix that runs on every push. Among the changes:
 
 - A password-protected event keeps its excerpt, description, and sign-up links out of the shared calendar cache, the popup, and iCal.
 - Protected events also stay out of event lists, calendar filters, the occurrences route, and the core REST API. An add-on can mark its own meta fields as private with the `feriae_private` flag, and Feriae hides them the same way.
