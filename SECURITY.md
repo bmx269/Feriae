@@ -34,4 +34,4 @@ Not in scope: other plugins that extend Feriae (report those to their authors), 
 
 ## How Feriae is built to stay safe
 
-The [security page](https://bmx269.github.io/Feriae/security/) describes how the plugin protects bookings, payments, private links, and protected events, and what changed in the 0.2.0 security release.
+The [security page](https://bmx269.github.io/Feriae/security/) describes how the plugin protects bookings, payments, private links, and protected events, and what changed in the 0.2 security releases.

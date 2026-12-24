@@ -1,6 +1,6 @@
 # Releasing to WordPress.org
 
-How to check, package, submit, and update Feriae on the WordPress.org plugin directory. The first submission is version 0.2.0, the security release.
+How to check, package, submit, and update Feriae on the WordPress.org plugin directory. Version 0.2.0 went to the first review. Version 0.2.1, with the review's fixes, is sent in reply to it.
 
 ## Before every release
 
@@ -43,8 +43,8 @@ rm -rf trunk/* && unzip -q ../dist/feriae.zip -d /tmp/feriae-release && cp -R /t
 # Directory assets (banners, icons, screenshots, Playground preview) go in assets.
 cp -R ../.wordpress-org/. assets/
 svn add --force trunk assets
-svn cp trunk tags/0.2.0
-svn ci -m "Release 0.2.0"
+svn cp trunk tags/0.2.1
+svn ci -m "Release 0.2.1"
 ```
 
 The directory serves the version named by `Stable tag:` in `trunk/readme.txt`, so tag the release before the commit that changes it. Screenshots in `assets/` are numbered to match `== Screenshots ==` in the readme. `assets/blueprints/blueprint.json` powers the **Live Preview** button.
