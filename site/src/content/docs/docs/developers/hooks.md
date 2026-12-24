@@ -126,6 +126,7 @@ These run for both RSVP and tickets.
 | `feriae/attendees/capability` | filter | `string $capability` | Capability needed to view attendees, orders, and waitlists across all events. Default `edit_others_posts`. |
 | `feriae/client_ip` | filter | `string $ip` | The visitor IP used for rate limiting. Behind a reverse proxy or CDN, return the real client address from a header only your proxy sets; otherwise every visitor shares the proxy's limit. IPv6 addresses are limited per /64, and a missing or invalid address shares one limit. |
 | `feriae/form_max_age` | filter | `int $seconds` | Oldest form timestamp (`ts`) the public forms accept. Default two weeks; 0 turns the limit off. Raise it if your page cache keeps pages longer. |
+| `feriae/public_mail_per_hour` | filter | `int $limit` | Emails the public forms may send per hour to addresses nobody has confirmed yet: new RSVPs, waitlist sign-ups, unpaid orders, and resent links. Default 200; 0 turns the limit off. Mail after a payment, or through a private link, doesn't count. |
 | `feriae/seats_released` | action | `int $id`, `int $quantity` | Seats were given back (cancellation, refund, expired hold) on ticket type row `$id`. `$quantity` is 0 when capacity was raised. The waitlist listens here. |
 | `feriae/checked_in` | action | `Attendee $attendee` | Someone was checked in at the door. |
 | `feriae/attendance/deleted` | action | `int $post_id`, `array $counts` | An event's attendance data was deleted with the event. `$counts` is rows deleted per table. Paid, refunded, and still-pending orders are kept and not counted. |
@@ -167,6 +168,8 @@ add_filter( 'feriae/rsvp/email', function ( array $email, string $type ) {
 | `feriae/tickets/oversold` | action | `Order $order` | A late payment completed an order whose seats had been resold. |
 | `feriae/tickets/email` | filter | `array $email`, `Order $order` | The order confirmation email. Return an empty array to skip it. |
 | `feriae/tickets/gateways` | filter | `Gateway[] $gateways` | Payment gateways. Each implements `Feriae\Modules\Tickets\Gateway`. |
+| `feriae/tickets/payment_start_failed` | action | `Order $order`, `string $message` | The payment provider refused to start a payment. Buyers see a general message; `$message` is the provider's own, also kept in the order's `payment_error` meta. |
+| `feriae/checkout/max_held_seats` | filter | `int $limit`, `int $event_id` | Unpaid tickets (pay at the door, or mid-payment) one connection or email address can hold for an event within a day. Default 20, never below the largest per-order maximum. |
 
 ```php
 add_action( 'feriae/tickets/order_completed', function ( $order ) {
@@ -179,3 +182,4 @@ add_action( 'feriae/tickets/order_completed', function ( $order ) {
 | Hook | Type | Arguments | Purpose |
 | --- | --- | --- | --- |
 | `feriae/feeds/synced` | action | `Feriae\Modules\Feeds\Feed $feed`, `array $result` | A calendar feed finished syncing. `$result` is the sync report. |
+| `feriae/feeds/host_address` | filter | `string\|null $address`, `string $host` | The IP address to connect to for a feed's host, instead of looking it up in DNS. It must still be a public address. Mostly for tests, or for hosts without DNS lookups from PHP. |

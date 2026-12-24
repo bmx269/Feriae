@@ -35,10 +35,17 @@ final class FeedsTest extends TestCase {
 		parent::set_up();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		add_filter( 'pre_http_request', array( $this, 'respond' ), 10, 3 );
+		// No DNS in tests: every feed host is a public documentation address.
+		add_filter( 'feriae/feeds/host_address', array( $this, 'public_address' ) );
+	}
+
+	public function public_address(): string {
+		return '203.0.113.10';
 	}
 
 	public function tear_down(): void {
 		remove_filter( 'pre_http_request', array( $this, 'respond' ) );
+		remove_filter( 'feriae/feeds/host_address', array( $this, 'public_address' ) );
 		parent::tear_down();
 	}
 
@@ -269,6 +276,45 @@ final class FeedsTest extends TestCase {
 		clean_post_cache( $id );
 	}
 
+	public function test_connections_are_pinned_to_a_public_address(): void {
+		$this->assertSame( 'calendar.example.org:443:203.0.113.10', \Feriae\Modules\Feeds\Fetcher::pin( 'https://calendar.example.org/a.ics' ) );
+		$this->assertSame( 'calendar.example.org:8080:203.0.113.10', \Feriae\Modules\Feeds\Fetcher::pin( 'http://calendar.example.org:8080/a.ics' ) );
+		foreach ( array( 'http://169.254.169.254/latest/meta-data', 'http://10.0.0.8/a.ics', 'http://127.0.0.1/a.ics', 'http://[::1]/a.ics', 'ftp://example.org/a.ics' ) as $bad ) {
+			$this->assertWPError( \Feriae\Modules\Feeds\Fetcher::pin( $bad ), $bad );
+		}
+
+		// A host that looks up to a private address (DNS rebinding) is refused.
+		$private = static fn() => '192.168.1.20';
+		add_filter( 'feriae/feeds/host_address', $private, 20 );
+		$this->assertWPError( \Feriae\Modules\Feeds\Fetcher::pin( 'https://rebind.example.org/a.ics' ) );
+		$this->assertWPError( \Feriae\Modules\Feeds\Fetcher::get( 'https://rebind.example.org/a.ics' ) );
+		remove_filter( 'feriae/feeds/host_address', $private, 20 );
+	}
+
+	public function test_redirects_are_followed_one_checked_hop_at_a_time(): void {
+		remove_filter( 'pre_http_request', array( $this, 'respond' ) );
+		$this->body = self::calendar( self::events() );
+		$hops       = array();
+		$redirect = function ( $pre, array $args, string $url ) use ( &$hops ) {
+			$hops[] = array( $url, $args['redirection'] );
+			if ( str_contains( $url, 'old.example.org' ) ) {
+				return array( 'headers' => array( 'location' => 'https://new.example.org/cal.ics' ), 'body' => '', 'response' => array( 'code' => 301, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+			}
+			if ( str_contains( $url, 'loop.example.org' ) ) {
+				return array( 'headers' => array( 'location' => 'https://loop.example.org/again' ), 'body' => '', 'response' => array( 'code' => 302, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+			}
+			return $this->respond( $pre, $args, $url );
+		};
+		add_filter( 'pre_http_request', $redirect, 10, 3 );
+
+		$this->assertIsArray( \Feriae\Modules\Feeds\Fetcher::get( 'https://old.example.org/cal.ics' ) );
+		$this->assertSame( array( array( 'https://old.example.org/cal.ics', 0 ), array( 'https://new.example.org/cal.ics', 0 ) ), $hops, 'Each hop is its own request; the library follows none.' );
+
+		$this->assertWPError( \Feriae\Modules\Feeds\Fetcher::get( 'https://loop.example.org/cal.ics' ) );
+		remove_filter( 'pre_http_request', $redirect, 10 );
+		add_filter( 'pre_http_request', array( $this, 'respond' ), 10, 3 );
+	}
+
 	public function test_addresses_are_checked_encrypted_and_masked(): void {
 		foreach ( array( 'ftp://example.com/a.ics', 'https://user:pass@example.com/a.ics', 'not a url', 'http://127.0.0.1/a.ics', 'http://10.0.0.8/a.ics', 'http://[::1]/a.ics', 'http://localhost/a.ics', 'http://169.254.169.254/latest' ) as $bad ) {
 			$this->assertWPError( Feed::validate_url( $bad ), $bad );
@@ -422,6 +468,20 @@ final class FeedsTest extends TestCase {
 		$this->assertSame( 1, $report['created'] );
 		$meta = get_post_meta( Importer::event_ids( 0 )[0], Recurrence::META_KEY, true );
 		$this->assertSame( 'FREQ=YEARLY;COUNT=5000', $meta['rrule'] );
+	}
+
+	public function test_a_repeat_that_ended_is_past_unless_an_extra_date_is_later(): void {
+		$next = self::day( 3 );
+		$ics  = self::calendar(
+			array(
+				"UID:ended\r\nDTSTART:20200106T100000Z\r\nDTEND:20200106T110000Z\r\nRRULE:FREQ=DAILY;UNTIL=20201231T235959Z\r\nSUMMARY:Ended",
+				"UID:extra\r\nDTSTART:20200106T100000Z\r\nDTEND:20200106T110000Z\r\nRRULE:FREQ=DAILY;UNTIL=20201231T235959Z\r\nRDATE:{$next}T100000Z\r\nSUMMARY:Extra date",
+			)
+		);
+		$report = ( new Importer( 0, Feed::default_post_type(), 'publish', 0, get_current_user_id() ) )->import( ( new Parser() )->parse( $ics ), false );
+
+		$this->assertSame( 1, $report['past'], 'The rule ended in 2020.' );
+		$this->assertSame( 1, $report['created'], 'An extra date after the rule keeps it.' );
 	}
 
 	public function test_events_starting_before_1900_are_left_out_unless_they_repeat_into_it(): void {

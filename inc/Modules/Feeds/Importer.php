@@ -370,6 +370,14 @@ final class Importer {
 		if ( $repeat->is_open_ended() ) {
 			return false;
 		}
+		// A rule that ended before today, with no extra dates after it: every
+		// date is past without walking them (a hostile feed can make that
+		// walk long).
+		$until = $repeat->rule?->until_in( $item->start->getTimezone() );
+		$later = array_filter( $repeat->rdates, static fn( string $d ) => ( new DateTimeImmutable( $d, $item->start->getTimezone() ) )->getTimestamp() + $length > $now->getTimestamp() );
+		if ( $until && ! $later && $until->getTimestamp() + $length <= $now->getTimestamp() ) {
+			return true;
+		}
 		$max    = ( $repeat->rule?->count ?? 5000 ) + count( $repeat->rdates ) + 1;
 		$starts = $repeat->starts( $item->start, $now->modify( '+50 years' ), $max );
 		$last   = end( $starts );

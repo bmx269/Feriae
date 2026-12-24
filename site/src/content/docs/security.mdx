@@ -11,14 +11,19 @@ The RSVP, ticket, and waitlist forms work for visitors who aren't logged in, and
 
 - **A honeypot field.** Bots that fill every field get a normal-looking reply, and nothing is saved.
 - **A signed timestamp.** Feriae refuses a form sent faster than a person could fill it in, or more than 14 days after the page was made. A stale form gets a fresh timestamp, so the next submit works. Sites with long page caches can change the limit with the `feriae/form_max_age` filter.
-- **Rate limits per address.** Each form allows a few attempts per address in a 10-minute window. RSVP and waitlist attempts count even when they save nothing. IPv6 addresses are grouped by /64, so rotating through one network's addresses doesn't help. Requests that arrive without an address share one limit instead of skipping it. Behind a proxy or CDN, the `feriae/client_ip` filter tells Feriae the visitor's real address.
+- **Rate limits per address.** Each form allows a few attempts per address in a 10-minute window. RSVP and waitlist attempts count even when they save nothing. IPv6 addresses are grouped by /64, so rotating through one network's addresses doesn't help. Requests that arrive without an address share one limit instead of skipping it. Behind a proxy or CDN, the `feriae/client_ip` filter tells Feriae the visitor's real address, and Site Health warns when it looks like that's needed.
+- **A mail budget.** Public forms send at most 200 emails an hour to addresses nobody has confirmed, so the forms can't be used to flood inboxes or burn through your mail provider's quota. Change it with the `feriae/public_mail_per_hour` filter.
+- **A cap on unpaid tickets.** One connection or email address can hold up to 20 unpaid tickets per event a day (or one order's maximum, if higher), so nobody can hold an event's seats with pay-at-the-door orders. Change it with the `feriae/checkout/max_held_seats` filter.
 - **Replies that don't tell who's registered.** An email address that has already RSVP'd or joined a waitlist gets the same reply as a new one. The person's change link goes to their inbox, not to the screen.
+- **A hidden count stays hidden.** With "Show how many are going" off, neither the REST API nor a full-event or waitlist reply says how many places are left.
 
 None of these forms read the logged-in user. A link on another site can't make someone RSVP or buy tickets under their account.
 
 ## Private links
 
-Change links, order links, passes, and waitlist offers each carry a random token of 192 bits. Feriae stores only a hash of the token, so a database leak doesn't hand out working links. Pages and redirects that show a token send `Cache-Control: no-store`, so proxies and browsers don't keep them.
+Change links, order links, passes, and waitlist offers each carry a random token of 192 bits. Feriae stores only a hash of the token, so a database leak doesn't hand out working links. Pages and redirects that show a token send `Cache-Control: no-store`, so proxies and browsers don't keep them. They also send `Referrer-Policy: no-referrer`, and a small script moves the token from the address bar into the tab's history state before analytics tags read the address. Reloading the page still works.
+
+Sending a change link again keeps the earlier link working, so someone who knows a guest's email address can't break the link in the guest's inbox. Only the newest two links work.
 
 A link only does what its owner could do:
 
@@ -35,8 +40,9 @@ Feriae claims seats with one conditional database update that checks what's left
 Card details never reach your site. Buyers pay on Stripe's or PayPal's own page.
 
 - **Stripe notifications** must carry a valid signature for your webhook secret, compared in constant time.
-- **PayPal notifications** must pass PayPal's own signature check. Before calling PayPal, Feriae rejects oversized bodies, requests without PayPal's signature headers, and event types it doesn't use, and it rate-limits the rest.
-- **Late payments** are never lost. If a hold expires as the payment arrives, Feriae still records the payment and takes the seats back. If the event filled up meanwhile, it adds them anyway and flags the order for staff. If a payment can't be recorded at all, the webhook answers with an error so the provider tries again.
+- **PayPal notifications** must pass PayPal's own signature check, made on the body exactly as PayPal sent it. Before calling PayPal, Feriae rejects oversized bodies, requests without PayPal's signature headers, and event types it doesn't use, and it rate-limits the rest.
+- **Late payments** are never lost. If a hold expires as the payment arrives, Feriae still records the payment and takes the seats back. If the event filled up meanwhile, it adds them anyway and flags the order for staff. If a payment can't be recorded at all, the webhook answers with an error so the provider tries again. Without a Stripe webhook, a buyer who pays after their hold expired still gets their tickets when they return to your site.
+- **Provider errors** aren't shown to buyers. They're kept on the order for staff, and passed to the `feriae/tickets/payment_start_failed` action.
 - **Refunds** made in the Stripe or PayPal dashboard update the order. Only a full refund cancels the tickets.
 - **Order records** stay when an event is deleted, if money changed hands. Unpaid and cancelled orders are deleted with the event.
 
@@ -48,7 +54,7 @@ A password-protected event keeps its details out of every shared view: the calen
 
 ## Calendar import
 
-Feeds are fetched with `wp_safe_remote_get()`, which refuses private and local network addresses, and are size-limited. Imported text goes through `wp_kses_post()`. Shortcodes are escaped and block markup is removed, so a feed can't run code on your pages. Repeat rules are checked when they're read. A rule that can never match, a huge repeat count, or a very long line can't stall a sync, and one broken feed doesn't stop the others. Each sync checks that the feed's owner may still add events, and limits how many new venues one sync creates.
+Feeds are fetched with `wp_safe_remote_get()`, which refuses private and local network addresses, and are size-limited. Feriae looks up the feed's address once, checks that it's public, and connects to that address, so a DNS answer that changes between the check and the request can't reach your internal network. Redirects are followed one at a time, at most three, and each is checked the same way. Imported text goes through `wp_kses_post()`. Shortcodes are escaped and block markup is removed, so a feed can't run code on your pages. Repeat rules are checked when they're read. A rule that can never match, a huge repeat count, or a very long line can't stall a sync, and one broken feed doesn't stop the others. Each sync checks that the feed's owner may still add events, and limits how many new venues one sync creates.
 
 ## Staff tools
 
@@ -56,7 +62,7 @@ Staff routes check `edit_post` on the event itself, not a site-wide capability. 
 
 ## Development
 
-- A PHPUnit suite of over 500 tests, with security regression tests for each fix, and Playwright end-to-end tests with automated WCAG 2.2 AA checks.
+- A PHPUnit suite of 550 tests, with security regression tests for each fix, and Playwright end-to-end tests with automated WCAG 2.2 AA checks.
 - Every GitHub Action is pinned to a commit, and workflows get read-only permissions unless a job needs more.
 - Output is escaped where it's printed, and queries pass user input through `$wpdb->prepare()`.
 
@@ -75,7 +81,7 @@ Version 0.2.0 hardens the plugin, with a regression test for each fix that runs 
 - Every REST route declares and sanitizes its arguments before the handler sees them.
 - A PayPal notification signed more than five minutes ago is refused, so a captured one can't be replayed later. Captured amounts and refund currencies must match the order.
 - Redirects after checkout or activation only go to this site or to the payment provider.
-- Database queries use prepared statements throughout, and the plugin prints no inline scripts or styles. Its data reaches the page through enqueued files.
+- Database queries use prepared statements throughout. Inline scripts and styles go through the enqueue API on Feriae's own handles, never echoed as tags.
 - With **Remove all data on uninstall** on, uninstalling removes every option, table, scheduled task, and cache the plugin added. On a network, each site's own setting decides.
 
 The full list is in the [changelog](https://github.com/bmx269/Feriae/blob/main/CHANGELOG.md).

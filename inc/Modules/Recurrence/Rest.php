@@ -40,7 +40,7 @@ final class Rest {
 
 	public function routes(): void {
 		register_rest_route(
-			OccurrencesController::NAMESPACE,
+			OccurrencesController::REST_NAMESPACE,
 			'/recurrence/preview',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -90,7 +90,7 @@ final class Rest {
 
 		foreach ( array( 'skip', 'detach', 'split' ) as $action ) {
 			register_rest_route(
-				OccurrencesController::NAMESPACE,
+				OccurrencesController::REST_NAMESPACE,
 				'/events/(?P<id>\d+)/occurrences/(?P<occurrence>\d+)/' . $action,
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,

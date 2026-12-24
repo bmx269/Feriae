@@ -151,7 +151,7 @@ final class WaitlistController {
 				'attendees'      => (array) ( $request['attendees'] ?? array() ),
 			)
 		);
-		$codes  = array( 'invalid' => 422, 'stale' => 422, 'disabled' => 404, 'closed' => 403, 'available' => 409, 'rate_limited' => 429 );
+		$codes  = array( 'invalid' => 422, 'stale' => 422, 'disabled' => 404, 'closed' => 403, 'available' => 409, 'rate_limited' => 429, 'mail_busy' => 429 );
 		$data   = $result->to_array();
 		if ( 'stale' === $result->code ) {
 			// The form's timestamp came from a page cached too long: hand the
@@ -380,6 +380,7 @@ final class WaitlistController {
 			'left'         => __( 'You’ve left the waitlist.', 'feriae' ),
 			'available'    => __( 'Good news: there’s room now, so you can book directly.', 'feriae' ),
 			'rate_limited' => __( 'Too many requests from your connection. Please try again later.', 'feriae' ),
+			'mail_busy'    => Guard::mail_budget_text(),
 			'stale'        => Guard::stale_text(),
 		);
 		return $messages[ $code ] ?? __( 'Please check the form and try again.', 'feriae' );

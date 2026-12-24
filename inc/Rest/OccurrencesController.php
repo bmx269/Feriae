@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class OccurrencesController {
 
-	public const NAMESPACE = 'feriae/v1';
+	public const REST_NAMESPACE = 'feriae/v1';
 
 	public function __construct( private Repository $repository ) {}
 
@@ -38,7 +38,7 @@ final class OccurrencesController {
 		// The calendar popup's details for one date, fetched when it opens
 		// (so calendar pages don't carry every event's description inline).
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/popup/(?P<event>\d+)/(?P<sequence>\d+)',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -54,7 +54,7 @@ final class OccurrencesController {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/occurrences',
 			array(
 				'methods'             => WP_REST_Server::READABLE,

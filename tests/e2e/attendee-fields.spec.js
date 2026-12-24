@@ -62,7 +62,7 @@ test.describe( 'Attendee questions', () => {
 
 		await humanPause( page );
 		await form.getByRole( 'button', { name: 'Get tickets' } ).click();
-		await expect( page ).toHaveURL( /feriae_order_token=/ );
+		await expect( page ).toHaveURL( /feriae_checkout=done/ );
 		await expect(
 			page.locator( '.feriae-tickets__order code' )
 		).toHaveCount( 2 );

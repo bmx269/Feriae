@@ -344,6 +344,8 @@ final class TicketForm {
 				'full'         => __( 'Sorry, there aren’t enough tickets left for that order.', 'feriae' ),
 				'closed'       => __( 'Those tickets are no longer on sale.', 'feriae' ),
 				'rate_limited' => __( 'Too many orders from your connection. Please try again later.', 'feriae' ),
+				'mail_busy'    => Guard::mail_budget_text(),
+				'held_limit'   => Checkout::held_limit_text(),
 				'fields'       => __( 'Please fill in the details for each ticket holder.', 'feriae' ),
 				'stale'        => __( 'This page was open for a long time. Please submit the form again.', 'feriae' ),
 			);

@@ -84,6 +84,15 @@ final class StripeGateway extends AbstractGateway {
 		return array( 'checkout.stripe.com' );
 	}
 
+	/**
+	 * The return only reads the Checkout Session: Stripe took the payment on
+	 * its own page. Its session stays open past our hold (Stripe's minimum
+	 * is 30 minutes), so a payment can arrive after the hold expired.
+	 */
+	public function return_only_confirms(): bool {
+		return true;
+	}
+
 	public function handle_return( Order $order, array $query ): PaymentResult {
 		if ( 'cancel' === ( $query['feriae_checkout'] ?? '' ) ) {
 			return PaymentResult::failed( __( 'Payment was cancelled. Your tickets were not reserved.', 'feriae' ) );

@@ -192,6 +192,8 @@ final class Rest {
 			'full'           => 409,
 			'closed'         => 403,
 			'rate_limited'   => 429,
+			'mail_busy'      => 429,
+			'held_limit'     => 429,
 			'invalid'        => 422,
 			'stale'          => 422,
 			'payment_failed' => 502,
@@ -244,6 +246,15 @@ final class Rest {
 					$checkout->release( $order, $cancelled ? Order::CANCELLED : Order::FAILED );
 				}
 				$state = $cancelled ? 'cancelled' : 'failed';
+			}
+		} elseif ( $gateway instanceof AbstractGateway && Order::EXPIRED === $order->status && $gateway->return_only_confirms() ) {
+			// Paid on the provider's page after the hold ran out. Without a
+			// webhook this return is the only news of it, so record it:
+			// complete() takes the seats back (and flags the order if they
+			// were resold). Money is never kept without a ticket.
+			$result = $gateway->handle_return( $order, array_map( 'sanitize_text_field', array_filter( $request->get_query_params(), 'is_scalar' ) ) );
+			if ( 'paid' === $result->status && $checkout->complete( $order, $result->txn ) ) {
+				$state = 'done';
 			}
 		}
 

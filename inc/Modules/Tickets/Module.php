@@ -124,6 +124,9 @@ final class Module extends AbstractModule {
 			'type'              => 'array',
 			'default'           => array(),
 			'sanitize_callback' => array( self::class, 'sanitize_types' ),
+			// Editors only: visitors see prices and availability on the event
+			// page, not capacities, sale settings, and questions.
+			'feriae_private'    => true,
 			'show_in_rest'      => array(
 				'schema' => array(
 					'type'  => 'array',
