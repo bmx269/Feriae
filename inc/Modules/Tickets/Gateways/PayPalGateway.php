@@ -190,7 +190,7 @@ final class PayPalGateway extends AbstractGateway {
 		if ( Guard::rate_limited( 'paypal_webhook', self::WEBHOOK_RATE, MINUTE_IN_SECONDS ) ) {
 			return new \WP_REST_Response( array( 'ok' => false ), 429 );
 		}
-		if ( ! $this->verify_webhook( $request, $event ) ) {
+		if ( ! $this->verify_webhook( $request ) ) {
 			return new \WP_REST_Response( array( 'ok' => false ), 400 );
 		}
 		$resource = $event['resource'] ?? array();
@@ -310,18 +310,15 @@ final class PayPalGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Asks PayPal whether the webhook's signature headers are genuine.
-	 *
-	 * @param array<string, mixed> $event Decoded webhook body.
+	 * Asks PayPal whether the webhook's signature headers are genuine. The
+	 * caller has already checked that the body is a JSON object or array.
 	 */
-	private function verify_webhook( \WP_REST_Request $request, array $event ): bool {
+	private function verify_webhook( \WP_REST_Request $request ): bool {
 		$webhook_id = (string) $this->setting( 'webhook_id' );
 		if ( '' === $webhook_id ) {
 			return false;
 		}
-		$result = $this->request(
-			'POST',
-			'/v1/notifications/verify-webhook-signature',
+		$fields = (string) wp_json_encode(
 			array(
 				'auth_algo'         => (string) $request->get_header( 'paypal-auth-algo' ),
 				'cert_url'          => (string) $request->get_header( 'paypal-cert-url' ),
@@ -329,9 +326,13 @@ final class PayPalGateway extends AbstractGateway {
 				'transmission_sig'  => (string) $request->get_header( 'paypal-transmission-sig' ),
 				'transmission_time' => (string) $request->get_header( 'paypal-transmission-time' ),
 				'webhook_id'        => $webhook_id,
-				'webhook_event'     => $event,
 			)
 		);
+		// The signature covers the body exactly as PayPal sent it, so send
+		// those bytes back: decoding and re-encoding can change them (escaped
+		// slashes, "10.00" becoming 10, {} becoming []) and fail a genuine
+		// notification.
+		$result = $this->request( 'POST', '/v1/notifications/verify-webhook-signature', substr( $fields, 0, -1 ) . ',"webhook_event":' . trim( $request->get_body() ) . '}' );
 		return ! is_wp_error( $result ) && 'SUCCESS' === ( $result['verification_status'] ?? '' );
 	}
 
@@ -392,10 +393,10 @@ final class PayPalGateway extends AbstractGateway {
 	}
 
 	/**
-	 * @param array<string, mixed>|null $body JSON body.
+	 * @param array<string, mixed>|string|null $body JSON body, or a body already encoded as JSON.
 	 * @return array<string, mixed>|\WP_Error
 	 */
-	private function request( string $method, string $path, ?array $body = null, string $request_id = '' ) {
+	private function request( string $method, string $path, array|string|null $body = null, string $request_id = '' ) {
 		$token = $this->access_token();
 		if ( is_wp_error( $token ) ) {
 			return $token;
@@ -413,7 +414,7 @@ final class PayPalGateway extends AbstractGateway {
 			array(
 				'method'  => $method,
 				'headers' => $headers,
-				'body'    => null === $body ? ( 'POST' === $method ? '{}' : null ) : wp_json_encode( $body ),
+				'body'    => null === $body ? ( 'POST' === $method ? '{}' : null ) : ( is_string( $body ) ? $body : wp_json_encode( $body ) ),
 				'timeout' => 20,
 			)
 		);

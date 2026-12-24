@@ -140,6 +140,45 @@ final class GatewaysTest extends TestCase {
 		return Gateways::get( 'stripe' )->handle_webhook( $request );
 	}
 
+	private function expire( $result ): void {
+		( new Orders() )->update( $result->order->id, array( 'expires_utc' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ) );
+		( new Checkout() )->expire_due();
+		$this->assertSame( Order::EXPIRED, $this->order( $result )->status );
+	}
+
+	private function return_to_site( string $uuid, array $query ): \WP_REST_Response {
+		$request = new \WP_REST_Request( 'GET', '/feriae/v1/orders/return' );
+		$request->set_query_params( array( 'feriae_order' => $uuid, 'feriae_checkout' => 'success' ) + $query );
+		return rest_do_request( $request );
+	}
+
+	public function test_a_stripe_payment_after_the_hold_expired_is_recorded_on_return(): void {
+		$this->stripe_session_routes();
+		$result                      = $this->place( 'stripe' );
+		$GLOBALS['feriae_test_uuid'] = $result->order->uuid;
+		$this->expire( $result );
+
+		$this->assertStringNotContainsString( 'feriae_checkout=done', $this->return_to_site( $result->order->uuid, array( 'session_id' => 'cs_other' ) )->get_headers()['Location'] );
+		$this->assertSame( Order::EXPIRED, $this->order( $result )->status, 'Another session proves nothing.' );
+
+		$this->assertStringContainsString( 'feriae_checkout=done', $this->return_to_site( $result->order->uuid, array( 'session_id' => 'cs_1' ) )->get_headers()['Location'] );
+		$this->assertSame( Order::COMPLETED, $this->order( $result )->status, 'Paid without a webhook: the return is the only news of it.' );
+		$this->assertSame( 2, ( new TicketTypes() )->get( $this->type )->sold, 'Seats taken back.' );
+		unset( $GLOBALS['feriae_test_uuid'] );
+	}
+
+	public function test_an_expired_paypal_order_is_not_captured_on_return(): void {
+		$this->paypal_routes();
+		$result                      = $this->place( 'paypal' );
+		$GLOBALS['feriae_test_uuid'] = $result->order->uuid;
+		$this->expire( $result );
+
+		$this->return_to_site( $result->order->uuid, array( 'token' => 'PP-1' ) );
+		$this->assertSame( Order::EXPIRED, $this->order( $result )->status, 'Returning only approves: capturing now would take money for seats no longer held.' );
+		$this->assertSame( array(), array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/capture' ) ) );
+		unset( $GLOBALS['feriae_test_uuid'] );
+	}
+
 	public function test_stripe_webhooks_are_signed_and_complete_orders_once(): void {
 		$this->stripe_session_routes();
 		$result  = $this->place( 'stripe' );
@@ -188,8 +227,23 @@ final class GatewaysTest extends TestCase {
 		$result                                = $this->place( 'stripe' );
 
 		$this->assertSame( 'payment_failed', $result->code );
-		$this->assertSame( 'Invalid currency', $result->message );
+		$this->assertStringNotContainsString( 'Invalid currency', $result->message, 'Provider errors are not shown to buyers.' );
 		$this->assertSame( 0, ( new TicketTypes() )->get( $this->type )->sold );
+	}
+
+	public function test_payment_start_failures_are_kept_for_the_organiser(): void {
+		$seen = array();
+		$spy  = static function ( $order, $message ) use ( &$seen ) {
+			$seen[] = array( $order->id, $message );
+		};
+		add_action( 'feriae/tickets/payment_start_failed', $spy, 10, 2 );
+		$this->routes['/v1/checkout/sessions'] = static fn() => array( 400, array( 'error' => array( 'message' => 'Invalid currency' ) ) );
+		$this->place( 'stripe' );
+		remove_action( 'feriae/tickets/payment_start_failed', $spy, 10 );
+
+		$this->assertCount( 1, $seen );
+		$this->assertSame( 'Invalid currency', $seen[0][1] );
+		$this->assertSame( 'Invalid currency', ( new Orders() )->get( $seen[0][0] )->meta['payment_error'] ?? null, 'Kept on the order for the organiser.' );
 	}
 
 	// ── PayPal ────────────────────────────────────────────────────────────
@@ -259,9 +313,9 @@ final class GatewaysTest extends TestCase {
 		$this->assertCount( 1, $tokens );
 	}
 
-	private function paypal_webhook( array $event, string $signature = 'transmission-sig-ok', ?int $time = null ): \WP_REST_Response {
+	private function paypal_webhook( array|string $event, string $signature = 'transmission-sig-ok', ?int $time = null ): \WP_REST_Response {
 		$request = new \WP_REST_Request( 'POST', '/feriae/v1/gateways/paypal/webhook' );
-		$request->set_body( wp_json_encode( $event ) );
+		$request->set_body( is_string( $event ) ? $event : wp_json_encode( $event ) );
 		foreach ( array( 'paypal-auth-algo' => 'SHA256withRSA', 'paypal-cert-url' => 'https://api.paypal.com/cert', 'paypal-transmission-id' => 't1', 'paypal-transmission-sig' => $signature, 'paypal-transmission-time' => gmdate( 'Y-m-d\TH:i:s\Z', $time ?? time() ) ) as $k => $v ) {
 			$request->set_header( $k, $v );
 		}
@@ -283,6 +337,22 @@ final class GatewaysTest extends TestCase {
 		$this->paypal_webhook( $this->paypal_refund( '50.00' ) );
 		$this->assertSame( Order::REFUNDED, $this->order( $result )->status );
 		unset( $GLOBALS['feriae_test_uuid'] );
+	}
+
+	public function test_paypal_verification_sends_the_event_exactly_as_received(): void {
+		$this->paypal_routes();
+		// Escaped slashes, a decimal that would lose its zero, an empty object
+		// and spacing: all change if the body is decoded and encoded again.
+		$raw = '{ "id":"WH-9", "event_type":"PAYMENT.CAPTURE.COMPLETED", "create_time":"2026\/12\/23", "summary":"x", "resource":{"id":"CAP-404","amount":{"value":10.50},"supplementary_data":{}} }';
+
+		$this->assertSame( 200, $this->paypal_webhook( $raw )->get_status() );
+
+		$sent = $this->last_request( 'verify-webhook-signature' )['args']['body'];
+		$this->assertStringEndsWith( ',"webhook_event":' . trim( $raw ) . '}', $sent );
+		$body = json_decode( $sent, true );
+		$this->assertIsArray( $body, 'Still valid JSON.' );
+		$this->assertSame( 'WH-1', $body['webhook_id'] );
+		$this->assertSame( 'WH-9', $body['webhook_event']['id'] );
 	}
 
 	/**

@@ -261,19 +261,24 @@ final class Service {
 				// Resend at most once per window, keeping the owner's current link
 				// otherwise. Not for a response whose link staff ended by cancelling
 				// someone in it: a fresh link would re-open what they cancelled.
-				if ( '' !== $this->attendees->token_hash( $existing ) && \Feriae\Attendance\Guard::resend_allowed( 'rsvp:' . $existing ) ) {
+				if ( '' !== $this->attendees->token_hash( $existing ) && \Feriae\Attendance\Guard::resend_allowed( 'rsvp:' . $existing ) && \Feriae\Attendance\Guard::take_mail_budget() ) {
 					$token = self::new_token();
-					$this->rotate_token( $existing, $token );
+					$this->attendees->rotate_link( $existing, $token );
 					$this->mailer->manage_link( $event_id, $this->attendees->group( $existing ), $token );
 				}
 				// Reply as a new response would, so the form can't be used to
 				// find out who has responded.
 				$remaining = $type->remaining();
 				if ( $seats_after > 0 && null !== $remaining && $remaining < $seats_after ) {
-					return self::full( $remaining );
+					return self::full( $type, $remaining );
 				}
 				return Result::ok( $status, self::received_text( $status ) );
 			}
+		}
+
+		// A new response emails an address nobody has confirmed yet.
+		if ( ! $changing && ! \Feriae\Attendance\Guard::take_mail_budget() ) {
+			return Result::error( 'mail_busy', \Feriae\Attendance\Guard::mail_budget_text() );
 		}
 
 		// Claim the response before any seat arithmetic: of two concurrent
@@ -304,7 +309,7 @@ final class Service {
 			} else {
 				\Feriae\Attendance\Guard::note_attempt( 'rsvp', $ip_hash, self::RATE_SPAN );
 			}
-			return self::full( $this->types->get( $type->id )?->remaining() ?? 0 );
+			return self::full( $type, $this->types->get( $type->id )?->remaining() ?? 0 );
 		}
 		if ( $delta < 0 ) {
 			$this->types->release( $type->id, -$delta );
@@ -314,9 +319,11 @@ final class Service {
 			// Changing a response: keep the same private link. The new rows go
 			// in before the old ones go, so the link always finds the response.
 			$token_hash = $this->attendees->token_hash( $group );
+			$prev_hash  = $this->attendees->prev_token_hash( $group );
 		} else {
 			$token      = self::new_token();
 			$token_hash = Attendees::hash_token( $token );
+			$prev_hash  = '';
 		}
 		$group = $this->attendees->create_group(
 			array(
@@ -326,6 +333,7 @@ final class Service {
 				'ticket_type_id' => $type->id,
 				'event_id'       => $event_id,
 				'token_hash'     => $token_hash,
+				'prev_token_hash' => $prev_hash,
 				'ip_hash'        => $ip_hash,
 			),
 			$seats_after > 0 ? $seats_after : 1,
@@ -401,13 +409,21 @@ final class Service {
 			: __( 'Thanks for letting us know. Check your email for the details.', 'feriae' );
 	}
 
-	private static function full( int $remaining ): Result {
+	/**
+	 * The reply for a response that doesn't fit. It names the seats left
+	 * only when the event shows its count: otherwise the number, with the
+	 * capacity, would give the hidden count away.
+	 */
+	private static function full( TicketType $type, int $remaining ): Result {
+		if ( $remaining <= 0 ) {
+			return Result::error( 'full', __( 'Sorry, this event is full.', 'feriae' ) );
+		}
 		return Result::error(
 			'full',
-			$remaining > 0
+			$type->setting( 'show_count', true )
 				/* translators: %d: seats left */
 				? sprintf( _n( 'Only %d spot is left.', 'Only %d spots are left.', $remaining, 'feriae' ), $remaining )
-				: __( 'Sorry, this event is full.', 'feriae' )
+				: __( 'There aren’t enough spots left for that many people.', 'feriae' )
 		);
 	}
 
@@ -457,18 +473,12 @@ final class Service {
 		return ( $rows && Attendee::CANCELLED !== $rows[0]->status ) ? $rows : array();
 	}
 
-	private function rotate_token( string $group, string $token ): void {
-		global $wpdb;
-		$wpdb->update( \Feriae\Attendance\Schema::attendees(), array( 'token_hash' => Attendees::hash_token( $token ) ), array( 'group_uuid' => $group ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	}
-
 	/**
 	 * Whether a private link still opens its response: staff cancelling
 	 * someone ends it (Attendees::revoke_link()).
 	 */
 	private function link_still_valid( string $group, string $token ): bool {
-		$hash = $this->attendees->token_hash( $group );
-		return '' !== $hash && hash_equals( $hash, Attendees::hash_token( $token ) );
+		return $this->attendees->link_matches( $group, $token );
 	}
 
 	public static function new_token(): string {

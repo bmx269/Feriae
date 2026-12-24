@@ -36,8 +36,18 @@ final class Waitlist {
 		return $this->find_by( 'id', $id );
 	}
 
+	/**
+	 * The entry for a private link: its current one, or the one before it
+	 * (see WaitlistService::set_token()).
+	 */
 	public function by_token( string $token ): ?WaitlistEntry {
-		return strlen( $token ) < 20 ? null : $this->find_by( 'token_hash', Guard::hash_token( $token ) );
+		global $wpdb;
+		if ( strlen( $token ) < 20 ) {
+			return null;
+		}
+		$hash = Guard::hash_token( $token );
+		$row  = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE token_hash = %s OR prev_token_hash = %s LIMIT 1', Schema::waitlist(), $hash, $hash ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $row ? WaitlistEntry::from_row( $row ) : null;
 	}
 
 	private function find_by( string $column, string|int $value ): ?WaitlistEntry {

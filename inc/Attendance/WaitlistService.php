@@ -139,7 +139,14 @@ final class WaitlistService {
 			/* translators: %d: maximum people */
 			return WaitlistResult::error( 'invalid', sprintf( _n( 'You can join for up to %d person.', 'You can join for up to %d people.', $max, 'feriae' ), $max ) );
 		}
-		if ( null === $type->remaining() || $type->remaining() >= $quantity ) {
+		$ip_hash = Guard::hash_ip( (string) ( $input['ip'] ?? '' ) );
+		// Entries this IP created, plus its attempts that created none. Checked
+		// before the room check below, so it can't be used to count seats.
+		if ( $this->waitlist->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) + Guard::attempts( 'waitlist', $ip_hash ) >= self::RATE ) {
+			return WaitlistResult::error( 'rate_limited', __( 'Too many requests from your connection. Please try again later.', 'feriae' ) );
+		}
+		if ( self::has_room( $type, $quantity ) ) {
+			Guard::note_attempt( 'waitlist', $ip_hash, self::RATE_SPAN );
 			return WaitlistResult::error( 'available', __( 'There’s room now, so you can book directly.', 'feriae' ) );
 		}
 		$people = array();
@@ -160,18 +167,12 @@ final class WaitlistService {
 			$people = $answers['people'];
 		}
 
-		$ip_hash = Guard::hash_ip( (string) ( $input['ip'] ?? '' ) );
-		// Entries this IP created, plus its attempts that created none.
-		if ( $this->waitlist->count_recent_by_ip( $ip_hash, self::RATE_SPAN ) + Guard::attempts( 'waitlist', $ip_hash ) >= self::RATE ) {
-			return WaitlistResult::error( 'rate_limited', __( 'Too many requests from your connection. Please try again later.', 'feriae' ) );
-		}
-
 		// Same privacy rule as RSVP: never let someone else change an existing entry.
 		$existing = $this->waitlist->active_for_email( $type->id, $email );
 		if ( $existing ) {
 			Guard::note_attempt( 'waitlist', $ip_hash, self::RATE_SPAN );
 			// Resend at most once per window, keeping the owner's current link otherwise.
-			if ( Guard::resend_allowed( 'waitlist:' . $existing->id ) ) {
+			if ( Guard::resend_allowed( 'waitlist:' . $existing->id ) && Guard::take_mail_budget() ) {
 				$token = Guard::new_token();
 				$this->set_token( $existing->id, $token );
 				$this->mailer->manage( $existing, $token );
@@ -181,6 +182,10 @@ final class WaitlistService {
 			return WaitlistResult::ok( 'waitlisted', self::joined_text() );
 		}
 
+		// Joining emails an address nobody has confirmed yet.
+		if ( ! Guard::take_mail_budget() ) {
+			return WaitlistResult::error( 'mail_busy', Guard::mail_budget_text() );
+		}
 		$token = Guard::new_token();
 		$entry = $this->waitlist->add(
 			array(
@@ -373,12 +378,32 @@ final class WaitlistService {
 		return $count;
 	}
 
+	/**
+	 * Whether there's room to book instead of waiting. For an RSVP that hides
+	 * its count, any seat left counts as room: answering per quantity would
+	 * let anyone find the exact number of seats left, and so the count.
+	 */
+	private static function has_room( TicketType $type, int $quantity ): bool {
+		$remaining = $type->remaining();
+		if ( null === $remaining ) {
+			return true;
+		}
+		$hidden = 'rsvp' === $type->kind && ! $type->setting( 'show_count', true );
+		return $remaining >= ( $hidden ? 1 : $quantity );
+	}
+
 	public function waiting_count( int $ticket_type_id ): int {
 		return $this->waitlist->waiting_count( $ticket_type_id );
 	}
 
+	/**
+	 * Gives an entry a new private link and keeps the one before it working,
+	 * so a link sent again (to whoever submitted that address) can't break
+	 * the one in its owner's inbox.
+	 */
 	private function set_token( int $entry_id, string $token ): void {
 		global $wpdb;
-		$wpdb->update( Schema::waitlist(), array( 'token_hash' => Guard::hash_token( $token ) ), array( 'id' => $entry_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET prev_token_hash = token_hash, token_hash = %s WHERE id = %d', Schema::waitlist(), Guard::hash_token( $token ), $entry_id ) );
 	}
 }

@@ -28,10 +28,17 @@ final class ContentHardeningTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 		add_filter( 'pre_http_request', array( $this, 'respond' ), 10, 3 );
+		// No DNS in tests: feed hosts resolve to a documentation address.
+		add_filter( 'feriae/feeds/host_address', array( $this, 'public_address' ) );
+	}
+
+	public function public_address(): string {
+		return '203.0.113.10';
 	}
 
 	public function tear_down(): void {
 		remove_filter( 'pre_http_request', array( $this, 'respond' ) );
+		remove_filter( 'feriae/feeds/host_address', array( $this, 'public_address' ) );
 		remove_shortcode( 'feriae_test_probe' );
 		parent::tear_down();
 	}

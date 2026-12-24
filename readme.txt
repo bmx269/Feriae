@@ -130,6 +130,6 @@ Nothing, unless you first turn on **Delete all event data when the plugin is del
 * First release in the plugin directory.
 * New filter bar: search, category, date shortcuts, venue, free events, day of the week, event attributes, and ACF fields, set up under Settings → Filters.
 * Check-in from each date's guest list, and design options in every block's Styles tab.
-* Security hardening across bookings, payments, and calendar import, with 67 new security tests.
+* Security hardening across bookings, payments, and calendar import, with 90 new security tests.
 
 Full notes for every version: https://github.com/bmx269/Feriae/blob/main/CHANGELOG.md

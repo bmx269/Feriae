@@ -26,10 +26,17 @@ test.describe( 'Tickets', () => {
 		await humanPause( page );
 		await tickets.getByRole( 'button', { name: 'Get tickets' } ).click();
 
-		await expect( page ).toHaveURL( /feriae_order_token=/ );
+		await expect( page ).toHaveURL( /feriae_checkout=done/ );
 		const order = page.locator( '.feriae-tickets__order' );
 		await expect( order ).toContainText( 'Reserved — payment due' );
 		await expect( order.locator( 'code' ) ).toHaveCount( 3 );
+
+		// The private token leaves the address bar (and analytics), but a
+		// reload still shows the order.
+		await expect( page ).not.toHaveURL( /feriae_order_token=/ );
+		await page.reload();
+		await expect( order ).toContainText( 'Reserved — payment due' );
+		await expect( page ).not.toHaveURL( /feriae_order_token=/ );
 	} );
 
 	test( 'buying without JavaScript works', async ( { browser } ) => {

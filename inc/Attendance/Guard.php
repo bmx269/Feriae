@@ -36,6 +36,9 @@ final class Guard {
 	/** POST field holding a no-JS form's nonce. Not _wpnonce, which the REST API reads as its own. */
 	public const NONCE_FIELD = 'feriae_nonce';
 
+	/** Emails per hour public forms may send to unconfirmed addresses (see take_mail_budget()). */
+	public const MAIL_PER_HOUR = 200;
+
 	/** Bucket used when the visitor IP is missing or not an IP address. */
 	private const UNKNOWN_IP = 'unknown';
 
@@ -109,6 +112,42 @@ final class Guard {
 		 */
 		$max = (int) apply_filters( 'feriae/form_max_age', self::MAX_AGE );
 		return $max > 0 && $age > $max;
+	}
+
+	/**
+	 * Takes one email from the site-wide hourly budget for mail that public
+	 * forms send to an address nobody has confirmed (a new RSVP, a waitlist
+	 * sign-up, a free or pay-at-the-door order, a link sent again). Per-IP
+	 * limits stop one connection; this stops many connections together from
+	 * using the site to send its mail, with a name they typed, to any
+	 * address. Returns false once the hour's budget is spent.
+	 */
+	public static function take_mail_budget(): bool {
+		/**
+		 * Filters how many emails public forms may send per hour to addresses
+		 * nobody has confirmed. Mail after a payment, or to an address that
+		 * already holds a private link, doesn't count. 0 turns the limit off.
+		 *
+		 * @param int $limit Emails per hour. Default 200.
+		 */
+		$limit = (int) apply_filters( 'feriae/public_mail_per_hour', self::MAIL_PER_HOUR );
+		if ( $limit <= 0 ) {
+			return true;
+		}
+		$key  = 'feriae_mail_' . gmdate( 'YmdH' );
+		$sent = (int) get_transient( $key );
+		if ( $sent >= $limit ) {
+			return false;
+		}
+		set_transient( $key, $sent + 1, HOUR_IN_SECONDS );
+		return true;
+	}
+
+	/**
+	 * The reply when the hourly mail budget is spent.
+	 */
+	public static function mail_budget_text(): string {
+		return __( 'We’re getting a lot of sign-ups right now. Please try again in a few minutes.', 'feriae' );
 	}
 
 	/**

@@ -50,6 +50,7 @@ final class Attendees {
 					'uuid'           => wp_generate_uuid4(),
 					'group_uuid'     => $group,
 					'token_hash'     => (string) ( $data['token_hash'] ?? '' ),
+					'prev_token_hash' => (string) ( $data['prev_token_hash'] ?? '' ),
 					'order_id'       => (int) ( $data['order_id'] ?? 0 ),
 					'ticket_type_id' => (int) $data['ticket_type_id'],
 					'event_id'       => (int) $data['event_id'],
@@ -179,7 +180,9 @@ final class Attendees {
 		if ( strlen( $token ) < 20 ) {
 			return null;
 		}
-		$group = $wpdb->get_var( $wpdb->prepare( 'SELECT group_uuid FROM %i WHERE token_hash = %s LIMIT 1', Schema::attendees(), self::hash_token( $token ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		// The current link, or the one before it (see rotate_link()).
+		$hash  = self::hash_token( $token );
+		$group = $wpdb->get_var( $wpdb->prepare( 'SELECT group_uuid FROM %i WHERE token_hash = %s OR prev_token_hash = %s LIMIT 1', Schema::attendees(), $hash, $hash ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return $group ?: null;
 	}
 
@@ -230,7 +233,41 @@ final class Attendees {
 	 */
 	public function revoke_link( string $group_uuid ): void {
 		global $wpdb;
-		$wpdb->update( Schema::attendees(), array( 'token_hash' => '' ), array( 'group_uuid' => $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( Schema::attendees(), array( 'token_hash' => '', 'prev_token_hash' => '' ), array( 'group_uuid' => $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Gives a response a new private link and keeps the one before it
+	 * working. A link is sent again when someone submits the form with an
+	 * address that already responded; if that replaced the old link, anyone
+	 * knowing the address could break the link in its owner's inbox. One
+	 * earlier link stays valid, so the owner always has a working link.
+	 */
+	public function rotate_link( string $group_uuid, string $token ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET prev_token_hash = token_hash, token_hash = %s WHERE group_uuid = %s', Schema::attendees(), self::hash_token( $token ), $group_uuid ) );
+	}
+
+	/**
+	 * Whether a token is the response's current or previous private link.
+	 */
+	public function link_matches( string $group_uuid, string $token ): bool {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT token_hash, prev_token_hash FROM %i WHERE group_uuid = %s ORDER BY id LIMIT 1', Schema::attendees(), $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( ! $row || '' === (string) $row->token_hash ) {
+			return false; // Revoked.
+		}
+		$hash = self::hash_token( $token );
+		return hash_equals( (string) $row->token_hash, $hash ) || ( '' !== (string) $row->prev_token_hash && hash_equals( (string) $row->prev_token_hash, $hash ) );
+	}
+
+	/**
+	 * The hash of a response's previous private link ('' if none).
+	 */
+	public function prev_token_hash( string $group_uuid ): string {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT prev_token_hash FROM %i WHERE group_uuid = %s ORDER BY id LIMIT 1', Schema::attendees(), $group_uuid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**

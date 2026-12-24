@@ -155,7 +155,7 @@ final class RsvpTest extends TestCase {
 		$this->assertSame( 2, $this->sold( $id ), 'Seats unchanged.' );
 		$this->assertSame( 'Ada Lovelace', ( new Attendees() )->group( $original->group )[0]->name );
 		$this->assertStringContainsString( 'already has a response', $this->last_email()->body );
-		$this->assertSame( array(), $this->rsvp->response_for_token( $old ), 'The old link is replaced.' );
+		$this->assertCount( 2, $this->rsvp->response_for_token( $old ), 'The link in the owner’s inbox still works.' );
 		$this->assertCount( 2, $this->rsvp->response_for_token( $this->token_from_last_email() ) );
 	}
 

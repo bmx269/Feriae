@@ -35,6 +35,8 @@ final class Checkout {
 	public const MAX_TICKETS  = 50;
 	public const RATE         = 10;  // Orders per IP per window.
 	public const RATE_SPAN    = 600; // Seconds.
+	public const MAX_HELD     = 20;  // Unpaid seats per IP or email per event (see held_seats()).
+	public const HELD_SPAN    = DAY_IN_SECONDS;
 
 	public function __construct(
 		private TicketTypes $types = new TicketTypes(),
@@ -221,6 +223,24 @@ final class Checkout {
 			/* translators: %d: maximum tickets */
 			return CheckoutResult::error( 'invalid', sprintf( __( 'You can buy up to %d tickets in one order.', 'feriae' ), self::MAX_TICKETS ) );
 		}
+		// Seats not yet paid for, per IP and per email. The order limit above
+		// counts orders, so without this one script could keep most of an
+		// event on hold, or take it with free or pay-at-the-door orders.
+		if ( ! $offer ) {
+			$largest = max( array_map( static fn( array $line ) => (int) $line['type']->setting( 'max_per_order', 10 ), $lines ) );
+			/**
+			 * Filters how many unpaid seats (held for payment, free, or pay at
+			 * the door) one IP address or email address may take for an event
+			 * in a day. Never less than the largest order allowed.
+			 *
+			 * @param int $limit    Seats. Default 20.
+			 * @param int $event_id Event ID.
+			 */
+			$limit = max( $largest, (int) apply_filters( 'feriae/checkout/max_held_seats', self::MAX_HELD, $event_id ) );
+			if ( $this->held_seats( $event_id, $ip_hash, $email ) + $count > $limit ) {
+				return CheckoutResult::error( 'held_limit', self::held_limit_text() );
+			}
+		}
 
 		$gateway = null;
 		if ( $total > 0 ) {
@@ -228,6 +248,15 @@ final class Checkout {
 			if ( ! $gateway || ! $gateway->is_available( $currency ) ) {
 				return CheckoutResult::error( 'invalid', __( 'Please choose how you’d like to pay.', 'feriae' ) );
 			}
+		}
+
+		// Free and pay-at-the-door orders are confirmed by email straight away,
+		// to an address nobody has confirmed. (A paid order is emailed only
+		// once the provider confirms payment; a waitlist offer was already
+		// emailed to its owner.)
+		$mails_now = ! $offer && ( null === $gateway || 'manual' === $gateway->id() );
+		if ( $mails_now && ! Guard::take_mail_budget() ) {
+			return CheckoutResult::error( 'mail_busy', Guard::mail_budget_text() );
 		}
 
 		// A waitlist offer's seats belong to whichever request moves it from
@@ -322,8 +351,22 @@ final class Checkout {
 				$this->confirm_unpaid( $this->orders->get( $order->id ) );
 				return CheckoutResult::confirmed( $order, $token, __( 'Your tickets are reserved. We’ve emailed you the details.', 'feriae' ) );
 			default:
+				// The provider's own error can describe the site's account or
+				// settings: keep it with the order for the organiser, and tell
+				// the buyer only that it didn't work.
+				$failed = $this->orders->get( $order->id );
+				if ( $failed && '' !== $result->message ) {
+					$this->orders->update( $failed->id, array( 'meta' => array_merge( $failed->meta, array( 'payment_error' => mb_substr( $result->message, 0, 500 ) ) ) ) );
+				}
 				$this->release( $this->orders->get( $order->id ), Order::FAILED );
-				return CheckoutResult::error( 'payment_failed', $result->message ?: __( 'We couldn’t start the payment. Please try again.', 'feriae' ) );
+				/**
+				 * Fires when a payment provider refused to start a payment.
+				 *
+				 * @param Order  $order   The failed order.
+				 * @param string $message The provider's error message (not shown to the buyer).
+				 */
+				do_action( 'feriae/tickets/payment_start_failed', $this->orders->get( $order->id ), $result->message );
+				return CheckoutResult::error( 'payment_failed', __( 'We couldn’t start the payment. Please try again, or contact the organiser if it keeps happening.', 'feriae' ) );
 		}
 	}
 
@@ -506,6 +549,32 @@ final class Checkout {
 		}
 	}
 
+	/**
+	 * Seats in this event's recent orders from this IP or email that hold
+	 * seats without payment: waiting for the provider, free, or pay at the
+	 * door.
+	 */
+	private function held_seats( int $event_id, string $ip_hash, string $email ): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COALESCE( SUM( i.quantity ), 0 ) FROM %i o INNER JOIN %i i ON i.order_id = o.id
+				WHERE o.event_id = %d AND ( o.ip_hash = %s OR o.email = %s ) AND o.created_utc >= %s
+				AND ( o.status IN ( %s, %s ) OR ( o.status = %s AND o.total_minor = 0 ) )',
+				Schema::orders(),
+				Schema::order_items(),
+				$event_id,
+				$ip_hash,
+				$email,
+				gmdate( 'Y-m-d H:i:s', time() - self::HELD_SPAN ),
+				Order::PENDING,
+				Order::UNPAID,
+				Order::COMPLETED
+			)
+		);
+	}
+
 	private function recent_orders( string $ip_hash ): int {
 		global $wpdb;
 		if ( '' === $ip_hash ) {
@@ -539,6 +608,10 @@ final class Checkout {
 	/**
 	 * The page of the order's date (or of the event or series).
 	 */
+	public static function held_limit_text(): string {
+		return __( 'You already have the most tickets you can reserve for this event without paying. Please complete or cancel an earlier order.', 'feriae' );
+	}
+
 	public static function order_page( Order $order ): string {
 		$type = self::order_type( $order );
 		return $type ? TicketTypes::url( $type ) : (string) get_permalink( $order->event_id );

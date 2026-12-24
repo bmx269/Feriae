@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-Security release. It hardens bookings, payments, and calendar import, with 67 new security tests, and changes how some forms reply. It also brings a new filter bar, check-in from each date's guest list, and design options for every block.
+Security release. It hardens bookings, payments, and calendar import, with 90 new security tests, and changes how some forms reply. It also brings a new filter bar, check-in from each date's guest list, and design options for every block.
 
 ### Added
 
@@ -45,6 +45,16 @@ Security release. It hardens bookings, payments, and calendar import, with 67 ne
 - The RSVP, ticket, and waitlist forms check a nonce when they post without JavaScript. When a cached page's nonce has expired, the visitor is sent back to a fresh copy of the form to submit again.
 - With "Show how many are going" off, the public RSVP summary also hides seats left and capacity.
 - Attendee, order, and waitlist lists across all events also need the right to edit published and private events.
+- With "Show how many are going" off, the count can't be worked out some other way: RSVP settings are no longer in the public REST API, and full-event and waitlist replies no longer say how many places are left.
+- Sending a private RSVP or waitlist link again keeps the link already sent working, so someone who knows a guest's email can't break the link in the guest's inbox. Only the newest two links work.
+- Public forms send at most 200 emails an hour to addresses nobody has confirmed (filter: feriae/public_mail_per_hour). Past that, visitors are asked to try again in a few minutes.
+- One connection or email address can hold up to 20 unpaid tickets per event a day, or one order's maximum if that's higher (filter: feriae/checkout/max_held_seats).
+- A Stripe payment completed after its hold expired is recorded when the buyer returns, even without a webhook.
+- Payment provider errors are no longer shown to buyers. They're kept on the order, and the feriae/tickets/payment_start_failed action receives them.
+- PayPal notifications are verified with the body exactly as PayPal sent it, so genuine notifications no longer fail verification after being re-encoded.
+- Private links in the address bar are moved into the browser tab's history state as the page loads, so they don't reach analytics or Referer headers. Reloading the page still shows the order or response.
+- Calendar feeds connect only to the public address that was checked, and each redirect is checked before it's followed (at most 3). This closes DNS rebinding to internal addresses. Repeats that ended long ago are skipped without expanding their dates.
+- Site Health warns when the site seems to be behind a proxy or CDN that hides visitor addresses, since that makes every visitor share one rate limit.
 
 ## 0.1.0
 

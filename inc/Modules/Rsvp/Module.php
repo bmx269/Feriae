@@ -97,6 +97,9 @@ final class Module extends AbstractModule {
 			'type'              => 'object',
 			'default'           => Service::defaults(),
 			'sanitize_callback' => array( self::class, 'sanitize_config' ),
+			// Editors only: capacity alone, with the seats left that the form
+			// shows, gives away a going count the event may hide.
+			'feriae_private'    => true,
 			'show_in_rest'      => array(
 				'schema' => array(
 					'type'                 => 'object',

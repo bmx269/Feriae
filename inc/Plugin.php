@@ -71,6 +71,8 @@ final class Plugin {
 		\Feriae\Attendance\Cleanup::register();
 		\Feriae\Attendance\Privacy::register();
 		\Feriae\Attendance\Pass::register();
+		\Feriae\Attendance\PrivateLinks::register();
+		\Feriae\Attendance\ProxyCheck::register();
 		\Feriae\Attendance\CheckIn::register();
 		$rest = new OccurrencesController( $this->occurrences );
 		$rest->register();

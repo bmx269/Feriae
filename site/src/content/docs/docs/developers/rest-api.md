@@ -19,7 +19,7 @@ Events, venues, organizers, and categories are ordinary post types and a taxonom
 | `/wp/v2/event-categories` | Event categories |
 | `/wp/v2/feriae-series` | Series (series module) |
 
-Event fields such as `_feriae_start`, `_feriae_end`, `_feriae_timezone`, and `_feriae_venue_id` are registered meta, read and written through the `meta` property. Events on other enabled post types (posts, pages) carry the same meta on those types' routes.
+Event fields such as `_feriae_start`, `_feriae_end`, `_feriae_timezone`, and `_feriae_venue_id` are registered meta, read and written through the `meta` property. Events on other enabled post types (posts, pages) carry the same meta on those types' routes. RSVP and ticket settings (`_feriae_rsvp`, `_feriae_tickets`) are included only for users who can edit the event: they hold capacities, which would give away a hidden "going" count. Visitors get the public numbers from the RSVP summary route.
 
 ## Occurrences
 
@@ -123,10 +123,12 @@ All need `manage_options`.
 
 ## Permissions on list routes
 
-`GET /attendees`, `/attendees/dates`, `/orders`, and `/waitlist` need `edit_post` on the event when `event` is given. Without `event`, they need the capability from the `feriae/attendees/capability` filter, `edit_others_posts` by default.
+`GET /attendees`, `/attendees/dates`, `/orders`, and `/waitlist` need `edit_post` on the event when `event` is given. Without `event`, they need the capability from the `feriae/attendees/capability` filter (`edit_others_posts` by default), and also the right to edit others', published, and private events of every event post type.
 
 ## Public form routes
 
 The public RSVP, order, and waitlist REST routes don't need a nonce, so they work on cached pages. (The no-JavaScript versions of the forms, which post to `admin-post.php`, carry one in a `feriae_nonce` field and send the visitor back to submit again when it has expired.) The REST routes are protected by a honeypot field (`website`, which must be empty), a signed timestamp (`ts`, which rejects submissions made in under 2 seconds or more than two weeks after the form was rendered), and a per-IP rate limit on hashed IPs. Send `website` and `ts` from the rendered form when you post to them from your own front end. An order posted with a timestamp that is too old gets a 422 with `code` `stale` and a fresh `ts` to resubmit with.
 
-The rate limit counts IPv4 addresses one by one and IPv6 addresses per /64 network. A request with no usable address shares one limit with all others like it. Behind a reverse proxy or CDN every visitor arrives from the proxy's address and shares its limit, so use the [`feriae/client_ip`](/Feriae/docs/developers/hooks/) filter to return the real client address.
+The rate limit counts IPv4 addresses one by one and IPv6 addresses per /64 network. A request with no usable address shares one limit with all others like it. Behind a reverse proxy or CDN every visitor arrives from the proxy's address and shares its limit, so use the [`feriae/client_ip`](/Feriae/docs/developers/hooks/) filter to return the real client address. Site Health warns when a site looks like it needs this.
+
+Two more limits also answer `429`. Forms that email an unconfirmed address share an hourly mail budget (`feriae/public_mail_per_hour`, default 200); past it, the `code` is `mail_busy`. One connection or email address can hold a limited number of unpaid tickets per event a day (`feriae/checkout/max_held_seats`, default 20); past it, an order's `code` is `held_limit`.

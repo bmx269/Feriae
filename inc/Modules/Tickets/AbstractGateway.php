@@ -45,6 +45,17 @@ abstract class AbstractGateway implements Gateway {
 		return PaymentResult::pending();
 	}
 
+	/**
+	 * Whether handle_return() only confirms a payment the buyer already made
+	 * (it never takes money itself). The return then also completes an
+	 * order whose hold expired while the buyer was paying, the way a webhook
+	 * would; a gateway that captures on return must not, or a buyer could be
+	 * charged after their hold ran out.
+	 */
+	public function return_only_confirms(): bool {
+		return false;
+	}
+
 	public function handle_webhook( \WP_REST_Request $request ): \WP_REST_Response {
 		return new \WP_REST_Response( array( 'ok' => false ), 404 );
 	}

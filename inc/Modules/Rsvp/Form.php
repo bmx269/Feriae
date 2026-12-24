@@ -100,8 +100,10 @@ final class Form {
 		$going  = $lead ? Attendee::GOING === $lead->status : true;
 		$people = $lead && $going ? count( $existing ) : 1;
 		$max    = (int) $type->setting( 'max_per_response', 1 );
-		if ( null !== $type->remaining() ) {
-			// Can't ask for more seats than are left (plus the ones you already hold).
+		if ( null !== $type->remaining() && $type->setting( 'show_count', true ) ) {
+			// Can't ask for more seats than are left (plus the ones you already
+			// hold). Not when the count is hidden: the menu would show the
+			// number; the server still refuses a response that doesn't fit.
 			$max = max( 1, min( $max, $type->remaining() + ( $lead && $going ? $people : 0 ) ) );
 		}
 
@@ -293,8 +295,9 @@ final class Form {
 			'full'         => __( 'Sorry, there aren’t enough spots left.', 'feriae' ),
 			'closed'       => __( 'RSVPs for this event are closed.', 'feriae' ),
 			'rate_limited' => __( 'Too many responses from your connection. Please try again later.', 'feriae' ),
+			'mail_busy'    => \Feriae\Attendance\Guard::mail_budget_text(),
 			'stale'        => \Feriae\Attendance\Guard::stale_text(),
-			'fields'      => __( 'Please fill in the details for everyone you’re RSVP’ing for.', 'feriae' ),
+			'fields'       => __( 'Please fill in the details for everyone you’re RSVP’ing for.', 'feriae' ),
 			'busy'         => __( 'Your RSVP is being updated. Please try again in a moment.', 'feriae' ),
 			'checked_in'   => __( 'You’ve already been checked in, so this RSVP can’t be changed online. Please contact the organizer.', 'feriae' ),
 		);

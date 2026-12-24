@@ -211,7 +211,7 @@ final class Privacy {
 		);
 		self::leave_waitlists( $email );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery
-		$attendees = (int) $wpdb->update( Schema::attendees(), $anon + array( 'fields' => '{}', 'updated_utc' => $now ), array( 'email' => $email ) );
+		$attendees = (int) $wpdb->update( Schema::attendees(), $anon + array( 'prev_token_hash' => '', 'fields' => '{}', 'updated_utc' => $now ), array( 'email' => $email ) );
 		$orders    = (int) $wpdb->update( Schema::orders(), $anon + array( 'updated_utc' => $now ), array( 'email' => $email ) );
 		$waitlist  = (int) $wpdb->delete( Schema::waitlist(), array( 'email' => $email ) );
 		foreach ( self::guest_entries( $email ) as $match ) {

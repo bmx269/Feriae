@@ -242,6 +242,7 @@ final class Rest {
 			'closed'       => 403,
 			'disabled'     => 404,
 			'rate_limited' => 429,
+			'mail_busy'    => 429,
 			'invalid'      => 422,
 			'stale'        => 422,
 		);

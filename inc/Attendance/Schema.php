@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION        = '6';
+	public const VERSION        = '7';
 	public const VERSION_OPTION = 'feriae_attendance_db_version';
 
 	public static function ticket_types(): string {
@@ -92,13 +92,16 @@ final class Schema {
 		}
 
 		// One row per person. group_uuid ties a response (or order) together;
-		// token_hash authorises the private "change or cancel" link.
+		// token_hash authorises the private "change or cancel" link, and
+		// prev_token_hash the one before it, so a link sent again (to whoever
+		// asked with that address) doesn't break the one already in the inbox.
 		dbDelta(
 			'CREATE TABLE ' . self::attendees() . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   uuid char(36) NOT NULL,
   group_uuid char(36) NOT NULL,
   token_hash char(64) NOT NULL DEFAULT '',
+  prev_token_hash char(64) NOT NULL DEFAULT '',
   order_id bigint(20) unsigned NOT NULL DEFAULT 0,
   ticket_type_id bigint(20) unsigned NOT NULL,
   event_id bigint(20) unsigned NOT NULL,
@@ -119,7 +122,9 @@ final class Schema {
   KEY ticket_type (ticket_type_id),
   KEY email (email(100)),
   KEY ip_created (ip_hash,created_utc),
-  KEY security_code (security_code)
+  KEY security_code (security_code),
+  KEY token_hash (token_hash),
+  KEY prev_token_hash (prev_token_hash)
 ) {$charset};"
 		);
 
@@ -180,6 +185,7 @@ final class Schema {
   quantity int(10) unsigned NOT NULL DEFAULT 1,
   status varchar(20) NOT NULL DEFAULT 'waiting',
   token_hash char(64) NOT NULL DEFAULT '',
+  prev_token_hash char(64) NOT NULL DEFAULT '',
   ip_hash char(64) NOT NULL DEFAULT '',
   order_id bigint(20) unsigned NOT NULL DEFAULT 0,
   offer_expires_utc datetime DEFAULT NULL,
@@ -191,6 +197,7 @@ final class Schema {
   KEY type_status (ticket_type_id,status,id),
   KEY status_expires (status,offer_expires_utc),
   KEY token_hash (token_hash),
+  KEY prev_token_hash (prev_token_hash),
   KEY email (email(100)),
   KEY ip_created (ip_hash,created_utc)
 ) {$charset};"
