@@ -199,6 +199,9 @@ final class Rest {
 			'payment_failed' => 502,
 		);
 		$data = $result->to_array();
+		if ( $result->ok ) {
+			$data['redirect'] = Module::payment_url( $result ); // The script follows it.
+		}
 		if ( 'stale' === $result->code ) {
 			// The form's timestamp came from a page cached too long: hand the
 			// script a fresh one (already past the minimum fill time) to resubmit with.

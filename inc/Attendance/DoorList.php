@@ -305,7 +305,7 @@ final class DoorList {
 	 */
 	public static function date( Occurrence $occurrence ): array {
 		$today    = current_datetime()->format( 'Y-m-d' );
-		$venue    = (int) get_post_meta( $occurrence->event_id, '_feriae_venue_id', true );
+		$venue    = $occurrence->event()?->venue(); // Published venues only.
 		$is_today = $occurrence->start->format( 'Y-m-d' ) <= $today && $today <= $occurrence->end->format( 'Y-m-d' );
 		return array(
 			'event'      => $occurrence->event_id,

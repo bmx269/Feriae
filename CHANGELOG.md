@@ -10,6 +10,13 @@ Fixes from the second WordPress.org plugin review, and the first version in the 
 - PayPal access tokens are sanitized and checked before they're cached. One in the wrong format is refused.
 - Payment IDs and error messages from payment providers, including gateways from add-ons, are sanitized before they're saved with the order.
 - A calendar feed's ETag, Last-Modified date, event UIDs, and error messages are sanitized before they're stored. A UID that isn't plain text is stored as a hash, and events already imported are still recognised.
+- Checkout with JavaScript now makes the same check as checkout without it: buyers are sent only to the payment provider's own pages. A payment gateway from an add-on must list its hosts in `redirect_hosts()`.
+- The guest list shows a date's venue only when it's a published venue, so it can't show the title of another post.
+- Data printed in script tags on admin and editor screens has its angle brackets encoded.
+
+### Fixed
+
+- Backslashes are kept when a date becomes its own event or a series is split. Before, block settings that contain them could be damaged in the copy. The same goes for events made with the create-event ability, reasons for cancelling or postponing, and names of imported calendars.
 
 ## 0.2.1
 

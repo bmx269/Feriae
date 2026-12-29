@@ -70,4 +70,6 @@ add_filter( 'feriae/tickets/gateways', function ( array $gateways ) {
 } );
 ```
 
+If your gateway sends buyers to a payment page on another site, extend `AbstractGateway` and list that page's host in `redirect_hosts()`. Checkout refuses any other host and shows the event page instead.
+
 Your gateway's `settings_fields()` appear automatically in the Tickets settings tab, and its webhook endpoint is `/wp-json/feriae/v1/gateways/{id}/webhook`.

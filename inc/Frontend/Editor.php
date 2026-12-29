@@ -127,7 +127,7 @@ final class Editor {
 		if ( is_readable( PLUGIN_DIR . "/build/editor/{$name}.css" ) ) {
 			wp_enqueue_style( $handle, plugins_url( "build/editor/{$name}.css", PLUGIN_FILE ), array( 'wp-components' ), $asset['version'] );
 		}
-		wp_add_inline_script( $handle, 'window.feriae = ' . wp_json_encode( $config ) . ';', 'before' );
+		wp_add_inline_script( $handle, 'window.feriae = ' . wp_json_encode( $config, JSON_HEX_TAG ) . ';', 'before' );
 	}
 
 	public function meta_box( \WP_Post $post ): void {

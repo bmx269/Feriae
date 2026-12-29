@@ -266,7 +266,7 @@ final class Importer {
 		}
 		$meta['_feriae_venue_id'] = $venue;
 		foreach ( $meta as $meta_key => $value ) {
-			update_post_meta( $id, $meta_key, $value );
+			update_post_meta( $id, $meta_key, wp_slash( $value ) );
 		}
 		if ( $this->category && is_object_in_taxonomy( $this->post_type, PostTypes::CATEGORY ) ) {
 			wp_set_object_terms( $id, array( $this->category ), PostTypes::CATEGORY, true );

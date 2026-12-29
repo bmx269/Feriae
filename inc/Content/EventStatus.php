@@ -101,7 +101,7 @@ final class EventStatus {
 		$reason = self::sanitize_reason( $reason );
 		if ( '' === $date ) {
 			update_post_meta( $event_id, '_feriae_status', $status );
-			update_post_meta( $event_id, '_feriae_status_reason', self::SCHEDULED === $status ? '' : $reason );
+			update_post_meta( $event_id, '_feriae_status_reason', self::SCHEDULED === $status ? '' : wp_slash( $reason ) );
 			return true;
 		}
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! feriae()->occurrences()->on_date( $event_id, $date ) ) {
@@ -115,7 +115,7 @@ final class EventStatus {
 				'reason' => $reason,
 			);
 		}
-		update_post_meta( $event_id, '_feriae_date_status', self::sanitize_dates( $dates ) );
+		update_post_meta( $event_id, '_feriae_date_status', wp_slash( self::sanitize_dates( $dates ) ) );
 		return true;
 	}
 

@@ -409,14 +409,35 @@ final class Module extends AbstractModule {
 	 * address goes to the event page instead.
 	 */
 	public static function redirect_to_payment( CheckoutResult $result ): void {
+		self::with_payment_hosts( $result, static fn( string $url ) => wp_safe_redirect( $url, 303 ) );
+	}
+
+	/**
+	 * Where the script sends the buyer from a placed order. The same check as
+	 * redirect_to_payment(), so both checkouts go to the same places.
+	 */
+	public static function payment_url( CheckoutResult $result ): string {
+		return self::with_payment_hosts( $result, static fn( string $url ): string => $url );
+	}
+
+	/**
+	 * Calls $use with the order's checked address, while the hosts of its
+	 * gateway's payment pages are allowed for redirects.
+	 *
+	 * @param callable(string): mixed $use Receives the address.
+	 */
+	private static function with_payment_hosts( CheckoutResult $result, callable $use ): mixed {
 		$gateway = $result->order ? Gateways::get( $result->order->gateway ) : null;
 		$hosts   = $gateway instanceof AbstractGateway ? $gateway->redirect_hosts() : array();
 		$allow   = static fn( array $allowed ): array => array_merge( $allowed, $hosts );
 		$page    = ( $result->order ? Checkout::order_page( $result->order ) : home_url( '/' ) ) . '#tickets';
 
 		add_filter( 'allowed_redirect_hosts', $allow );
-		wp_safe_redirect( wp_validate_redirect( $result->redirect, $page ), 303 );
-		remove_filter( 'allowed_redirect_hosts', $allow );
+		try {
+			return $use( wp_validate_redirect( $result->redirect, $page ) ?: $page );
+		} finally {
+			remove_filter( 'allowed_redirect_hosts', $allow );
+		}
 	}
 
 	/**

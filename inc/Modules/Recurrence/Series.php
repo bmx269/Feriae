@@ -143,8 +143,10 @@ final class Series {
 	private static function copy( Event $event, Occurrence $occurrence, array $recurrence ): int|WP_Error {
 		$post = $event->post;
 		list( $status, $author ) = self::status_and_author( $post );
+		// Stored values go back in through functions that unslash their input,
+		// so slash them: the copy keeps every backslash (block JSON has them).
 		$id   = wp_insert_post(
-			array(
+			wp_slash( array(
 				'post_type'    => $post->post_type,
 				'post_status'  => $status,
 				'post_author'  => $author,
@@ -155,7 +157,7 @@ final class Series {
 				'menu_order'   => $post->menu_order,
 				'post_password' => $post->post_password,
 				'comment_status' => $post->comment_status,
-			),
+			) ),
 			true
 		);
 		if ( is_wp_error( $id ) ) {
@@ -167,7 +169,7 @@ final class Series {
 				continue;
 			}
 			foreach ( $values as $value ) {
-				add_post_meta( $id, $key, maybe_unserialize( $value ) );
+				add_post_meta( $id, $key, wp_slash( maybe_unserialize( $value ) ) );
 			}
 		}
 		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {

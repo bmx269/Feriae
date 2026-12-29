@@ -95,7 +95,7 @@ final class Feed {
 			array(
 				'post_type'   => self::POST_TYPE,
 				'post_status' => 'publish',
-				'post_title'  => self::name_from( (string) ( $data['name'] ?? '' ), $url ),
+				'post_title'  => wp_slash( self::name_from( (string) ( $data['name'] ?? '' ), $url ) ),
 				'post_author' => get_current_user_id(),
 			),
 			true
@@ -123,7 +123,7 @@ final class Feed {
 		}
 		$post = array();
 		if ( isset( $data['name'] ) ) {
-			$post['post_title'] = self::name_from( (string) $data['name'], $this->url() );
+			$post['post_title'] = wp_slash( self::name_from( (string) $data['name'], $this->url() ) );
 		}
 		// An owner who left or lost the right to add events: whoever saves it takes it over.
 		$user = get_current_user_id();
@@ -234,7 +234,7 @@ final class Feed {
 			$this->unlock();
 		}
 
-		update_post_meta( $this->id(), self::LAST, $result );
+		update_post_meta( $this->id(), self::LAST, wp_slash( $result ) );
 		$interval = self::FREQUENCIES[ $this->frequency() ];
 		$next     = ! empty( $result['partial'] ) ? time() + MINUTE_IN_SECONDS : ( $interval ? time() + $interval : 0 );
 		update_post_meta( $this->id(), self::NEXT, $next );
@@ -285,9 +285,11 @@ final class Feed {
 			update_post_meta(
 				$this->id(),
 				self::CACHE,
-				array(
-					'etag'     => $fetched['etag'],
-					'modified' => $fetched['modified'],
+				wp_slash(
+					array(
+						'etag'     => $fetched['etag'],
+						'modified' => $fetched['modified'],
+					)
 				)
 			);
 		}
