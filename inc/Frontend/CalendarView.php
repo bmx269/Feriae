@@ -1097,7 +1097,7 @@ final class CalendarView {
 					$data['hasLinks'] = (bool) $data['links'];
 					break;
 				case 'website':
-					$data['website'] = $event->url();
+					$data['website'] = esc_url_raw( $event->url() );
 					break;
 				case 'ics':
 					$data['ics'] = $ical ? add_query_arg( \Feriae\Modules\ICal\Module::QUERY_VAR, '1', feriae_occurrence_url( $occurrence ) ) : '';

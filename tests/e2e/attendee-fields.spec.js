@@ -1,6 +1,6 @@
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { rest } = require( './helpers' );
+const { rest, newPost } = require( './helpers' );
 
 const humanPause = ( page ) => page.waitForTimeout( 2100 );
 
@@ -188,5 +188,43 @@ test.describe( 'Attendee questions', () => {
 			[ 'Reader One', 'Audio' ],
 			[ 'Reader Two', 'Large print' ],
 		] );
+	} );
+
+	test( 'saving a question set says when it fails, and keeps its name', async ( {
+		page,
+	} ) => {
+		let failing = true;
+		await page.route( /\/feriae\/v1\/field-sets\b/, ( route ) => {
+			if ( route.request().method() !== 'POST' ) {
+				return route.fallback();
+			}
+			return failing
+				? route.fulfill( {
+						status: 500,
+						json: { code: 'x', message: 'No sets today.' },
+				  } )
+				: route.fulfill( { json: [ { name: 'Meals', fields: [] } ] } );
+		} );
+		await newPost( page, 'feriae_event' );
+		const panel = page.getByRole( 'button', { name: 'RSVP', exact: true } );
+		if ( ( await panel.getAttribute( 'aria-expanded' ) ) === 'false' ) {
+			await panel.click();
+		}
+		await page.getByRole( 'checkbox', { name: 'Take RSVPs' } ).check();
+		await page.getByRole( 'button', { name: 'Add question' } ).click();
+		const name = page.getByLabel( 'Save these questions as a set' );
+		await name.fill( 'Meals' );
+		const save = page.getByRole( 'button', { name: 'Save set' } );
+		await save.click();
+		const error = page
+			.locator( '.components-notice' )
+			.filter( { hasText: 'No sets today.' } );
+		await expect( error ).toBeVisible();
+		await expect( name ).toHaveValue( 'Meals' );
+
+		failing = false;
+		await save.click();
+		await expect( name ).toHaveValue( '' );
+		await expect( error ).toBeHidden();
 	} );
 } );

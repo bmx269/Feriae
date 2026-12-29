@@ -68,11 +68,8 @@ final class Module extends AbstractModule {
 		add_action( 'template_redirect', array( $this, 'no_cache_order_pages' ) );
 
 		// Release abandoned seat holds every five minutes.
-		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		add_action( 'init', array( self::class, 'schedule_cron' ) );
 		add_action( self::CRON_HOOK, array( $this, 'expire_orders' ) );
-		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
-			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
-		}
 
 		( new Rest() )->register();
 		if ( is_admin() ) {
@@ -82,6 +79,18 @@ final class Module extends AbstractModule {
 
 	public function cron_hooks(): array {
 		return array( self::CRON_HOOK, \Feriae\Attendance\WaitlistService::CRON_HOOK );
+	}
+
+	/**
+	 * Runs on init: the schedule's name is translated, and WordPress asks for
+	 * every schedule when an event is added, so an earlier call would load
+	 * translations too soon.
+	 */
+	public static function schedule_cron(): void {
+		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
+		}
 	}
 
 	/**
@@ -409,14 +418,35 @@ final class Module extends AbstractModule {
 	 * address goes to the event page instead.
 	 */
 	public static function redirect_to_payment( CheckoutResult $result ): void {
+		self::with_payment_hosts( $result, static fn( string $url ) => wp_safe_redirect( $url, 303 ) );
+	}
+
+	/**
+	 * Where the script sends the buyer from a placed order. The same check as
+	 * redirect_to_payment(), so both checkouts go to the same places.
+	 */
+	public static function payment_url( CheckoutResult $result ): string {
+		return self::with_payment_hosts( $result, static fn( string $url ): string => $url );
+	}
+
+	/**
+	 * Calls $use with the order's checked address, while the hosts of its
+	 * gateway's payment pages are allowed for redirects.
+	 *
+	 * @param callable(string): mixed $use Receives the address.
+	 */
+	private static function with_payment_hosts( CheckoutResult $result, callable $use ): mixed {
 		$gateway = $result->order ? Gateways::get( $result->order->gateway ) : null;
 		$hosts   = $gateway instanceof AbstractGateway ? $gateway->redirect_hosts() : array();
 		$allow   = static fn( array $allowed ): array => array_merge( $allowed, $hosts );
 		$page    = ( $result->order ? Checkout::order_page( $result->order ) : home_url( '/' ) ) . '#tickets';
 
 		add_filter( 'allowed_redirect_hosts', $allow );
-		wp_safe_redirect( wp_validate_redirect( $result->redirect, $page ), 303 );
-		remove_filter( 'allowed_redirect_hosts', $allow );
+		try {
+			return $use( wp_validate_redirect( $result->redirect, $page ) ?: $page );
+		} finally {
+			remove_filter( 'allowed_redirect_hosts', $allow );
+		}
 	}
 
 	/**

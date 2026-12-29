@@ -63,17 +63,7 @@ final class Module extends AbstractModule {
 	 * Series and every event's link to one.
 	 */
 	public function remove_data(): void {
-		$ids = get_posts(
-			array(
-				'post_type'      => self::POST_TYPE,
-				'post_status'    => 'any',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-			)
-		);
-		foreach ( $ids as $id ) {
-			wp_delete_post( (int) $id, true );
-		}
+		\Feriae\Installer::delete_posts( self::POST_TYPE );
 		delete_post_meta_by_key( self::META_KEY );
 	}
 

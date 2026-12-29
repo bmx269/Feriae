@@ -277,7 +277,8 @@ final class Abilities {
 		$status = ( 'publish' === ( $input['status'] ?? '' ) && current_user_can( $type->cap->publish_posts ) ) ? 'publish' : 'draft';
 
 		$id = wp_insert_post(
-			array(
+			// Ability input isn't slashed, and wp_insert_post() unslashes.
+			wp_slash( array(
 				'post_type'    => $post_type,
 				'post_title'   => sanitize_text_field( (string) $input['title'] ),
 				'post_content' => wp_kses_post( (string) ( $input['content'] ?? '' ) ),
@@ -289,7 +290,7 @@ final class Abilities {
 					'_feriae_timezone' => Meta::sanitize_timezone( $input['timezone'] ?? '' ),
 					'_feriae_venue_id' => $venue_id,
 				),
-			),
+			) ),
 			true
 		);
 		if ( is_wp_error( $id ) ) {

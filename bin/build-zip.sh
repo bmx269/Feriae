@@ -21,6 +21,9 @@ if [ "$MODE" = "playground" ]; then
 	mkdir -p "$STAGE/dev" && cp dev/sample-data.php "$STAGE/dev/"
 fi
 
+# macOS folder files: the plugin directory refuses hidden files.
+find "$ROOT/dist/stage" -name .DS_Store -delete
+
 rm -f "$ROOT/dist/feriae.zip"
 (cd "$ROOT/dist/stage" && zip -qr ../feriae.zip feriae)
 rm -rf "$ROOT/dist/stage"

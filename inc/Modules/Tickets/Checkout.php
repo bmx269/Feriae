@@ -342,7 +342,7 @@ final class Checkout {
 		$result = $gateway->start_payment( $order );
 		switch ( $result->status ) {
 			case 'redirect':
-				$this->orders->update( $order->id, array( 'gateway_ref' => $result->reference ) );
+				$this->orders->update( $order->id, array( 'gateway_ref' => sanitize_text_field( $result->reference ) ) );
 				return CheckoutResult::redirect( $order, $token, $result->url );
 			case 'paid':
 				$this->complete( $this->orders->get( $order->id ), $result->txn );
@@ -354,9 +354,10 @@ final class Checkout {
 				// The provider's own error can describe the site's account or
 				// settings: keep it with the order for the organiser, and tell
 				// the buyer only that it didn't work.
-				$failed = $this->orders->get( $order->id );
-				if ( $failed && '' !== $result->message ) {
-					$this->orders->update( $failed->id, array( 'meta' => array_merge( $failed->meta, array( 'payment_error' => mb_substr( $result->message, 0, 500 ) ) ) ) );
+				$failed  = $this->orders->get( $order->id );
+				$message = mb_substr( sanitize_text_field( $result->message ), 0, 500 );
+				if ( $failed && '' !== $message ) {
+					$this->orders->update( $failed->id, array( 'meta' => array_merge( $failed->meta, array( 'payment_error' => $message ) ) ) );
 				}
 				$this->release( $this->orders->get( $order->id ), Order::FAILED );
 				/**
@@ -365,7 +366,7 @@ final class Checkout {
 				 * @param Order  $order   The failed order.
 				 * @param string $message The provider's error message (not shown to the buyer).
 				 */
-				do_action( 'feriae/tickets/payment_start_failed', $this->orders->get( $order->id ), $result->message );
+				do_action( 'feriae/tickets/payment_start_failed', $this->orders->get( $order->id ), $message );
 				return CheckoutResult::error( 'payment_failed', __( 'We couldn’t start the payment. Please try again, or contact the organiser if it keeps happening.', 'feriae' ) );
 		}
 	}
@@ -377,6 +378,7 @@ final class Checkout {
 	 * the order is flagged for the organiser if not.
 	 */
 	public function complete( Order $order, string $txn = '' ): bool {
+		$txn = sanitize_text_field( $txn ); // The provider's payment id.
 		// Completion, expiry, failure, and cancellation are each a conditional
 		// UPDATE from the status this request read, so only one of them wins.
 		// If another request moved the order in between (the hold expired just

@@ -182,8 +182,17 @@ function useOccurrenceIds( postId, enabled ) {
  * @param {Array}    props.dateStatus Dates cancelled or postponed on their own.
  * @param {Function} props.onStatus   Sets a date's status ('' for scheduled).
  * @param {number}   props.postId     Event id.
+ * @param {boolean}  props.canCreate  Whether the user may create events, so may make a date its own event.
  */
-function Preview( { meta, recurrence, onSkip, dateStatus, onStatus, postId } ) {
+function Preview( {
+	meta,
+	recurrence,
+	onSkip,
+	dateStatus,
+	onStatus,
+	postId,
+	canCreate,
+} ) {
 	const [ result, setResult ] = useState( null );
 	const [ error, setError ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
@@ -200,7 +209,7 @@ function Preview( { meta, recurrence, onSkip, dateStatus, onStatus, postId } ) {
 		[]
 	);
 	const canSplit = status === 'publish' && ! isDirty && ! isSaving;
-	const ids = useOccurrenceIds( postId, canSplit );
+	const ids = useOccurrenceIds( postId, canSplit && canCreate );
 	const settings = getSettings();
 
 	const request = JSON.stringify( {
@@ -355,39 +364,53 @@ function Preview( { meta, recurrence, onSkip, dateStatus, onStatus, postId } ) {
 														'feriae'
 													) }
 												</MenuItem>
-												<MenuItem
-													disabled={
-														! ids[ date.start ]
-													}
-													onClick={ () =>
-														act(
-															ids[ date.start ],
-															'detach'
-														)
-													}
-												>
-													{ __(
-														'Edit only this date',
-														'feriae'
-													) }
-												</MenuItem>
-												<MenuItem
-													disabled={
-														! ids[ date.start ]
-													}
-													onClick={ () =>
-														act(
-															ids[ date.start ],
-															'split'
-														)
-													}
-												>
-													{ __(
-														'Edit this and following dates',
-														'feriae'
-													) }
-												</MenuItem>
-												{ ! canSplit && (
+												{ canCreate && (
+													<>
+														<MenuItem
+															disabled={
+																! ids[
+																	date.start
+																]
+															}
+															onClick={ () =>
+																act(
+																	ids[
+																		date
+																			.start
+																	],
+																	'detach'
+																)
+															}
+														>
+															{ __(
+																'Edit only this date',
+																'feriae'
+															) }
+														</MenuItem>
+														<MenuItem
+															disabled={
+																! ids[
+																	date.start
+																]
+															}
+															onClick={ () =>
+																act(
+																	ids[
+																		date
+																			.start
+																	],
+																	'split'
+																)
+															}
+														>
+															{ __(
+																'Edit this and following dates',
+																'feriae'
+															) }
+														</MenuItem>
+													</>
+												) }
+												{ canCreate && ! canSplit && (
 													<p className="feriae-editor-panel__hint">
 														{ __(
 															'Publish and save your changes to edit one date or the rest of the series separately.',
@@ -711,6 +734,7 @@ export default function RepeatPanel( { meta, setMeta, postId, config } ) {
 					meta={ meta }
 					recurrence={ recurrence }
 					postId={ postId }
+					canCreate={ !! config.canCreate }
 					onSkip={ ( date ) =>
 						update( {
 							exdates: [

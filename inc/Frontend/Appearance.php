@@ -346,7 +346,7 @@ final class Appearance {
 		foreach ( self::fields() as $key => $field ) {
 			$fields[ $key ] = array_intersect_key( $field, array_flip( array( 'type', 'min', 'max' ) ) );
 		}
-		wp_add_inline_script( self::EDITOR_DATA, 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';' );
+		wp_add_inline_script( self::EDITOR_DATA, 'window.feriaeDesign = ' . wp_json_encode( array( 'fields' => $fields ), JSON_HEX_TAG ) . ';' );
 		// The Calendar block's Filters panel: what the site offers, and its own list.
 		wp_add_inline_script(
 			self::EDITOR_DATA,
@@ -355,7 +355,8 @@ final class Appearance {
 					'catalog'     => Filters::catalog_for_js(),
 					'site'        => Filters::site_items(),
 					'settingsUrl' => current_user_can( 'manage_options' ) ? add_query_arg( 'tab', 'filters', \Feriae\Admin\AdminApp::settings_url() ) : '',
-				)
+				),
+				JSON_HEX_TAG
 			) . ';'
 		);
 	}

@@ -98,8 +98,13 @@ export default function SetupScreen() {
 		save,
 		completeSetup,
 		saving,
-		error,
+		error: saveError,
 	} = useSettings();
+	// Creating the calendar page is its own request, before the settings save.
+	const [ creating, setCreating ] = useState( false );
+	const [ pageError, setPageError ] = useState( null );
+	const busy = saving || creating;
+	const error = pageError || saveError;
 	const [ step, setStep ] = useState( 0 );
 	const [ pageMode, setPageMode ] = useState( null );
 	const [ calendarUrl, setCalendarUrl ] = useState( config.calendarUrl );
@@ -123,39 +128,56 @@ export default function SetupScreen() {
 		}
 	}
 
+	// Moves on only once everything is stored; otherwise the error shows here.
 	const next = async () => {
 		const id = STEPS[ step ].id;
+		let done;
+		setPageError( null );
 		if ( id === 'calendar' && mode === 'create' ) {
-			const page = await apiFetch( {
-				path: '/wp/v2/pages',
-				method: 'POST',
-				data: {
-					title: __( 'Calendar', 'feriae' ),
-					status: 'publish',
-					content: '<!-- wp:feriae/calendar {"showLegend":true} /-->',
-				},
-			} );
+			let page;
+			setCreating( true );
+			try {
+				page = await apiFetch( {
+					path: '/wp/v2/pages',
+					method: 'POST',
+					data: {
+						title: __( 'Calendar', 'feriae' ),
+						status: 'publish',
+						content:
+							'<!-- wp:feriae/calendar {"showLegend":true} /-->',
+					},
+				} );
+			} catch ( e ) {
+				setPageError( e );
+				return;
+			} finally {
+				setCreating( false );
+			}
 			update( { calendar_page: page.id } );
 			setCalendarUrl( page.link );
 			setPageMode( 'existing' );
 			// Settings state updates asynchronously; save with the new id explicitly.
-			await save( {
+			done = await save( {
 				feriae_settings: {
 					...settings,
 					calendar_page: page.id,
 				},
 			} );
 		} else if ( id === 'modules' ) {
-			await completeSetup();
+			done = await completeSetup();
 		} else {
-			await save();
+			done = await save();
 		}
-		setStep( step + 1 );
+		if ( done ) {
+			setStep( step + 1 );
+		}
 	};
 
 	const skip = async () => {
-		await completeSetup();
-		window.location.href = config.settingsUrl;
+		setPageError( null );
+		if ( await completeSetup() ) {
+			window.location.href = config.settingsUrl;
+		}
 	};
 
 	const current = STEPS[ step ].id;
@@ -371,7 +393,7 @@ export default function SetupScreen() {
 							<Button
 								variant="minimal"
 								onClick={ skip }
-								disabled={ saving }
+								disabled={ busy }
 							>
 								{ __(
 									'Skip setup and use the defaults',
@@ -383,14 +405,14 @@ export default function SetupScreen() {
 									<Button
 										variant="outline"
 										onClick={ () => setStep( step - 1 ) }
-										disabled={ saving }
+										disabled={ busy }
 									>
 										{ __( 'Back', 'feriae' ) }
 									</Button>
 								) }
 								<Button
 									onClick={ next }
-									loading={ saving }
+									loading={ busy }
 									loadingAnnouncement={ __(
 										'Saving',
 										'feriae'

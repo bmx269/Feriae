@@ -4,7 +4,7 @@ Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,7 +70,7 @@ If you enable the Stripe payment method in the Tickets module, the plugin connec
 
 = PayPal =
 
-If you enable the PayPal payment method in the Tickets module, the plugin connects to the PayPal API (api-m.paypal.com, or api-m.sandbox.paypal.com in test mode) when a buyer checks out, to capture or refund a payment, and to verify each payment notification PayPal sends to your site. It sends the ticket type names, prices and quantities, the currency, your site's name, the order's ID, and the addresses on your site to return to. PayPal's user agreement: https://www.paypal.com/legalhub/useragreement-full. Privacy statement: https://www.paypal.com/myaccount/privacy/privacyPrevNav.
+If you enable the PayPal payment method in the Tickets module, the plugin connects to the PayPal API (api-m.paypal.com, or api-m.sandbox.paypal.com in test mode) when a buyer checks out, to capture or refund a payment, and to verify each payment notification PayPal sends your site. It sends the event and ticket type names, prices, quantities and currency, your site's name, the order's ID, and the addresses on your site to return to. PayPal's user agreement: https://www.paypal.com/legalhub/useragreement-full. Privacy statement: https://www.paypal.com/myaccount/privacy/privacyPrevNav.
 
 = Links to Google Calendar and OpenStreetMap =
 
@@ -126,13 +126,16 @@ Nothing, unless you first turn on **Delete all event data when the plugin is del
 
 == Changelog ==
 
-= 0.2.1 =
+= 0.2.2 =
 * First release in the plugin directory.
-* Plugin review fixes: nonces on forms that post without JavaScript, tighter REST permissions, and 23 more security tests.
+* Plugin review fixes: a REST capability check and sanitizing of remote data.
+
+= 0.2.1 =
+* Plugin review fixes: form nonces and tighter REST permissions.
 
 = 0.2.0 =
 * New filter bar, set up under Settings → Filters.
 * Check-in from each date's guest list, and design options in every block's Styles tab.
-* Security hardening across bookings, payments, and calendar import, with 67 new security tests.
+* Security hardening across bookings, payments, and calendar import.
 
 Full notes for every version: https://github.com/bmx269/Feriae/blob/main/CHANGELOG.md

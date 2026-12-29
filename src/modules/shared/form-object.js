@@ -4,11 +4,14 @@
  * and "…[]" collects a list (checkboxes). Disabled fields (unused attendee
  * groups) are left out, as in a normal submission.
  *
+ * Objects have no prototype, so a field named "__proto__" is only a key: it
+ * can't be lost, or reach the prototype every object shares.
+ *
  * @param {HTMLFormElement} form Form.
  * @return {Object} Data.
  */
 export default function formObject( form ) {
-	const data = {};
+	const data = Object.create( null );
 	for ( const [ name, value ] of new window.FormData( form ) ) {
 		const keys = name.replace( /\]/g, '' ).split( '[' );
 		let node = data;
@@ -26,7 +29,7 @@ export default function formObject( form ) {
 			node[ key ] =
 				node[ key ] && typeof node[ key ] === 'object'
 					? node[ key ]
-					: {};
+					: Object.create( null );
 			node = node[ key ];
 		}
 	}

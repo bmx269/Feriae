@@ -88,14 +88,22 @@ final class Rest {
 			)
 		);
 
-		foreach ( array( 'skip', 'detach', 'split' ) as $action ) {
+		// Skipping a date only changes the event. Detach and split also create one.
+		$can_edit = static fn( WP_REST_Request $request ): bool => current_user_can( 'edit_post', (int) $request['id'] );
+		$can_copy = static fn( WP_REST_Request $request ): bool => Series::can_copy( (int) $request['id'] );
+		$actions  = array(
+			'skip'   => $can_edit,
+			'detach' => $can_copy,
+			'split'  => $can_copy,
+		);
+		foreach ( $actions as $action => $permission ) {
 			register_rest_route(
 				OccurrencesController::REST_NAMESPACE,
 				'/events/(?P<id>\d+)/occurrences/(?P<occurrence>\d+)/' . $action,
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, $action ),
-					'permission_callback' => static fn( WP_REST_Request $request ) => current_user_can( 'edit_post', (int) $request['id'] ),
+					'permission_callback' => $permission,
 				)
 			);
 		}

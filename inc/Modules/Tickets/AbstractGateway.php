@@ -75,8 +75,8 @@ abstract class AbstractGateway implements Gateway {
 
 	/**
 	 * Hosts of the provider's own payment pages that start_payment() can
-	 * send the buyer to. The no-JS checkout redirects there with
-	 * wp_safe_redirect(), which refuses any other host.
+	 * send the buyer to. Checkout, with or without JavaScript, refuses any
+	 * other host and shows the event page instead.
 	 *
 	 * @return string[]
 	 */

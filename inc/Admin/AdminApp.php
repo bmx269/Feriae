@@ -243,7 +243,7 @@ final class AdminApp {
 			wp_enqueue_style( 'feriae-admin', plugins_url( 'build/admin/index.css', PLUGIN_FILE ), array(), $asset['version'] );
 		}
 
-		wp_add_inline_script( 'feriae-admin', 'window.feriaeAdmin = ' . wp_json_encode( $this->app_config() ) . ';', 'before' );
+		wp_add_inline_script( 'feriae-admin', 'window.feriaeAdmin = ' . wp_json_encode( $this->app_config(), JSON_HEX_TAG ) . ';', 'before' );
 	}
 
 	/**

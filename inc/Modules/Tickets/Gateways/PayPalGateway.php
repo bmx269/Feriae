@@ -384,12 +384,23 @@ final class PayPalGateway extends AbstractGateway {
 				'timeout' => 20,
 			)
 		);
-		$data = is_wp_error( $response ) ? null : json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( empty( $data['access_token'] ) ) {
+		$data  = is_wp_error( $response ) ? null : json_decode( wp_remote_retrieve_body( $response ), true );
+		$token = self::sanitize_token( is_array( $data ) ? ( $data['access_token'] ?? '' ) : '' );
+		if ( '' === $token ) {
 			return new \WP_Error( 'feriae_paypal_auth', __( 'Could not sign in to PayPal. Check the client ID and secret.', 'feriae' ) );
 		}
-		set_transient( $key, $data['access_token'], max( 60, (int) ( $data['expires_in'] ?? 3600 ) - 300 ) );
-		return $data['access_token'];
+		// Kept a little less long than PayPal says, and never longer than a day.
+		$expires = min( DAY_IN_SECONDS, absint( $data['expires_in'] ?? HOUR_IN_SECONDS ) );
+		set_transient( $key, $token, max( MINUTE_IN_SECONDS, $expires - 5 * MINUTE_IN_SECONDS ) );
+		return $token;
+	}
+
+	/**
+	 * A bearer token as RFC 6750 spells one, or '' for anything else. It is
+	 * stored, and sent back in a request header.
+	 */
+	private static function sanitize_token( mixed $token ): string {
+		return is_string( $token ) && preg_match( '#^[A-Za-z0-9._~+/-]+=*$#D', $token ) ? sanitize_text_field( $token ) : '';
 	}
 
 	/**

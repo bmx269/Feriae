@@ -51,8 +51,17 @@ final class WaitlistService {
 		self::$registered = true;
 		WaitlistController::register();
 		add_action( 'feriae/seats_released', array( self::class, 'on_seats_released' ) );
-		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		add_action( 'init', array( self::class, 'schedule_cron' ) );
 		add_action( self::CRON_HOOK, static fn() => ( new self() )->expire_offers() );
+	}
+
+	/**
+	 * Runs on init: the schedule's name is translated, and WordPress asks for
+	 * every schedule when an event is added, so an earlier call would load
+	 * translations too soon.
+	 */
+	public static function schedule_cron(): void {
+		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
 		}

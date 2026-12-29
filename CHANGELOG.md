@@ -1,8 +1,32 @@
 # Changelog
 
+## 0.2.2
+
+Fixes from the second WordPress.org plugin review, and the first version in the plugin directory.
+
+### Hardening
+
+- Making one date its own event, or splitting a series, needs the right to create events of that type as well as to edit the event. The editor hides both actions from people who can't.
+- PayPal access tokens are sanitized and checked before they're cached. One in the wrong format is refused.
+- Payment IDs and error messages from payment providers, including gateways from add-ons, are sanitized before they're saved with the order.
+- A calendar feed's ETag, Last-Modified date, event UIDs, and error messages are sanitized before they're stored. A UID that isn't plain text is stored as a hash, and events already imported are still recognised.
+- Checkout with JavaScript now makes the same check as checkout without it: buyers are sent only to the payment provider's own pages. A payment gateway from an add-on must list its hosts in `redirect_hosts()`.
+- The guest list shows a date's venue only when it's a published venue, so it can't show the title of another post.
+- Data printed in script tags on admin and editor screens has its angle brackets encoded.
+- The RSVP and ticket forms treat every field name as plain data. An answer to a question named `__proto__` was dropped before.
+- The plugin includes the licence texts of the libraries compiled into its JavaScript, in `build/third-party-licenses.txt`.
+
+### Fixed
+
+- Backslashes are kept when a date becomes its own event or a series is split. Before, block settings that contain them could be damaged in the copy. The same goes for events made with the create-event ability, reasons for cancelling or postponing, and names of imported calendars.
+- The first page load after RSVPs or tickets are switched on no longer logs a notice about translations loading too early.
+- "Remove all data on uninstall" also deletes trashed events, venues, organizers, series, and feeds, and unsaved drafts. Before, those were left in the database.
+- The setup wizard stays on its step and shows the error when something can't be saved, and trying again doesn't create a second calendar page. Before, it moved on.
+- Saving a set of attendee questions shows an error when it fails.
+
 ## 0.2.1
 
-Security release, and the first version in the plugin directory. It answers the WordPress.org plugin review and the security review that followed, with 23 new security tests. Public forms can now reply that they're busy (`mail_busy`) or that too many tickets are on hold (`held_limit`), both with HTTP status 429.
+Security release. It answers the WordPress.org plugin review and the security review that followed, with 23 new security tests. Public forms can now reply that they're busy (`mail_busy`) or that too many tickets are on hold (`held_limit`), both with HTTP status 429.
 
 ### Hardening
 
