@@ -71,9 +71,21 @@ final class Fetcher {
 
 		return array(
 			'body'     => $body,
-			'etag'     => (string) wp_remote_retrieve_header( $response, 'etag' ),
-			'modified' => (string) wp_remote_retrieve_header( $response, 'last-modified' ),
+			'etag'     => self::validator( $response, 'etag' ),
+			'modified' => self::validator( $response, 'last-modified' ),
 		);
+	}
+
+	/**
+	 * A response header kept to ask later whether the calendar changed. One
+	 * that sanitizing alters won't match again, which only means the calendar
+	 * is downloaded in full next time.
+	 *
+	 * @param array<string, mixed> $response HTTP response.
+	 */
+	private static function validator( array $response, string $header ): string {
+		$value = wp_remote_retrieve_header( $response, $header );
+		return is_string( $value ) ? mb_substr( sanitize_text_field( $value ), 0, 500 ) : ''; // An array when sent twice.
 	}
 
 	/**

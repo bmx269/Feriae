@@ -4,7 +4,7 @@ Tags: events, calendar, event calendar, venues, ical
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,13 +126,16 @@ Nothing, unless you first turn on **Delete all event data when the plugin is del
 
 == Changelog ==
 
-= 0.2.1 =
+= 0.2.2 =
 * First release in the plugin directory.
-* Plugin review fixes: nonces on forms that post without JavaScript, tighter REST permissions, and 23 more security tests.
+* Plugin review fixes: a REST capability check and sanitizing of remote data.
+
+= 0.2.1 =
+* Plugin review fixes: form nonces and tighter REST permissions.
 
 = 0.2.0 =
 * New filter bar, set up under Settings → Filters.
 * Check-in from each date's guest list, and design options in every block's Styles tab.
-* Security hardening across bookings, payments, and calendar import, with 67 new security tests.
+* Security hardening across bookings, payments, and calendar import.
 
 Full notes for every version: https://github.com/bmx269/Feriae/blob/main/CHANGELOG.md

@@ -15,15 +15,20 @@ use Feriae\Content\Event;
 use Feriae\Content\Meta;
 use Feriae\Content\PostTypes;
 use Feriae\Modules\Feeds\Feed;
+use Feriae\Modules\Feeds\Fetcher;
 use Feriae\Modules\Feeds\Importer;
 use Feriae\Modules\Feeds\Parser;
 use Feriae\Modules\Recurrence\Recurrence;
 use Feriae\Modules\Recurrence\Series;
+use Feriae\Settings;
 use Feriae\Tests\TestCase;
 
 final class ContentHardeningTest extends TestCase {
 
 	private string $body = '';
+
+	/** @var array<string, string|string[]> */
+	private array $headers = array();
 
 	public function set_up(): void {
 		parent::set_up();
@@ -48,7 +53,7 @@ final class ContentHardeningTest extends TestCase {
 	 */
 	public function respond(): array {
 		return array(
-			'headers'  => array(),
+			'headers'  => $this->headers,
 			'body'     => $this->body,
 			'response' => array(
 				'code'    => 200,
@@ -434,5 +439,86 @@ final class ContentHardeningTest extends TestCase {
 			)
 		);
 		$this->assertSame( 400, rest_get_server()->dispatch( $preview )->get_status() );
+	}
+
+	// WordPress.org review: detach and split create an event, so they need the type's create capability.
+
+	public function test_detach_and_split_need_the_create_capability(): void {
+		$cap      = get_post_type_object( Settings::EVENT_TYPE )->cap;
+		$original = $cap->create_posts;
+		$status   = array();
+		try {
+			$cap->create_posts = 'create_feriae_events'; // As sites do to let people edit events but not add any.
+			$user              = self::factory()->user->create( array( 'role' => 'editor' ) );
+			wp_set_current_user( $user );
+			foreach ( array( 'detach', 'split', 'skip' ) as $action ) {
+				$status[ $action ] = $this->act_on_third( $this->repeating_event(), $action )->get_status();
+			}
+			$before = (int) wp_count_posts( Settings::EVENT_TYPE )->publish;
+			$this->assertSame( array( 'detach' => 403, 'split' => 403, 'skip' => 200 ), $status );
+			$this->assertSame( 3, $before, 'No event was created.' );
+
+			get_userdata( $user )->add_cap( 'create_feriae_events' );
+			wp_set_current_user( 0 );
+			wp_set_current_user( $user );
+			$this->assertSame( 200, $this->act_on_third( $this->repeating_event(), 'detach' )->get_status() );
+			$this->assertSame( 200, $this->act_on_third( $this->repeating_event(), 'split' )->get_status() );
+		} finally {
+			$cap->create_posts = $original;
+		}
+	}
+
+	public function test_detach_and_split_still_need_edit_rights_on_the_event(): void {
+		$id = $this->repeating_event( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) ); // Can create events, can't edit this one.
+		$this->assertSame( 403, $this->act_on_third( $id, 'detach' )->get_status() );
+		$this->assertSame( 403, $this->act_on_third( $id, 'split' )->get_status() );
+	}
+
+	private function act_on_third( int $id, string $action ): \WP_REST_Response {
+		$items = feriae_get_upcoming( 10, array( 'event_ids' => array( $id ) ) );
+		return rest_do_request( new \WP_REST_Request( 'POST', "/feriae/v1/events/{$id}/occurrences/{$items[2]->id}/{$action}" ) );
+	}
+
+	// WordPress.org review: what a feed's server sends is sanitized before it's stored.
+
+	public function test_feed_response_headers_are_sanitized_before_storage(): void {
+		$this->body    = self::calendar( array( self::vevent( 'a@example.com', 'A' ) ) );
+		$this->headers = array(
+			'etag'          => "\"abc\"<script>alert(1)</script>\r\nX-Evil: 1",
+			'last-modified' => array( 'one', 'two' ),
+		);
+		$fetched = Fetcher::get( 'https://calendar.example.com/a.ics' );
+		$this->assertStringNotContainsString( '<', $fetched['etag'] );
+		$this->assertStringNotContainsString( "\n", $fetched['etag'] );
+		$this->assertSame( '', $fetched['modified'] );
+
+		$this->headers = array( 'etag' => 'W/"5f-1a2b"', 'last-modified' => 'Mon, 28 Dec 2026 10:00:00 GMT' );
+		$fetched       = Fetcher::get( 'https://calendar.example.com/a.ics' );
+		$this->assertSame( 'W/"5f-1a2b"', $fetched['etag'], 'An ordinary ETag is kept as sent.' );
+		$this->assertSame( 'Mon, 28 Dec 2026 10:00:00 GMT', $fetched['modified'] );
+	}
+
+	public function test_feed_uids_that_are_not_plain_text_are_hashed_and_stay_distinct(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->body = self::calendar( array( self::vevent( '<1@example.com>', 'One' ), self::vevent( '<2@example.com>', 'Two' ), self::vevent( 'plain@example.com', 'Three' ) ) );
+		$feed       = Feed::create( array( 'url' => 'https://calendar.example.com/uids.ics', 'name' => 'UIDs' ) );
+		$this->assertSame( 3, $feed->sync()['created'] );
+
+		$ids  = Importer::event_ids( $feed->id() );
+		$uids = array_map( static fn( int $id ): string => (string) get_post_meta( $id, Importer::UID, true ), $ids );
+		$this->assertCount( 3, array_unique( $uids ) );
+		$this->assertContains( 'plain@example.com', $uids );
+		$this->assertStringNotContainsString( '<', implode( '', $uids ) );
+
+		// An event imported before, whose UID was stored as sent, is still recognised.
+		$one = $ids[ array_search( 'feriae-' . md5( '<1@example.com>' ), $uids, true ) ];
+		update_post_meta( $one, Importer::UID, '<1@example.com>' );
+		$again = $feed->sync();
+		$this->assertSame( array( 0, 0, 3 ), array( $again['created'], $again['removed'], $again['unchanged'] ) );
+	}
+
+	public function test_feed_errors_are_sanitized_before_storage(): void {
+		$this->assertSame( 'Bad date', Importer::failure( '<b onclick="x">Bad</b> date' )['error'] );
 	}
 }

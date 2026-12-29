@@ -39,6 +39,17 @@ final class Series {
 	private const SKIP_META = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_encloseme', '_pingme', Recurrence::META_KEY, self::PARENT_KEY, ...Importer::META_KEYS );
 
 	/**
+	 * Whether the current user may make a date, or the rest of a series, its
+	 * own event: that edits this event and creates another of its type.
+	 * create_posts, as core's posts endpoint checks; it is edit_posts unless
+	 * the type maps it.
+	 */
+	public static function can_copy( int $event_id ): bool {
+		$type = get_post_type_object( (string) get_post_type( $event_id ) );
+		return $type && current_user_can( 'edit_post', $event_id ) && current_user_can( $type->cap->create_posts );
+	}
+
+	/**
 	 * Skips one date of a series.
 	 */
 	public static function skip( Event $event, Occurrence $occurrence ): true|WP_Error {

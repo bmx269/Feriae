@@ -71,6 +71,15 @@ final class Editor {
 		);
 	}
 
+	/**
+	 * Whether the current user may create posts of this type. The Repeat panel
+	 * offers to make a date its own event only then.
+	 */
+	private static function can_create( string $post_type ): bool {
+		$type = get_post_type_object( $post_type );
+		return $type && current_user_can( $type->cap->create_posts );
+	}
+
 	public function enqueue(): void {
 		$this->enqueue_bindings();
 
@@ -82,7 +91,7 @@ final class Editor {
 		if ( ! in_array( $screen->post_type, array_merge( $event_types, array( PostTypes::VENUE, PostTypes::ORGANIZER, \Feriae\Modules\Series\Module::POST_TYPE ) ), true ) ) {
 			return;
 		}
-		$this->enqueue_bundle( 'index', self::config() );
+		$this->enqueue_bundle( 'index', self::config() + array( 'canCreate' => self::can_create( $screen->post_type ) ) );
 		self::enqueue_addons( 'block', $screen->post_type );
 	}
 
@@ -164,6 +173,7 @@ final class Editor {
 				'postId'     => $post->ID,
 				'postType'   => $post->post_type,
 				'postStatus' => $post->post_status,
+				'canCreate'  => self::can_create( $post->post_type ),
 				'meta'       => (object) ( $data['meta'] ?? array() ),
 				'field'      => self::CLASSIC_FIELD,
 			)

@@ -57,8 +57,8 @@ The data behind one date's summary popup. Allowed when the event is publicly vie
 | --- | --- | --- |
 | `POST /feriae/v1/recurrence/preview` | `edit_posts` | Expands a rule without saving: `start` (required, `Y-m-d H:i:s`), `end`, `timezone`, `all_day`, `rrule`, `rdates`, `exdates`, `limit` (default 10). Returns `rrule`, `description`, `finite`, `dates`, and `more`. An unsupported rule returns 400. |
 | `POST /feriae/v1/events/{id}/occurrences/{occurrence}/skip` | `edit_post` on the event | Skips one date. |
-| `POST /feriae/v1/events/{id}/occurrences/{occurrence}/detach` | `edit_post` on the event | Makes one date its own event. |
-| `POST /feriae/v1/events/{id}/occurrences/{occurrence}/split` | `edit_post` on the event | Starts a new event that carries the rule from that date on. |
+| `POST /feriae/v1/events/{id}/occurrences/{occurrence}/detach` | `edit_post` on the event, and the event type's `create_posts` | Makes one date its own event. |
+| `POST /feriae/v1/events/{id}/occurrences/{occurrence}/split` | `edit_post` on the event, and the event type's `create_posts` | Starts a new event that carries the rule from that date on. |
 
 `{occurrence}` is an occurrence ID. Detach and split return the new event's `id`, `link`, and `edit_link`.
 

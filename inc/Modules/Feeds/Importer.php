@@ -169,6 +169,7 @@ final class Importer {
 				$partial = true;
 				break;
 			}
+			$key                = self::sanitize_key( (string) $key );
 			$this->seen[ $key ] = true;
 			$this->save( $key, $item, $skip );
 		}
@@ -272,7 +273,7 @@ final class Importer {
 		}
 		if ( ! $row ) {
 			update_post_meta( $id, self::FEED, $this->feed );
-			update_post_meta( $id, self::UID, $key );
+			update_post_meta( $id, self::UID, wp_slash( $key ) );
 		}
 		update_post_meta( $id, self::HASH, $hash );
 		delete_post_meta( $id, self::REMOVED );
@@ -529,6 +530,14 @@ final class Importer {
 		return str_replace( '[', '&#91;', $html );
 	}
 
+	/**
+	 * An event's key, safe to store. A UID that isn't plain text ("<1@x.org>")
+	 * becomes a hash: stripping it could give two events the same key.
+	 */
+	private static function sanitize_key( string $key ): string {
+		return sanitize_text_field( $key ) === $key ? $key : 'feriae-' . md5( $key );
+	}
+
 	private static function override_key( Item $item ): string {
 		return $item->uid . '@' . $item->recurrence_id?->format( 'Ymd\THis' );
 	}
@@ -563,7 +572,7 @@ final class Importer {
 			$row->hash                  = (string) get_post_meta( $row->ID, self::HASH, true );
 			$row->synced                = (string) get_post_meta( $row->ID, self::SYNCED, true );
 			$row->removed               = (bool) get_post_meta( $row->ID, self::REMOVED, true );
-			$existing[ (string) $row->uid ] = $row;
+			$existing[ self::sanitize_key( (string) $row->uid ) ] = $row; // Older imports stored it as sent.
 		}
 		return $existing;
 	}
@@ -634,7 +643,7 @@ final class Importer {
 		return self::report(
 			array(
 				'ok'    => false,
-				'error' => $error,
+				'error' => sanitize_text_field( $error ), // Can quote the feed or its server.
 			)
 		);
 	}

@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.2.2
+
+Fixes from the second WordPress.org plugin review, and the first version in the plugin directory.
+
+### Hardening
+
+- Making one date its own event, or splitting a series, needs the right to create events of that type as well as to edit the event. The editor hides both actions from people who can't.
+- PayPal access tokens are sanitized and checked before they're cached. One in the wrong format is refused.
+- Payment IDs and error messages from payment providers, including gateways from add-ons, are sanitized before they're saved with the order.
+- A calendar feed's ETag, Last-Modified date, event UIDs, and error messages are sanitized before they're stored. A UID that isn't plain text is stored as a hash, and events already imported are still recognised.
+
 ## 0.2.1
 
-Security release, and the first version in the plugin directory. It answers the WordPress.org plugin review and the security review that followed, with 23 new security tests. Public forms can now reply that they're busy (`mail_busy`) or that too many tickets are on hold (`held_limit`), both with HTTP status 429.
+Security release. It answers the WordPress.org plugin review and the security review that followed, with 23 new security tests. Public forms can now reply that they're busy (`mail_busy`) or that too many tickets are on hold (`held_limit`), both with HTTP status 429.
 
 ### Hardening
 

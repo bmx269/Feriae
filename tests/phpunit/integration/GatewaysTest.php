@@ -521,4 +521,43 @@ final class GatewaysTest extends TestCase {
 		$this->assertFalse( ( new StripeGateway() )->is_available( 'USD' ), 'No key, not available.' );
 		$this->assertFalse( ( new PayPalGateway() )->is_available( 'USD' ) );
 	}
+
+	// WordPress.org review: what a payment provider sends is sanitized before it's stored.
+
+	public function test_a_malformed_paypal_token_is_refused_and_not_cached(): void {
+		$key = 'feriae_paypal_token_' . md5( 'https://api-m.sandbox.paypal.comcid' );
+		foreach ( array( "A21\r\nX-Evil: 1", '<script>alert(1)</script>', 'two words', '<b>A21</b>', array( 'A21' ), 42 ) as $token ) {
+			$this->paypal_routes();
+			$this->routes['/v1/oauth2/token'] = static fn() => array( 200, array( 'access_token' => $token, 'expires_in' => 32400 ) );
+			$this->assertSame( 'payment_failed', $this->place( 'paypal' )->code );
+			$this->assertFalse( get_transient( $key ) );
+		}
+
+		$this->routes['/v1/oauth2/token'] = static fn() => array( 200, array( 'access_token' => 'A21AAF_x-9.~+/w==', 'expires_in' => 32400 ) );
+		$this->place( 'paypal' );
+		$this->assertSame( 'A21AAF_x-9.~+/w==', get_transient( $key ), 'A real token is kept exactly.' );
+	}
+
+	public function test_provider_ids_and_errors_are_sanitized_before_storage(): void {
+		$this->routes['checkout/sessions'] = static fn() => array( 200, array( 'id' => 'cs_1<img src=x onerror=alert(1)>', 'url' => 'https://checkout.stripe.com/c/1' ) );
+		$order = $this->order( $this->place( 'stripe' ) );
+		$this->assertSame( 'cs_1', $order->gateway_ref );
+
+		( new Checkout() )->record_payment( $order, 'pi_1<script>alert(1)</script>' );
+		$this->assertSame( 'pi_1', $this->order_by_id( $order->id )->gateway_txn );
+
+		$message = '';
+		$spy     = static function ( $failed, $error ) use ( &$message ) {
+			$message = $failed->meta['payment_error'] . '|' . $error;
+		};
+		add_action( 'feriae/tickets/payment_start_failed', $spy, 10, 2 );
+		$this->routes['checkout/sessions'] = static fn() => array( 400, array( 'error' => array( 'message' => '<b>No such</b> key' ) ) );
+		$this->place( 'stripe' );
+		remove_action( 'feriae/tickets/payment_start_failed', $spy, 10 );
+		$this->assertSame( 'No such key|No such key', $message );
+	}
+
+	private function order_by_id( int $id ): Order {
+		return ( new Orders() )->get( $id );
+	}
 }
