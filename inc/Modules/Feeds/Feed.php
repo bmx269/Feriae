@@ -400,9 +400,7 @@ final class Feed {
 	 */
 	public static function uninstall(): void {
 		global $wpdb;
-		foreach ( get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $id ) {
-			wp_delete_post( (int) $id, true );
-		}
+		\Feriae\Installer::delete_posts( self::POST_TYPE );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( self::LOCK ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 

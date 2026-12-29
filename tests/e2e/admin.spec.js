@@ -51,6 +51,79 @@ test.describe( 'Admin', () => {
 		} );
 	} );
 
+	test( 'setup wizard stays on its step when something is not saved', async ( {
+		page,
+	} ) => {
+		const { feriae_settings: original } = (
+			await rest( page, '/wp/v2/settings' )
+		).body;
+		let failing = '';
+		const refuse = ( path ) => async ( route ) =>
+			route.request().method() === 'POST' && failing === path
+				? route.fulfill( {
+						status: 500,
+						json: { code: 'x', message: `No ${ path } today.` },
+				  } )
+				: route.fallback();
+		await page.route( /\/wp\/v2\/pages\b/, refuse( 'pages' ) );
+		await page.route( /\/wp\/v2\/settings\b/, refuse( 'settings' ) );
+		let created = 0;
+		page.on( 'response', ( response ) => {
+			if (
+				/\/wp\/v2\/pages\b/.test( response.url() ) &&
+				response.status() === 201
+			) {
+				created++;
+			}
+		} );
+
+		await page.goto( '/wp-admin/admin.php?page=feriae-setup' );
+		const next = page.getByRole( 'button', { name: 'Continue' } );
+		const heading = page.getByText( 'Where should the calendar appear?' );
+		const slow = { timeout: 15_000 };
+
+		failing = 'settings';
+		await next.click();
+		await expect( page.getByText( 'No settings today.' ) ).toBeVisible(
+			slow
+		);
+		await expect( heading ).toBeHidden();
+
+		failing = '';
+		await next.click();
+		await expect( heading ).toBeVisible( slow );
+		await page
+			.getByRole( 'radio', { name: /Create a .Calendar. page/ } )
+			.click();
+		for ( const path of [ 'pages', 'settings' ] ) {
+			failing = path;
+			await next.click();
+			await expect( page.getByText( `No ${ path } today.` ) ).toBeVisible(
+				slow
+			);
+			await expect( heading ).toBeVisible();
+		}
+
+		// The page was made before the settings failed: trying again reuses it.
+		failing = '';
+		await next.click();
+		await expect(
+			page.getByText( 'Which features do you want?' )
+		).toBeVisible( slow );
+		expect( created ).toBe( 1 );
+
+		const { feriae_settings: saved } = (
+			await rest( page, '/wp/v2/settings' )
+		).body;
+		await rest( page, `/wp/v2/pages/${ saved.calendar_page }?force=true`, {
+			method: 'DELETE',
+		} );
+		await rest( page, '/wp/v2/settings', {
+			method: 'POST',
+			data: { feriae_settings: original },
+		} );
+	} );
+
 	test( 'settings: turning off the iCal module removes its links', async ( {
 		page,
 	} ) => {

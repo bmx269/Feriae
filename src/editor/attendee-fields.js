@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import {
 	Button,
 	Flex,
+	Notice,
 	SelectControl,
 	TextControl,
 	TextareaControl,
@@ -185,6 +186,18 @@ export default function AttendeeFields( {
 } ) {
 	const [ sets, saveSet ] = useFieldSets();
 	const [ setName, setSetName ] = useState( '' );
+	const [ saveError, setSaveError ] = useState( '' );
+	const onSaveSet = async () => {
+		setSaveError( '' );
+		try {
+			await saveSet( setName.trim(), fields );
+			setSetName( '' );
+		} catch ( e ) {
+			setSaveError(
+				e.message || __( 'Could not save the question set.', 'feriae' )
+			);
+		}
+	};
 	const setFields = ( next ) => onChange( { fields: next } );
 	const update = ( index, changes ) =>
 		setFields(
@@ -302,15 +315,16 @@ export default function AttendeeFields( {
 						size="compact"
 						disabled={ ! setName.trim() }
 						accessibleWhenDisabled
-						onClick={ () =>
-							saveSet( setName.trim(), fields ).then( () =>
-								setSetName( '' )
-							)
-						}
+						onClick={ onSaveSet }
 					>
 						{ __( 'Save set', 'feriae' ) }
 					</Button>
 				</Flex>
+			) }
+			{ saveError && (
+				<Notice status="error" isDismissible={ false }>
+					{ saveError }
+				</Notice>
 			) }
 		</Flex>
 	);

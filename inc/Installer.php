@@ -221,6 +221,18 @@ final class Installer {
 	}
 
 	/**
+	 * Permanently deletes every post of a type, whatever its status. A query for
+	 * the "any" status leaves out the trash and auto-drafts.
+	 */
+	public static function delete_posts( string $post_type ): void {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s', $wpdb->posts, $post_type ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( $ids as $id ) {
+			wp_delete_post( (int) $id, true );
+		}
+	}
+
+	/**
 	 * Removes everything the plugin created on the current site.
 	 *
 	 * uninstall.php runs after plugins_loaded with the plugin inactive, so
@@ -244,17 +256,7 @@ final class Installer {
 		}
 
 		foreach ( array( PostTypes::EVENT, PostTypes::VENUE, PostTypes::ORGANIZER ) as $post_type ) {
-			$ids = get_posts(
-				array(
-					'post_type'      => $post_type,
-					'post_status'    => 'any',
-					'posts_per_page' => -1,
-					'fields'         => 'ids',
-				)
-			);
-			foreach ( $ids as $id ) {
-				wp_delete_post( $id, true );
-			}
+			self::delete_posts( $post_type );
 		}
 
 		// Categories, and the site's attribute lists (Audiences, Format...).

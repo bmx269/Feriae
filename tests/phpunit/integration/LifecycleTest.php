@@ -9,8 +9,10 @@ namespace Feriae\Tests\Integration;
 
 use Feriae\Attendance\WaitlistService;
 use Feriae\Content\Attributes;
+use Feriae\Content\PostTypes;
 use Feriae\Import\Redirects;
 use Feriae\Installer;
+use Feriae\Modules\Feeds\Feed;
 use Feriae\Modules\Feeds\Module as Feeds;
 use Feriae\Modules\Recurrence\Module as Recurrence;
 use Feriae\Modules\Recurrence\Recurrence as Rule;
@@ -82,8 +84,27 @@ final class LifecycleTest extends TestCase {
 	public function test_switching_a_module_back_on_schedules_its_hooks_again(): void {
 		$this->boot_with( array( 'ical' ) );
 		$this->boot_with( array( 'tickets' ) );
-		// The waitlist sweep is scheduled once per request, which this process already used.
+		// The waitlist sweep hooks init once per request, which this process already used.
+		Tickets::schedule_cron();
 		$this->assertContains( Tickets::CRON_HOOK, $this->scheduled() );
+	}
+
+	/**
+	 * Modules boot before init, when asking for the schedules' translated names
+	 * makes WordPress log a notice on the first request after activation.
+	 */
+	public function test_modules_leave_scheduling_to_init(): void {
+		$this->boot_with( array( 'ical' ) );
+		$asked = did_filter( 'cron_schedules' );
+		$this->boot_with( array( 'feeds', 'recurrence', 'rsvp', 'tickets' ) );
+
+		$this->assertSame( $asked, did_filter( 'cron_schedules' ) );
+		$this->assertSame( array(), $this->scheduled() );
+		foreach ( array( Feeds::class, Recurrence::class, WaitlistService::class, Tickets::class ) as $class ) {
+			$this->assertNotFalse( has_action( 'init', array( $class, 'schedule_cron' ) ), $class );
+			$class::schedule_cron();
+		}
+		$this->assertSame( self::HOOKS, $this->scheduled() );
 	}
 
 	/**
@@ -103,6 +124,22 @@ final class LifecycleTest extends TestCase {
 
 		$this->assertSame( array(), $this->scheduled() );
 		$this->assertNotEmpty( get_post_meta( $post, Rule::META_KEY, true ) );
+	}
+
+	public function test_uninstall_removes_trashed_posts_and_auto_drafts(): void {
+		$this->settings( array( 'remove_data_on_uninstall' => true ) );
+		$ids = array();
+		foreach ( array( PostTypes::EVENT, PostTypes::VENUE, PostTypes::ORGANIZER, Series::POST_TYPE, Feed::POST_TYPE ) as $type ) {
+			foreach ( array( 'trash', 'auto-draft', 'private' ) as $status ) {
+				$ids[ "$type $status" ] = self::factory()->post->create( array( 'post_type' => $type, 'post_status' => $status ) );
+			}
+		}
+		$kept = self::factory()->post->create( array( 'post_status' => 'trash' ) );
+
+		$this->uninstall();
+
+		$this->assertSame( array(), array_filter( array_map( 'get_post', $ids ) ) );
+		$this->assertNotNull( get_post( $kept ) );
 	}
 
 	public function test_uninstall_removes_module_and_import_data_attributes_and_transients(): void {

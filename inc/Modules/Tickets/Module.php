@@ -68,11 +68,8 @@ final class Module extends AbstractModule {
 		add_action( 'template_redirect', array( $this, 'no_cache_order_pages' ) );
 
 		// Release abandoned seat holds every five minutes.
-		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		add_action( 'init', array( self::class, 'schedule_cron' ) );
 		add_action( self::CRON_HOOK, array( $this, 'expire_orders' ) );
-		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
-			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
-		}
 
 		( new Rest() )->register();
 		if ( is_admin() ) {
@@ -82,6 +79,18 @@ final class Module extends AbstractModule {
 
 	public function cron_hooks(): array {
 		return array( self::CRON_HOOK, \Feriae\Attendance\WaitlistService::CRON_HOOK );
+	}
+
+	/**
+	 * Runs on init: the schedule's name is translated, and WordPress asks for
+	 * every schedule when an event is added, so an earlier call would load
+	 * translations too soon.
+	 */
+	public static function schedule_cron(): void {
+		add_filter( 'cron_schedules', array( self::class, 'cron_schedule' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 300, 'feriae_five_minutes', self::CRON_HOOK );
+		}
 	}
 
 	/**
