@@ -50,8 +50,8 @@ const included = [
 ];
 
 const safeguards = [
-	[ 'Forms that work on cached pages', 'A honeypot, a signed timestamp, and rate limits per address stop bots. An expired nonce on a cached page sends the visitor to a fresh form, not a dead end.' ],
-	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens. Only a hash is stored, and no proxy caches the page.' ],
+	[ 'Forms that work on cached pages', 'A honeypot, a signed timestamp, and rate limits per address stop bots, and an hourly cap limits email to unconfirmed addresses. An expired nonce on a cached page sends the visitor to a fresh form, not a dead end.' ],
+	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens, stored only as a hash. They leave the address bar as the page loads, so analytics never see them, and sending a link again keeps the one in the inbox working.' ],
 	[ "No telling who's registered", "Someone who already RSVP'd gets the same reply as a newcomer. Their link goes to their inbox." ],
 	[ 'No overselling', "Seats are claimed in one conditional database update, so two buyers can't both get the last seat." ],
 	[ 'Payments that add up', 'Stripe and PayPal notifications are verified first. A late payment is still recorded, and paid orders outlive a deleted event.' ],
@@ -346,7 +346,7 @@ const safeguards = [
 					<p class="lede">
 						An events site takes bookings and payments from people who never log in. Feriae treats
 						every public form, private link, and payment notification as untrusted, and checks it
-						before anything changes. Versions 0.2.0 and 0.2.1 harden the plugin, with a regression test for every fix.
+						before anything changes. Versions 0.2.0, 0.2.1, and 0.2.2 each harden the plugin further and add security tests.
 					</p>
 					<ul class="grid">
 						{ safeguards.map( ( [ name, text ] ) => (
