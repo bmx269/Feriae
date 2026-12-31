@@ -66,6 +66,19 @@ Staff routes check `edit_post` on the event itself, not a site-wide capability. 
 - Every GitHub Action is pinned to a commit, and workflows get read-only permissions unless a job needs more.
 - Output is escaped where it's printed, and queries pass user input through `$wpdb->prepare()`.
 
+## Hardening in 0.2.2
+
+Version 0.2.2 answers the second WordPress.org plugin review, and fixes similar cases found by checking the rest of the plugin:
+
+- Making one date its own event, or splitting a series, needs the right to create events of that type as well as to edit the event.
+- A PayPal access token is sanitized and checked before it's cached, and one in the wrong format is refused.
+- Payment IDs and error messages from payment providers, including gateways from add-ons, are sanitized before they're saved with the order.
+- A calendar feed's response headers, event UIDs, and error messages are sanitized before they're stored.
+- Checkout with JavaScript sends buyers only to the payment provider's own pages, the same check that checkout without it already made.
+- The guest list shows a date's venue only when it's a published venue, so it can't show the title of another post.
+- Data printed in script tags on admin and editor screens has its angle brackets encoded.
+- With **Remove all data on uninstall** on, trashed events, venues, organizers, series, and feeds are deleted too, along with unsaved drafts.
+
 ## Hardening in 0.2.0 and 0.2.1
 
 Versions 0.2.0 and 0.2.1 harden the plugin, with a regression test for each fix that runs on every push. Among the changes:
