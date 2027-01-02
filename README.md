@@ -33,7 +33,8 @@ Open-source events for WordPress, built to replace calendar plugins that lock fe
 - **Your choice of editor:** the block editor (fields in the sidebar) or the classic editor (the same fields in a box)
 - **Fast at library scale:** with 5,000 events a month view costs 2 more queries than a plain page. See **Performance**
 - **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens
-- **Open APIs:** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills
+- **Open APIs:** PHP functions, hooks, a module registry, REST with a schema for every route, the Abilities API, Block Bindings, and editor SlotFills
+- **Automation:** scripts, automation tools, and AI assistants can list, create, and cancel events through WordPress's Abilities API, limited to what their WordPress user can do. See [Automation and AI assistants](https://bmx269.github.io/Feriae/docs/developers/automation/)
 
 ## Screenshots
 
@@ -156,6 +157,7 @@ npm run build          # or: npm start (watch)
 npm run playground     # WordPress Playground with the plugin and sample events
 npm run bench          # Playground with 5,000 generated events; add ?feriae_bench=1 to a page
 npm run lint:js
+composer phpstan       # static analysis, after composer install
 ```
 
 ### Tests
@@ -166,7 +168,7 @@ npm run test:php                            # PHPUnit integration tests, includi
 npm run test:e2e                            # Playwright against WordPress Playground
 ```
 
-No Docker or MySQL is needed: PHPUnit runs WordPress on the official SQLite drop-in, and the end-to-end tests boot Playground. The same suites run in GitHub Actions on every push.
+No Docker or MySQL is needed: PHPUnit runs WordPress on the official SQLite drop-in, and the end-to-end tests boot Playground. The same suites and PHPStan run in GitHub Actions on every pull request.
 
 `tests/phpunit/integration/PerformanceTest.php` fails if rendering cost grows with the number of events (an N+1 query), so performance regressions are caught like any other bug.
 
@@ -202,9 +204,17 @@ foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occ
 
 The full list of hooks and APIs is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#extension-apis). For a complete add-on to copy, see [examples/feriae-online-events](examples/feriae-online-events/).
 
+From outside WordPress, the same calendar is open over HTTP. With no input this returns the next 20 events:
+
+```bash
+curl 'https://example.org/wp-json/wp-abilities/v1/abilities/feriae/list-events/run'
+```
+
+Each `feriae/v1` REST route describes its replies: send it an `OPTIONS` request to read the JSON Schema. The schemas are in [inc/Rest/Schemas.php](inc/Rest/Schemas.php), and the PHPUnit suite checks replies against them.
+
 ## Releasing
 
-Bump the version in `package.json`, the plugin header, the `VERSION` constant, and the readme's Stable tag, and add a changelog entry to `readme.txt`. `bash bin/build-zip.sh` builds `dist/feriae.zip`, the package for WordPress.org. [docs/wordpress-org.md](docs/wordpress-org.md) lists the checks to run first (PHPUnit, Playwright, Plugin Check) and the SVN steps.
+Bump the version in `package.json`, the plugin header, the `VERSION` constant, and the readme's Stable tag, and add a changelog entry to `readme.txt`. `bash bin/build-zip.sh` builds `dist/feriae.zip`, the package for WordPress.org. [docs/wordpress-org.md](docs/wordpress-org.md) lists the checks to run first (PHPUnit, Playwright, PHPStan, Plugin Check) and the SVN steps.
 
 ## Support and contributing
 
@@ -220,4 +230,4 @@ In ancient Rome, *feriae* were the days set aside for festivals and public gathe
 
 ## Changelog
 
-See [readme.txt](readme.txt#changelog).
+See [CHANGELOG.md](CHANGELOG.md) for the full notes, including what's coming in the next version.

@@ -10,6 +10,7 @@ namespace Feriae\Attendance;
 use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 use Feriae\Rest\Args;
+use Feriae\Rest\Schemas;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -55,58 +56,70 @@ final class WaitlistController {
 			'feriae/v1',
 			'/events/(?P<id>\d+)/waitlist',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'join' ),
-				'permission_callback' => '__return_true', // Public form: honeypot, signed timestamp, per-IP rate limit, published events only.
-				'args'                => array(
-					'ticket_type_id' => array( 'type' => 'integer', 'required' => true ),
-					'name'           => Args::text(),
-					'email'          => Args::email(),
-					'quantity'       => array( 'type' => 'integer', 'minimum' => 1 ),
-					'website'        => Args::text(),
-					'ts'             => Args::text(),
-					// RSVP waitlists keep each person's answers now (WaitlistService::join()).
-					'attendees'      => Args::structured( Fields::people_schema() ),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'join' ),
+					'permission_callback' => '__return_true', // Public form: honeypot, signed timestamp, per-IP rate limit, published events only.
+					'args'                => array(
+						'ticket_type_id' => array( 'type' => 'integer', 'required' => true ),
+						'name'           => Args::text(),
+						'email'          => Args::email(),
+						'quantity'       => array( 'type' => 'integer', 'minimum' => 1 ),
+						'website'        => Args::text(),
+						'ts'             => Args::text(),
+						// RSVP waitlists keep each person's answers now (WaitlistService::join()).
+						'attendees'      => Args::structured( Fields::people_schema() ),
+					),
 				),
+				'schema' => array( Schemas::class, 'waitlist_result' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/waitlist/leave',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'leave' ),
-				'permission_callback' => '__return_true', // Public: the private token from the joiner's email is the authorisation.
-				'args'                => array( 'token' => Args::text( array( 'required' => true ) ) ),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'leave' ),
+					'permission_callback' => '__return_true', // Public: the private token from the joiner's email is the authorisation.
+					'args'                => array( 'token' => Args::text( array( 'required' => true ) ) ),
+				),
+				'schema' => array( Schemas::class, 'waitlist_result' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/waitlist',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'list_entries' ),
-				'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : \Feriae\Modules\Rsvp\Rest::can_view_all(),
-				'args'                => array(
-					'event'    => array( 'type' => 'integer', 'default' => 0 ),
-					'status'   => array( 'type' => 'string', 'default' => '' ),
-					'search'   => array( 'type' => 'string', 'default' => '' ),
-					'page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1 ),
-					'per_page' => array( 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'list_entries' ),
+					'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : \Feriae\Modules\Rsvp\Rest::can_view_all(),
+					'args'                => array(
+						'event'    => array( 'type' => 'integer', 'default' => 0 ),
+						'status'   => array( 'type' => 'string', 'default' => '' ),
+						'search'   => array( 'type' => 'string', 'default' => '' ),
+						'page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1 ),
+						'per_page' => array( 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ),
+					),
 				),
+				'schema' => array( Schemas::class, 'waitlist_entry' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/waitlist/(?P<id>\d+)',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'entry_action' ),
-				'permission_callback' => static function ( WP_REST_Request $r ): bool {
-					$entry = ( new Waitlist() )->get( (int) $r['id'] );
-					return $entry && current_user_can( 'edit_post', $entry->event_id );
-				},
-				'args'                => array( 'action' => array( 'type' => 'string', 'enum' => array( 'remove' ), 'required' => true ) ),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'entry_action' ),
+					'permission_callback' => static function ( WP_REST_Request $r ): bool {
+						$entry = ( new Waitlist() )->get( (int) $r['id'] );
+						return $entry && current_user_can( 'edit_post', $entry->event_id );
+					},
+					'args'                => array( 'action' => array( 'type' => 'string', 'enum' => array( 'remove' ), 'required' => true ) ),
+				),
+				'schema' => array( Schemas::class, 'waitlist_entry' ),
 			)
 		);
 	}

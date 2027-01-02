@@ -288,6 +288,47 @@ test.describe( 'Calendar block', () => {
 		} );
 	} );
 
+	test( 'popup mode: details that failed to load are asked for again', async ( {
+		page,
+	} ) => {
+		const { feriae_settings: original } = (
+			await rest( page, '/wp/v2/settings' )
+		).body;
+		await rest( page, '/wp/v2/settings', {
+			method: 'POST',
+			data: {
+				feriae_settings: { ...original, click_action: 'popup' },
+			},
+		} );
+
+		let online = false;
+		await page.route( /feriae(\/|%2F)v1(\/|%2F)popup/, ( route ) =>
+			online ? route.continue() : route.abort()
+		);
+		await page.goto( '/events/?feriae_view=month' );
+		const link = page.locator( '.feriae-month__event', {
+			hasText: 'Jazz Night',
+		} );
+		const dialog = page.getByRole( 'dialog', { name: 'Jazz Night' } );
+
+		const failed = page.waitForEvent( 'requestfailed' );
+		await link.click();
+		await failed;
+		await expect( dialog ).toBeVisible();
+		await expect( dialog ).not.toContainText( 'The Commodore Ballroom' );
+		await page.keyboard.press( 'Escape' );
+		await expect( dialog ).toBeHidden();
+
+		online = true;
+		await link.click();
+		await expect( dialog ).toContainText( 'The Commodore Ballroom' );
+
+		await rest( page, '/wp/v2/settings', {
+			method: 'POST',
+			data: { feriae_settings: original },
+		} );
+	} );
+
 	test.describe( 'on a phone', () => {
 		test.use( { viewport: { width: 390, height: 844 } } );
 

@@ -344,7 +344,7 @@ final class Meta {
 				)
 			);
 		}
-		add_filter( "rest_prepare_{$post_type}", array( self::class, 'hide_meta' ), 10, 3 );
+		add_filter( "rest_prepare_{$post_type}", array( self::class, 'hide_meta' ), 10, 2 );
 	}
 
 	/**

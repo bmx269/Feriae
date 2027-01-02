@@ -72,6 +72,7 @@ function feriae_get_occurrences( array $args = array() ): array {
 /**
  * Upcoming occurrences, soonest first.
  *
+ * @param array<string, mixed> $args More query arguments (Repository::defaults()).
  * @return Occurrence[]
  */
 function feriae_get_upcoming( int $limit = 10, array $args = array() ): array {

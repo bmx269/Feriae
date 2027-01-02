@@ -139,6 +139,7 @@ function* applyFilters( form, field ) {
 }
 
 // Popup details by URL: one request per event date, shared by prefetch and open.
+// A failed request is forgotten, so the next open tries again.
 const details = new Map();
 const loadDetails = ( src ) => {
 	if ( ! details.has( src ) ) {
@@ -150,6 +151,12 @@ const loadDetails = ( src ) => {
 					response.ok ? response.json() : null
 				)
 				.catch( () => null )
+				.then( ( data ) => {
+					if ( ! data ) {
+						details.delete( src );
+					}
+					return data;
+				} )
 		);
 	}
 	return details.get( src );

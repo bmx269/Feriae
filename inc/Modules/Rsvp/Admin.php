@@ -22,8 +22,6 @@ final class Admin {
 
 	public const SLUG = 'feriae-attendees';
 
-	public function __construct( private Service $service ) {}
-
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'menu' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );

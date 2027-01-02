@@ -66,7 +66,7 @@ final class Module extends AbstractModule {
 
 		( new Rest( $this->service ) )->register();
 		if ( is_admin() ) {
-			( new Admin( $this->service ) )->register();
+			( new Admin() )->register();
 		}
 	}
 
@@ -202,6 +202,10 @@ final class Module extends AbstractModule {
 		return $links;
 	}
 
+	/**
+	 * @param array<string, string> $sections Page sections, as HTML by key.
+	 * @return array<string, string>
+	 */
 	public function section( array $sections, Event $event, Occurrence $occurrence ): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display state.
 		$token = sanitize_text_field( wp_unslash( $_GET['feriae_rsvp_token'] ?? '' ) );

@@ -49,6 +49,13 @@ const included = [
 	[ 'Privacy tools', "Attendee data in WordPress's personal data export and erase." ],
 ];
 
+const automation = [
+	[ 'For scripts and no-code tools', 'List, create, postpone, and cancel events over HTTP, signed in with a WordPress application password.' ],
+	[ 'For AI assistants', "Each action describes itself and says whether it changes anything, so a careful assistant asks first. MCP assistants connect through WordPress's MCP Adapter." ],
+	[ 'Limits you already know', 'A tool can do only what its WordPress user can. New events are drafts unless it asks to publish.' ],
+	[ 'No silent guesses', 'A date or timezone that makes no sense is an error, not an event with the wrong time.' ],
+];
+
 const safeguards = [
 	[ 'Forms that work on cached pages', 'A honeypot, a signed timestamp, and rate limits per address stop bots, and an hourly cap limits email to unconfirmed addresses. An expired nonce on a cached page sends the visitor to a fresh form, not a dead end.' ],
 	[ 'Private links stay private', 'Change links, orders, and passes use 192-bit tokens, stored only as a hash. They leave the address bar as the page loads, so analytics never see them, and sending a link again keeps the one in the inbox working.' ],
@@ -360,18 +367,38 @@ const safeguards = [
 				</div>
 			</section>
 
+			<section id="automation" class="included">
+				<div class="wrap">
+					<h2>Let your other tools work the calendar</h2>
+					<p class="lede">
+						Scripts, automation tools, and AI assistants can look up what's on, add events, and
+						cancel a date, through WordPress's own Abilities API.
+					</p>
+					<ul class="grid">
+						{ automation.map( ( [ name, text ] ) => (
+							<li>
+								<h3>{ name }</h3>
+								<p>{ text }</p>
+							</li>
+						) ) }
+					</ul>
+					<p><a class="more" href={ `${ base }docs/developers/automation/` }>Automation and AI assistants</a></p>
+				</div>
+			</section>
+
 			<section class="devs">
 				<div class="wrap devs__inner">
 					<div>
 						<h2>Built to be extended</h2>
 						<p>
-							PHP functions and hooks, a module registry, REST routes, the Abilities API, Block
-							Bindings, editor SlotFills, and WP-CLI commands. The calendar works without
+							PHP functions and hooks, a module registry, the Abilities API, Block Bindings,
+							editor SlotFills, and WP-CLI commands. Every REST route describes its replies
+							with a JSON Schema, so you can build against it without guessing. The calendar works without
 							JavaScript and upgrades through the Interactivity API.
 						</p>
 						<a class="more" href={ `${ base }docs/developers/overview/` }>Developer docs</a>
 					</div>
-					<pre><code>{ `// The next five events in category 12.
+					<pre tabindex="0"><code>{ `// The next five events in category 12.
 foreach ( feriae_get_upcoming( 5, array( 'categories' => array( 12 ) ) ) as $occurrence ) {
 	echo esc_html(
 		get_the_title( $occurrence->event_id ) . ': ' . feriae_format_range( $occurrence )

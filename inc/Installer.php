@@ -118,7 +118,12 @@ final class Installer {
 			self::install_schema();
 			// v2 added denormalised status/post_type columns; existing rows need filling.
 			if ( $installed && version_compare( (string) $installed, '2', '<' ) ) {
-				add_action( 'wp_loaded', static fn() => Occurrences\Sync::instance()->rebuild_all() );
+				add_action(
+					'wp_loaded',
+					static function (): void {
+						Occurrences\Sync::instance()->rebuild_all();
+					}
+				);
 			}
 			// v4 replaced the permanent redirect flag with a short-lived transient.
 			if ( $installed && version_compare( (string) $installed, '4', '<' ) ) {

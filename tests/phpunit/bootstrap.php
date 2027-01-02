@@ -34,4 +34,5 @@ tests_add_filter(
 );
 
 require $feriae_tests_dir . '/includes/bootstrap.php';
+require __DIR__ . '/RestSchemaCheck.php';
 require __DIR__ . '/TestCase.php';

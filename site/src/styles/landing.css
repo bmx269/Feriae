@@ -353,6 +353,10 @@ p {
 	font-size: 0.95rem;
 }
 
+.grid + p {
+	margin-top: 1.5rem;
+}
+
 /* Performance */
 .perf {
 	padding-block: 4.5rem;

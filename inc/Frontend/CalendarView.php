@@ -276,6 +276,9 @@ final class CalendarView {
 	}
 
 	/**
+	 * Also sets the static $moves_with_time and $page_exists.
+	 *
+	 * @phpstan-impure
 	 * @param array<string, mixed> $state View state (state()).
 	 */
 	private function render_uncached( array $state ): string {
@@ -942,6 +945,8 @@ final class CalendarView {
 
 	/**
 	 * One event in list layouts. Shared with the upcoming-events block.
+	 *
+	 * @param array<string, mixed> $options Parts to show.
 	 */
 	public static function list_item( Occurrence $occurrence, string $title_tag = 'h3', array $options = array() ): string {
 		$event = $occurrence->event();
@@ -1256,6 +1261,9 @@ final class CalendarView {
 		return $html . '</ul>';
 	}
 
+	/**
+	 * @param array<string, mixed> $state View state.
+	 */
 	private static function is_filtered( array $state ): bool {
 		return (bool) $state['chosen'];
 	}
@@ -1462,6 +1470,9 @@ final class CalendarView {
 		return array( 'categories' => $state['categories'] ) + $state['filter_query'];
 	}
 
+	/**
+	 * @param array<string, mixed> $params URL parameters.
+	 */
 	private static function nav_link( array $params, string $label, string $text, bool $icon = true ): string {
 		return sprintf(
 			'<a class="feriae-calendar__nav-link%s" href="%s" rel="nofollow" data-wp-on--click="actions.navigate"%s>%s</a>',

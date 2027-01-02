@@ -41,82 +41,88 @@ final class OccurrencesController {
 			self::REST_NAMESPACE,
 			'/popup/(?P<event>\d+)/(?P<sequence>\d+)',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'popup' ),
-				'permission_callback' => static function ( \WP_REST_Request $request ): bool {
-					$post = get_post( (int) $request['event'] );
-					return $post && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
-				},
-				'args'                => array(
-					'event'    => array( 'type' => 'integer', 'required' => true ),
-					'sequence' => array( 'type' => 'integer', 'required' => true ),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'popup' ),
+					'permission_callback' => static function ( \WP_REST_Request $request ): bool {
+						$post = get_post( (int) $request['event'] );
+						return $post && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+					},
+					'args'                => array(
+						'event'    => array( 'type' => 'integer', 'required' => true ),
+						'sequence' => array( 'type' => 'integer', 'required' => true ),
+					),
 				),
+				'schema' => array( Schemas::class, 'popup' ),
 			)
 		);
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/occurrences',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'list_items' ),
-				'permission_callback' => '__return_true', // Only published events are returned.
-				'args'                => array(
-					'start'      => array(
-						'description' => __( 'Local date (Y-m-d). Returns occurrences overlapping [start, end]. Defaults to upcoming.', 'feriae' ),
-						'type'        => 'string',
-						'format'      => 'date',
-					),
-					'end'        => array(
-						'description' => __( 'Local date (Y-m-d), inclusive.', 'feriae' ),
-						'type'        => 'string',
-						'format'      => 'date',
-					),
-					'past'       => array(
-						'description' => __( 'Return past occurrences, newest first.', 'feriae' ),
-						'type'        => 'boolean',
-						'default'     => false,
-					),
-					'categories' => array(
-						'type'    => 'array',
-						'items'   => array( 'type' => 'integer' ),
-						'default' => array(),
-					),
-					'venue'      => array(
-						'type'    => 'integer',
-						'default' => 0,
-					),
-					'series'     => array(
-						'description' => __( 'Limit to one series (series module).', 'feriae' ),
-						'type'        => 'integer',
-						'default'     => 0,
-					),
-					'event'      => array(
-						'description' => __( 'Limit to one event id.', 'feriae' ),
-						'type'        => 'integer',
-						'default'     => 0,
-					),
-					'search'     => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'post_type'  => array(
-						'description' => __( 'Limit to event-enabled post types.', 'feriae' ),
-						'type'        => 'array',
-						'items'       => array( 'type' => 'string' ),
-						'default'     => array(),
-					),
-					'per_page'   => array(
-						'type'    => 'integer',
-						'default' => 20,
-						'minimum' => 1,
-						'maximum' => 100,
-					),
-					'page'       => array(
-						'type'    => 'integer',
-						'default' => 1,
-						'minimum' => 1,
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'list_items' ),
+					'permission_callback' => '__return_true', // Only published events are returned.
+					'args'                => array(
+						'start'      => array(
+							'description' => __( 'Local date (Y-m-d). Returns occurrences overlapping [start, end]. Defaults to upcoming.', 'feriae' ),
+							'type'        => 'string',
+							'format'      => 'date',
+						),
+						'end'        => array(
+							'description' => __( 'Local date (Y-m-d), inclusive.', 'feriae' ),
+							'type'        => 'string',
+							'format'      => 'date',
+						),
+						'past'       => array(
+							'description' => __( 'Return past occurrences, newest first.', 'feriae' ),
+							'type'        => 'boolean',
+							'default'     => false,
+						),
+						'categories' => array(
+							'type'    => 'array',
+							'items'   => array( 'type' => 'integer' ),
+							'default' => array(),
+						),
+						'venue'      => array(
+							'type'    => 'integer',
+							'default' => 0,
+						),
+						'series'     => array(
+							'description' => __( 'Limit to one series (series module).', 'feriae' ),
+							'type'        => 'integer',
+							'default'     => 0,
+						),
+						'event'      => array(
+							'description' => __( 'Limit to one event id.', 'feriae' ),
+							'type'        => 'integer',
+							'default'     => 0,
+						),
+						'search'     => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'post_type'  => array(
+							'description' => __( 'Limit to event-enabled post types.', 'feriae' ),
+							'type'        => 'array',
+							'items'       => array( 'type' => 'string' ),
+							'default'     => array(),
+						),
+						'per_page'   => array(
+							'type'    => 'integer',
+							'default' => 20,
+							'minimum' => 1,
+							'maximum' => 100,
+						),
+						'page'       => array(
+							'type'    => 'integer',
+							'default' => 1,
+							'minimum' => 1,
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'occurrence' ),
 			)
 		);
 	}

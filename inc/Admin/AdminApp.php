@@ -47,8 +47,6 @@ final class AdminApp {
 	public const NOTICE_DISMISSED = 'feriae_setup_notice_dismissed';
 	public const DISMISS_ACTION   = 'feriae_dismiss_setup_notice';
 
-	private string $hook_settings = '';
-	private string $hook_setup    = '';
 
 	public function __construct( private Settings $settings, private Registry $modules ) {}
 
@@ -183,9 +181,9 @@ final class AdminApp {
 			add_submenu_page( $parent, __( 'Event Categories', 'feriae' ), __( 'Event Categories', 'feriae' ), 'manage_categories', 'edit-tags.php?taxonomy=' . PostTypes::CATEGORY );
 		}
 
-		$this->hook_settings = (string) add_submenu_page( $parent, __( 'Feriae Settings', 'feriae' ), __( 'Settings', 'feriae' ), 'manage_options', self::SETTINGS_SLUG, array( $this, 'render_app' ) );
+		add_submenu_page( $parent, __( 'Feriae Settings', 'feriae' ), __( 'Settings', 'feriae' ), 'manage_options', self::SETTINGS_SLUG, array( $this, 'render_app' ) );
 		// Registered under options.php so it has a screen but no menu entry.
-		$this->hook_setup = (string) add_submenu_page( 'options.php', __( 'Feriae setup', 'feriae' ), __( 'Feriae setup', 'feriae' ), 'manage_options', self::SETUP_SLUG, array( $this, 'render_app' ) );
+		add_submenu_page( 'options.php', __( 'Feriae setup', 'feriae' ), __( 'Feriae setup', 'feriae' ), 'manage_options', self::SETUP_SLUG, array( $this, 'render_app' ) );
 	}
 
 	public function render_app(): void {

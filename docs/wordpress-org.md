@@ -5,7 +5,7 @@ How to check, package, submit, and update Feriae on the WordPress.org plugin dir
 ## Before every release
 
 1. Set the version in four places: the `Version:` header and the `VERSION` constant in `feriae.php`, `Stable tag:` in `readme.txt`, and `version` in `package.json` (then run `npm install --package-lock-only` to update `package-lock.json`).
-2. Add a `= x.y.z =` entry to the changelog in `readme.txt`, and an upgrade notice if people should update soon.
+2. Rename the `Unreleased` section in `CHANGELOG.md` and in the changelog in `readme.txt` to the new version (add them if missing), and an upgrade notice if people should update soon.
 3. Run the checks below on the code you're about to release.
 4. Build the zip with `bin/build-zip.sh`. It contains only what runs on a site: `build/`, `inc/`, `templates/`, `feriae.php`, `uninstall.php`, `readme.txt`, and `languages/` if present. The output is `dist/feriae.zip`.
 
@@ -16,6 +16,7 @@ How to check, package, submit, and update Feriae on the WordPress.org plugin dir
 | PHPUnit | `composer test` (or `vendor/bin/phpunit`) | All pass |
 | End-to-end | `npm run test:e2e` | No new failures |
 | Plugin Check | Install [Plugin Check](https://wordpress.org/plugins/plugin-check/) on a test site, then `wp plugin check feriae` against the unzipped release build | No errors |
+| PHPStan | `composer phpstan` | No errors |
 | PHP syntax | `composer lint` | Clean |
 | Readme | Plugin Check's readme check, or the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) | No errors |
 

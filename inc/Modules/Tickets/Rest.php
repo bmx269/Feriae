@@ -13,6 +13,7 @@ use Feriae\Attendance\Order;
 use Feriae\Attendance\Orders;
 use Feriae\Content\PlainText;
 use Feriae\Rest\Args;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -42,98 +43,113 @@ final class Rest {
 			self::NS,
 			'/events/(?P<id>\d+)/orders',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'place' ),
-				// Public: anyone can buy a ticket. Checkout::place() turns away
-				// bots (honeypot, signed form timestamp), limits orders per IP, and
-				// sells only for a published event whose tickets are on sale.
-				'permission_callback' => '__return_true',
-				'args'                => array(
-					'name'           => Args::text(),
-					'email'          => Args::email(),
-					'sequence'       => array(
-						'description' => __( 'Which date of a repeating event (an occurrence sequence; 0 is the event’s own date).', 'feriae' ),
-						'type'        => 'integer',
-						'minimum'     => 0,
-						'default'     => 0,
-					),
-					'tickets'        => array(
-						'description'          => __( 'Quantity per ticket type id.', 'feriae' ),
-						'type'                 => 'object',
-						'additionalProperties' => array(
-							'type'    => 'integer',
-							'minimum' => 0,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'place' ),
+					// Public: anyone can buy a ticket. Checkout::place() turns away
+					// bots (honeypot, signed form timestamp), limits orders per IP, and
+					// sells only for a published event whose tickets are on sale.
+					'permission_callback' => '__return_true',
+					'args'                => array(
+						'name'           => Args::text(),
+						'email'          => Args::email(),
+						'sequence'       => array(
+							'description' => __( 'Which date of a repeating event (an occurrence sequence; 0 is the event’s own date).', 'feriae' ),
+							'type'        => 'integer',
+							'minimum'     => 0,
+							'default'     => 0,
 						),
-					),
-					'attendees'      => Args::structured(
-						array(
-							'description'          => __( 'Per ticket type id, a list of people: name, email, and fields (answers by field key).', 'feriae' ),
+						'tickets'        => array(
+							'description'          => __( 'Quantity per ticket type id.', 'feriae' ),
 							'type'                 => 'object',
-							'additionalProperties' => Fields::people_schema(),
-						)
+							'additionalProperties' => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+							),
+						),
+						'attendees'      => Args::structured(
+							array(
+								'description'          => __( 'Per ticket type id, a list of people: name, email, and fields (answers by field key).', 'feriae' ),
+								'type'                 => 'object',
+								'additionalProperties' => Fields::people_schema(),
+							)
+						),
+						'gateway'        => Args::key(),
+						'waitlist_token' => Args::text(),
+						'website'        => Args::text(),
+						'ts'             => Args::text(),
 					),
-					'gateway'        => Args::key(),
-					'waitlist_token' => Args::text(),
-					'website'        => Args::text(),
-					'ts'             => Args::text(),
 				),
+				'schema' => array( Schemas::class, 'checkout' ),
 			)
 		);
 		register_rest_route(
 			self::NS,
 			'/orders/return',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'return_from_gateway' ),
-				// Public: the payment provider sends the buyer's browser here. It
-				// only acts on what the provider confirms (paid or declined); a
-				// cancel releases the order only with the order cookie's token.
-				'permission_callback' => '__return_true',
-				'args'                => array( 'feriae_order' => Args::text() ),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'return_from_gateway' ),
+					// Public: the payment provider sends the buyer's browser here. It
+					// only acts on what the provider confirms (paid or declined); a
+					// cancel releases the order only with the order cookie's token.
+					'permission_callback' => '__return_true',
+					'args'                => array( 'feriae_order' => Args::text() ),
+				),
+				'schema' => array( Schemas::class, 'checkout_return' ),
 			)
 		);
 		register_rest_route(
 			self::NS,
 			'/gateways/(?P<gateway>[a-z0-9_-]+)/webhook',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'webhook' ),
-				'permission_callback' => '__return_true', // Each gateway verifies its provider's signature.
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'webhook' ),
+					'permission_callback' => '__return_true', // Each gateway verifies its provider's signature.
+				),
+				'schema' => array( Schemas::class, 'webhook' ),
 			)
 		);
 		register_rest_route(
 			self::NS,
 			'/orders',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'list_orders' ),
-				'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : \Feriae\Modules\Rsvp\Rest::can_view_all(),
-				'args'                => array(
-					'event'    => array( 'type' => 'integer', 'default' => 0 ),
-					'status'   => array( 'type' => 'string', 'default' => '' ),
-					'search'   => array( 'type' => 'string', 'default' => '' ),
-					'page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1 ),
-					'per_page' => array( 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'list_orders' ),
+					'permission_callback' => static fn( WP_REST_Request $r ) => (int) $r['event'] ? current_user_can( 'edit_post', (int) $r['event'] ) : \Feriae\Modules\Rsvp\Rest::can_view_all(),
+					'args'                => array(
+						'event'    => array( 'type' => 'integer', 'default' => 0 ),
+						'status'   => array( 'type' => 'string', 'default' => '' ),
+						'search'   => array( 'type' => 'string', 'default' => '' ),
+						'page'     => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1 ),
+						'per_page' => array( 'type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ),
+					),
 				),
+				'schema' => array( Schemas::class, 'order' ),
 			)
 		);
 		register_rest_route(
 			self::NS,
 			'/orders/(?P<id>\d+)',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'order_action' ),
-				'permission_callback' => static function ( WP_REST_Request $r ): bool {
-					$order = ( new Orders() )->get( (int) $r['id'] );
-					return $order && current_user_can( 'edit_post', $order->event_id );
-				},
-				'args'                => array(
-					'action' => array(
-						'type'     => 'string',
-						'enum'     => array( 'mark_paid', 'refund', 'cancel' ),
-						'required' => true,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'order_action' ),
+					'permission_callback' => static function ( WP_REST_Request $r ): bool {
+						$order = ( new Orders() )->get( (int) $r['id'] );
+						return $order && current_user_can( 'edit_post', $order->event_id );
+					},
+					'args'                => array(
+						'action' => array(
+							'type'     => 'string',
+							'enum'     => array( 'mark_paid', 'refund', 'cancel' ),
+							'required' => true,
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'order' ),
 			)
 		);
 		register_rest_route(
@@ -161,6 +177,7 @@ final class Rest {
 						),
 					),
 				),
+				'schema' => array( Schemas::class, 'gateways' ),
 			)
 		);
 	}

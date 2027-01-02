@@ -75,7 +75,7 @@ final class Abilities {
 						'start'      => array(
 							'type'        => 'string',
 							'format'      => 'date',
-							'description' => __( 'First day (Y-m-d) of a date range.', 'feriae' ),
+							'description' => __( 'First day (Y-m-d) of a date range. Defaults to today when only end is given.', 'feriae' ),
 						),
 						'end'        => array(
 							'type'        => 'string',
@@ -99,6 +99,8 @@ final class Abilities {
 						),
 					),
 					'additionalProperties' => false,
+					// Every input is optional, so the ability runs with none.
+					'default'              => (object) array(),
 				),
 				'output_schema'       => array(
 					'type'  => 'array',
@@ -230,18 +232,32 @@ final class Abilities {
 
 	/**
 	 * @param array<string, mixed> $input Validated input.
-	 * @return array<int, array<string, mixed>>
+	 * @return array<int, array<string, mixed>>|WP_Error
 	 */
-	public function list_events( $input = array() ): array {
+	public function list_events( $input = array() ): array|WP_Error {
 		$input = (array) $input;
+		$start = (string) ( $input['start'] ?? '' );
+		$end   = (string) ( $input['end'] ?? '' );
+		// The REST API doesn't check the "date" format.
+		foreach ( array_filter( array( $start, $end ) ) as $day ) {
+			if ( ! self::is_day( $day ) ) {
+				return new WP_Error( 'feriae_invalid_date', __( 'Dates must look like "2026-11-03".', 'feriae' ), array( 'status' => 400 ) );
+			}
+		}
+		if ( '' !== $end ) {
+			$start = '' !== $start ? $start : current_datetime()->format( 'Y-m-d' );
+			if ( $end < $start ) {
+				return new WP_Error( 'feriae_invalid_end', __( 'The end date is before the start date. Without a start date, the range starts today.', 'feriae' ), array( 'status' => 400 ) );
+			}
+		}
 		$args  = array(
 			'search'     => (string) ( $input['search'] ?? '' ),
 			'categories' => (array) ( $input['categories'] ?? array() ),
 			'per_page'   => (int) ( $input['limit'] ?? 20 ),
 		);
-		if ( ! empty( $input['start'] ) ) {
-			$args['local_from'] = $input['start'] . ' 00:00:00';
-			$args['local_to']   = ( $input['end'] ?? $input['start'] ) . ' 23:59:59';
+		if ( '' !== $start ) {
+			$args['local_from'] = $start . ' 00:00:00';
+			$args['local_to']   = ( '' !== $end ? $end : $start ) . ' 23:59:59';
 		} elseif ( ! empty( $input['past'] ) ) {
 			$args['ends_before'] = Repository::now();
 			$args['order']       = 'DESC';
@@ -252,6 +268,16 @@ final class Abilities {
 	}
 
 	/**
+	 * Whether a value is a real calendar day, "Y-m-d".
+	 */
+	private static function is_day( string $value ): bool {
+		return 1 === preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+	}
+
+	/**
+	 * Input that can't be used is refused, not dropped: a caller told "created"
+	 * would believe the event has the end or timezone it asked for.
+	 *
 	 * @param array<string, mixed> $input Validated input.
 	 * @return array<string, mixed>|WP_Error
 	 */
@@ -260,14 +286,30 @@ final class Abilities {
 		$post_type = (string) ( $input['post_type'] ?? feriae_event_post_types()[0] ?? '' );
 		$type      = get_post_type_object( $post_type );
 		if ( ! $type ) {
-			return new WP_Error( 'feriae_no_event_type', __( 'No event post type is enabled.', 'feriae' ) );
+			return new WP_Error( 'feriae_no_event_type', __( 'No event post type is enabled.', 'feriae' ), array( 'status' => 400 ) );
 		}
 
 		$start = Meta::sanitize_datetime( $input['start'] ?? '' );
 		if ( '' === $start ) {
-			return new WP_Error( 'feriae_invalid_start', __( 'Start must be a date like "2026-11-03 19:00".', 'feriae' ) );
+			return new WP_Error( 'feriae_invalid_start', __( 'Start must be a date like "2026-11-03 19:00".', 'feriae' ), array( 'status' => 400 ) );
 		}
-		$end = Meta::sanitize_datetime( $input['end'] ?? '' ) ?: $start;
+		$end = $start;
+		if ( '' !== trim( (string) ( $input['end'] ?? '' ) ) ) {
+			$end = Meta::sanitize_datetime( $input['end'] );
+			if ( '' === $end ) {
+				return new WP_Error( 'feriae_invalid_end', __( 'End must be a date like "2026-11-03 21:00".', 'feriae' ), array( 'status' => 400 ) );
+			}
+			// All-day events run to the end of their last day, whatever the time.
+			$length = ! empty( $input['all_day'] ) ? 10 : null;
+			if ( substr( $end, 0, $length ) < substr( $start, 0, $length ) ) {
+				return new WP_Error( 'feriae_invalid_end', __( 'The end is before the start.', 'feriae' ), array( 'status' => 400 ) );
+			}
+		}
+
+		$timezone = Meta::sanitize_timezone( $input['timezone'] ?? '' );
+		if ( '' === $timezone && '' !== (string) ( $input['timezone'] ?? '' ) ) {
+			return new WP_Error( 'feriae_invalid_timezone', __( 'Timezone must be an IANA name like "America/Vancouver".', 'feriae' ), array( 'status' => 400 ) );
+		}
 
 		$venue_id = absint( $input['venue_id'] ?? 0 );
 		if ( $venue_id && ! self::usable_venue( $venue_id ) ) {
@@ -287,7 +329,7 @@ final class Abilities {
 					'_feriae_start'    => $start,
 					'_feriae_end'      => $end,
 					'_feriae_all_day'  => ! empty( $input['all_day'] ),
-					'_feriae_timezone' => Meta::sanitize_timezone( $input['timezone'] ?? '' ),
+					'_feriae_timezone' => $timezone,
 					'_feriae_venue_id' => $venue_id,
 				),
 			) ),

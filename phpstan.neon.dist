@@ -1,0 +1,20 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 6
+	# Report problems for every PHP version the plugin supports.
+	phpVersion:
+		min: 80200
+		max: 80500
+	treatPhpDocTypesAsCertain: false
+	paths:
+		- feriae.php
+		- uninstall.php
+		- inc
+	dynamicConstantNames:
+		- COOKIEPATH
+	bootstrapFiles:
+		- tests/phpstan/bootstrap.php
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php

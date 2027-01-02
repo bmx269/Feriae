@@ -128,7 +128,7 @@ final class Rule {
 				if ( ! preg_match( '/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/', $item, $m ) ) {
 					throw new InvalidArgumentException( sprintf( 'Bad BYDAY value "%s".', esc_html( $item ) ) );
 				}
-				$n = (int) ( $m[1] ?? 0 );
+				$n = (int) $m[1];
 				if ( 0 !== $n && ! in_array( $parts['FREQ'], array( 'MONTHLY', 'YEARLY' ), true ) ) {
 					throw new InvalidArgumentException( 'Numbered BYDAY values need FREQ=MONTHLY or YEARLY.' );
 				}

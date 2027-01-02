@@ -92,11 +92,11 @@ final class EventStatus {
 	 */
 	public static function set( int $event_id, string $status, string $reason = '', string $date = '' ): true|\WP_Error {
 		if ( ! in_array( $status, self::ALL, true ) ) {
-			return new \WP_Error( 'feriae_invalid_status', __( 'Status must be scheduled, cancelled, or postponed.', 'feriae' ) );
+			return new \WP_Error( 'feriae_invalid_status', __( 'Status must be scheduled, cancelled, or postponed.', 'feriae' ), array( 'status' => 400 ) );
 		}
 		$event = feriae_get_event( $event_id );
 		if ( ! $event ) {
-			return new \WP_Error( 'feriae_not_event', __( 'That is not an event.', 'feriae' ) );
+			return new \WP_Error( 'feriae_not_event', __( 'That is not an event.', 'feriae' ), array( 'status' => 404 ) );
 		}
 		$reason = self::sanitize_reason( $reason );
 		if ( '' === $date ) {
@@ -105,7 +105,7 @@ final class EventStatus {
 			return true;
 		}
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! feriae()->occurrences()->on_date( $event_id, $date ) ) {
-			return new \WP_Error( 'feriae_invalid_date', __( 'The event isn’t on that date.', 'feriae' ) );
+			return new \WP_Error( 'feriae_invalid_date', __( 'The event isn’t on that date.', 'feriae' ), array( 'status' => 400 ) );
 		}
 		$dates = array_values( array_filter( self::sanitize_dates( $event->meta( '_feriae_date_status' ) ), static fn( array $entry ) => $entry['date'] !== $date ) );
 		if ( self::SCHEDULED !== $status ) {

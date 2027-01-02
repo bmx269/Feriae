@@ -16,6 +16,7 @@ abstract class TestCase extends \WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		add_filter( 'rest_request_after_callbacks', array( RestSchemaCheck::class, 'check' ), 10, 3 );
 		// WP_UnitTestCase::tear_down() unregisters every meta key after each test;
 		// restore the plugin's registrations (sanitisers, REST exposure).
 		( new \Feriae\Content\Meta( feriae()->settings() ) )->register_meta();

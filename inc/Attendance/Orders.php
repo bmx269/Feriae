@@ -101,7 +101,8 @@ final class Orders {
 	 * Returns false when another request got there first, so completion,
 	 * expiry, and refunds each happen exactly once.
 	 *
-	 * @param string[] $from Allowed current statuses.
+	 * @param string[]             $from  Allowed current statuses.
+	 * @param array<string, mixed> $extra More columns to set with the status.
 	 */
 	public function transition( int $id, array $from, string $to, array $extra = array() ): bool {
 		global $wpdb;
