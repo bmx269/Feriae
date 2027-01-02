@@ -15,6 +15,9 @@ final class Attendee {
 	public const NOT_GOING = 'not_going';
 	public const CANCELLED = 'cancelled';
 
+	/**
+	 * @param array<string, mixed> $fields Answers by question key.
+	 */
 	public function __construct(
 		public readonly int $id,
 		public readonly string $uuid,

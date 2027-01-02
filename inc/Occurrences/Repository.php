@@ -221,7 +221,7 @@ final class Repository {
 
 		foreach ( (array) $args['meta'] as $condition ) {
 			$key    = (string) ( $condition['key'] ?? '' );
-			$wanted = array_values( array_filter( array_map( 'strval', (array) ( $condition['values'] ?? array() ) ), 'strlen' ) );
+			$wanted = array_values( array_filter( array_map( 'strval', (array) ( $condition['values'] ?? array() ) ), static fn( string $value ): bool => '' !== $value ) );
 			if ( '' === $key || ! $wanted ) {
 				continue;
 			}
@@ -588,12 +588,6 @@ final class Repository {
 	}
 
 	/**
-	 * Resolves category term ids (plus descendants) to term_taxonomy ids.
-	 *
-	 * @param int[] $term_ids Term ids.
-	 * @return int[]|null Null when no category filter applies; empty when none matched.
-	 */
-	/**
 	 * Term taxonomy ids for terms of any taxonomy (children included), or null
 	 * when there's nothing to filter by.
 	 *
@@ -623,6 +617,12 @@ final class Repository {
 		return is_array( $terms ) ? array_map( 'intval', $terms ) : array();
 	}
 
+	/**
+	 * Resolves category term ids (plus descendants) to term_taxonomy ids.
+	 *
+	 * @param int[] $term_ids Term ids.
+	 * @return int[]|null Null when no category filter applies; empty when none matched.
+	 */
 	private static function category_tt_ids( array $term_ids ): ?array {
 		$term_ids = array_filter( array_map( 'absint', $term_ids ) );
 		if ( ! $term_ids ) {

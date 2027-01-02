@@ -316,6 +316,10 @@ final class Module extends AbstractModule {
 		return $links;
 	}
 
+	/**
+	 * @param array<string, string> $sections Page sections, as HTML by key.
+	 * @return array<string, string>
+	 */
 	public function section( array $sections, Event $event, Occurrence $occurrence ): array {
 		$checkout = new Checkout();
 		$types    = $checkout->ticket_types( $event->id(), false, $this->sequence_for_page( $event->id(), $occurrence ) );

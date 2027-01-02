@@ -449,7 +449,7 @@ final class Checkout {
 		if ( ! $oversold ) {
 			return;
 		}
-		$this->orders->update( $order->id, array( 'meta' => array_merge( $this->orders->get( $order->id )?->meta ?? array(), array( 'oversold' => true ) ) ) );
+		$this->orders->update( $order->id, array( 'meta' => array_merge( $this->orders->get( $order->id )->meta ?? array(), array( 'oversold' => true ) ) ) );
 
 		/**
 		 * Fires when a late payment completed an order whose seats had been resold.

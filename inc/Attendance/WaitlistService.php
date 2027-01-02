@@ -52,7 +52,12 @@ final class WaitlistService {
 		WaitlistController::register();
 		add_action( 'feriae/seats_released', array( self::class, 'on_seats_released' ) );
 		add_action( 'init', array( self::class, 'schedule_cron' ) );
-		add_action( self::CRON_HOOK, static fn() => ( new self() )->expire_offers() );
+		add_action(
+			self::CRON_HOOK,
+			static function (): void {
+				( new self() )->expire_offers();
+			}
+		);
 	}
 
 	/**

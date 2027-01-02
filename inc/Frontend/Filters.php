@@ -93,10 +93,11 @@ final class Filters {
 			}
 			$entry       = $catalog[ $key ];
 			$display     = (string) ( $item['display'] ?? '' );
+			$show        = $item['show'] ?? false;
 			$out[ $key ] = array(
 				'key'     => $key,
 				// Editor previews send booleans as strings: "false" must stay false.
-				'show'    => rest_sanitize_boolean( $item['show'] ?? false ),
+				'show'    => is_scalar( $show ) && rest_sanitize_boolean( $show ),
 				'label'   => mb_substr( sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 0, 60 ),
 				'display' => in_array( $display, $entry['displays'], true ) ? $display : $entry['display'],
 				'place'   => 'more' === ( $item['place'] ?? '' ) ? 'more' : ( 'bar' === ( $item['place'] ?? '' ) ? 'bar' : $entry['place'] ),

@@ -203,6 +203,9 @@ final class Guard {
 		return 'feriae_tries_' . md5( $scope . '|' . $ip_hash );
 	}
 
+	/**
+	 * @param array<string, mixed> $input Submitted form.
+	 */
 	public static function is_bot( array $input ): bool {
 		return '' !== trim( (string) ( $input['website'] ?? '' ) );
 	}
