@@ -38,8 +38,9 @@ Recurrence, series, RSVP, tickets, iCal export, and calendar import are modules.
 
 - [PHP API](/Feriae/docs/developers/php-api/): `feriae_get_upcoming()`, `feriae_format_range()`, and the other functions in `inc/functions.php`, which are a stable contract.
 - [Hooks](/Feriae/docs/developers/hooks/): every `feriae/` action and filter.
-- [REST API](/Feriae/docs/developers/rest-api/): the `feriae/v1` routes, plus core `/wp/v2/` routes for events, venues, organizers, and categories.
+- [REST API](/Feriae/docs/developers/rest-api/): the `feriae/v1` routes, each with a schema of its replies, plus core `/wp/v2/` routes for events, venues, organizers, and categories.
 - [Abilities and bindings](/Feriae/docs/developers/abilities-and-bindings/): Abilities API abilities, the `feriae/event` Block Bindings source, and editor SlotFills.
+- [Automation and AI assistants](/Feriae/docs/developers/automation/): connect scripts, tools, and assistants, with examples to run.
 - [WP-CLI](/Feriae/docs/developers/wp-cli/): `wp feriae` commands.
 - [Contributing](/Feriae/docs/developers/contributing/): local setup, tests, and CI.
 
@@ -52,7 +53,7 @@ inc/
   Plugin.php     Wires services on plugins_loaded
   Content/       Post types, taxonomies, registered meta, Event model
   Occurrences/   Generator, Sync, Repository, Occurrence
-  Rest/          /feriae/v1/occurrences
+  Rest/          /feriae/v1/occurrences, response schemas for every route
   Integrations/  Abilities API, Block Bindings
   Attendance/    Attendees, orders, waitlists, check-in, privacy
   Import/        Redirects for imported events' old URLs; other plugins' events, for the wizard

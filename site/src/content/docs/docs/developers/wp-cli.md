@@ -2,7 +2,7 @@
 title: WP-CLI
 description: Every wp feriae command and its options.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Feriae registers one WP-CLI command, `wp feriae`, with these subcommands. Run `wp help feriae <subcommand>` for the same reference on the command line.

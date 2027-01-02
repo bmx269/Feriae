@@ -31,7 +31,7 @@ inc/
   Settings.php             Typed accessor for options, event post type resolution
   Content/                 Post types, taxonomy, registered meta, Event model
   Occurrences/             Occurrence table: Generator, Sync, Repository, Occurrence
-  Rest/                    /feriae/v1/occurrences
+  Rest/                    /feriae/v1/occurrences, Schemas (what every feriae/v1 route returns)
   Integrations/            Abilities API, Block Bindings source
   Admin/                   React admin app host (settings + setup wizard), list columns
   Frontend/                Blocks, calendar views, templates, formatter, category colours, editor loader
@@ -299,7 +299,8 @@ Extend `AbstractModule` and register through the `feriae/modules` filter. Enable
 | **Formatting** | `…/format_range` |
 | **Attendee fields** | `fields` and `attendee_details` on `_feriae_rsvp` and each `_feriae_tickets` entry; `GET/POST /feriae/v1/field-sets`; answers in `GET …/attendees` |
 | **REST** | `GET /feriae/v1/occurrences`; `POST …/recurrence/preview`; `POST …/events/{id}/occurrences/{occurrence}/{skip,detach,split}`; `…/rest/occurrence` filter; core `/wp/v2/events`, `/venues`, `/organizers`, `/event-categories` with meta |
-| **Abilities API** | `feriae/list-events` (read-only), `feriae/create-event`, exposed at `/wp-abilities/v1` for AI and automation clients |
+| **REST schemas** | `Rest\Schemas` describes the reply of every `feriae/v1` route, served on `OPTIONS`. Published schemas allow extra fields, because add-ons filter occurrences and popups; `tests/phpunit/RestSchemaCheck.php` checks every reply in the suite strictly. |
+| **Abilities API** | `feriae/list-events` (read-only), `feriae/create-event`, `feriae/set-event-status`, and with Calendar import `feriae/list-calendar-feeds` (read-only) and `feriae/sync-calendar-feed` (destructive). Input that can't be used is a 400 error and changes nothing. They're exposed at `/wp-abilities/v1` for AI and automation clients |
 | **Block Bindings** | source `feriae/event` with keys `date`, `start_date`, `start_time`, `end_date`, `end_time`, `venue`, `venue_address`, `venue_url`, `cost`, `website`. Core Paragraph, Heading, and Button blocks can show event data. `…/block_bindings/value` filter for custom keys. |
 | **Editor SlotFill** | `FeriaeEventPanel`, `FeriaeVenuePanel`, `FeriaeOrganizerPanel`; the fill receives `{ meta, setMeta, postType }` |
 | **Templates** | Site Editor templates; classic override path; `…/skip_archive_query` |

@@ -38,7 +38,8 @@ Open-source events for WordPress. The calendar is the core; RSVP, tickets, recur
 * **RSVP and tickets:** capacity, guests, waitlists, attendee questions, per-date places, passes with QR codes, and check-in from each date's guest list. Pay at the door, with Stripe, or with PayPal, with no platform fees
 * **Your choice of editor:** the block editor (fields in the sidebar) or the classic editor (the same fields in a box)
 * **Accessible:** automated WCAG 2.2 AA checks on every calendar view, the popup in each label style, the filters, and the admin screens
-* **Open APIs:** PHP functions, hooks, a module registry, REST, the Abilities API, Block Bindings, and editor SlotFills
+* **Open APIs:** PHP functions, hooks, a module registry, REST with a schema for every route, the Abilities API, Block Bindings, and editor SlotFills
+* **Automation:** scripts, automation tools, and AI assistants can list, create, and cancel events through WordPress's Abilities API, limited to what their WordPress user can do
 
 = Performance =
 
@@ -96,6 +97,10 @@ No. Buyers pay through your own Stripe or PayPal account, or at the door. Stripe
 
 Yes, block and classic themes. Blocks follow your theme's colours and fonts. Block themes get templates you can edit in the Site Editor; classic themes get a template you can override at `your-theme/feriae/archive.php`.
 
+= Can scripts or AI assistants manage my events? =
+
+Yes, through WordPress's own Abilities API, once you give them a WordPress user and an application password. They can list, create, and cancel events, and only what that user may do. New events are drafts unless the tool asks to publish. Assistants that connect over MCP also need a bridge such as the WordPress MCP Adapter, and see only the abilities you choose. Guide: https://bmx269.github.io/Feriae/docs/developers/automation/
+
 = What happens to my events if I delete the plugin? =
 
 Nothing, unless you first turn on **Delete all event data when the plugin is deleted** under **Events → Settings**. With it on, events, venues, organizers, series, categories, attendees, orders, and settings are removed. On existing post types only the event fields go; the posts stay.
@@ -125,6 +130,11 @@ Nothing, unless you first turn on **Delete all event data when the plugin is del
 21. Settings → Filters: which filters the calendar offers, and how each looks.
 
 == Changelog ==
+
+= Unreleased =
+* Listing and creating events through the Abilities API refuses dates it can't use, instead of ignoring them.
+* Every REST route describes its response.
+* The event popup tries again after its details fail to load.
 
 = 0.2.2 =
 * First release in the plugin directory.

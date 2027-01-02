@@ -60,9 +60,15 @@ Feeds are fetched with `wp_safe_remote_get()`, which refuses private and local n
 
 Staff routes check `edit_post` on the event itself, not a site-wide capability. An author manages attendees and orders for their own events only. Attendee edits follow the same rules as the public forms: valid status changes only, seats kept consistent, and no cancelling a checked-in attendee without undoing the check-in first. Attendee exports neutralise spreadsheet formulas. Copying a date out of a series gives the copy the editor's own author and publishing rights.
 
+## Scripts and AI assistants
+
+Scripts, automation tools, and AI assistants work through [abilities](/Feriae/docs/developers/automation/), which hold them to their WordPress user's permissions. Only listing published events works without signing in. New events are drafts unless the tool asks to publish and its user may. Dates and timezones Feriae can't use are refused, and nothing is created. Each ability says whether it can overwrite anything, so an assistant knows when to ask first.
+
 ## Development
 
-- A PHPUnit suite of 566 tests, with security regression tests for each fix, and Playwright end-to-end tests with automated WCAG 2.2 AA checks.
+- A PHPUnit suite of 585 tests, with security regression tests for each fix, and Playwright end-to-end tests with automated WCAG 2.2 AA checks.
+- PHPStan checks the PHP code on every pull request.
+- Every REST route declares a schema of its replies, and the tests fail if a reply has a field the schema doesn't list.
 - Every GitHub Action is pinned to a commit, and workflows get read-only permissions unless a job needs more.
 - Output is escaped where it's printed, and queries pass user input through `$wpdb->prepare()`.
 

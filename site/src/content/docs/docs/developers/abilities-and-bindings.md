@@ -17,13 +17,15 @@ Feriae registers an ability category, `feriae` (labelled "Events"), and these ab
 | `feriae/create-event` | `edit_posts` on the event post type | Creates an event, as a draft unless `status` is `publish` and the user can publish. |
 | `feriae/set-event-status` | `edit_post` on the event | Marks an event, or one date of a repeating event, as cancelled, postponed, or scheduled again, with an optional note. |
 | `feriae/list-calendar-feeds` | `manage_options` | Lists the iCal feeds events are imported from, with each one's last sync. Calendar import module. Read-only. |
-| `feriae/sync-calendar-feed` | `manage_options` | Syncs one feed now. Calendar import module. |
+| `feriae/sync-calendar-feed` | `manage_options` | Syncs one feed now. Calendar import module. Marked as destructive, because a sync can overwrite and unpublish events. |
+
+For how to sign in, and requests to copy, see [Automation and AI assistants](/Feriae/docs/developers/automation/).
 
 ### Inputs
 
-`feriae/list-events` takes `start` and `end` (dates, `Y-m-d`), `past` (boolean, newest first), `search`, `categories` (term IDs), and `limit` (1 to 100, default 20). It returns the same items as `GET /feriae/v1/occurrences`, filtered by `feriae/rest/occurrence`.
+`feriae/list-events` takes `start` and `end` (dates, `Y-m-d`), `past` (boolean, newest first), `search`, `categories` (term IDs), and `limit` (1 to 100, default 20). Every input is optional. `start` without `end` lists that one day, and `end` without `start` lists from today. It returns the same items as `GET /feriae/v1/occurrences`, filtered by `feriae/rest/occurrence`.
 
-`feriae/create-event` requires `title` and `start` (local time, `Y-m-d H:i`, in the event timezone). It also takes `content`, `end`, `all_day`, `timezone` (IANA name, default the site's), `venue_id`, `post_type` (one of the event-enabled types), and `status` (`draft` or `publish`). It returns `id`, `edit_url`, and `link`.
+`feriae/create-event` requires `title` and `start` (local time, `Y-m-d H:i`, in the event timezone). It also takes `content`, `end`, `all_day`, `timezone` (IANA name, default the site's), `venue_id`, `post_type` (one of the event-enabled types), and `status` (`draft` or `publish`). It returns `id`, `edit_url`, and `link`. An end before the start, or a date or timezone it can't read, is an error, and no event is created.
 
 `feriae/set-event-status` requires `event_id` and `status` (`scheduled`, `cancelled`, or `postponed`). It takes an optional `reason` of up to 500 characters and a `date` (`Y-m-d`) to change one date of a repeating event. It returns `event_id`, `status`, `date`, and `link`.
 

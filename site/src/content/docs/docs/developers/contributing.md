@@ -2,7 +2,7 @@
 title: Contributing
 description: Set up Feriae locally, run the PHPUnit and Playwright suites, and see what CI checks.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 Feriae's source is on [GitHub](https://github.com/bmx269/Feriae). You need Node.js (CI uses 22), PHP 8.2 or later, and Composer. You don't need Docker or MySQL: the PHP tests run WordPress on SQLite, and the browser tests run in WordPress Playground.
@@ -24,6 +24,7 @@ Other scripts:
 | `npm run lint:js` | Lints `src/` with `@wordpress/scripts` |
 | `npm run lint:css` | Lints styles in `src/` |
 | `npm run lint:php` | Runs `php -l` over the PHP files (`composer lint`) |
+| `composer phpstan` | Checks the PHP code with PHPStan, level 6 (run `composer install` first) |
 | `npm run format` | Formats with `@wordpress/scripts` |
 | `npm run plugin-zip` | Builds an installable zip |
 | `npm run make-pot` | Regenerates `languages/feriae.pot` |
@@ -48,6 +49,8 @@ npm run test:php
 `composer test:install` runs `bin/install-wp-tests.sh`, which puts a WordPress release, the matching PHPUnit test library from wordpress-develop, and the official SQLite database drop-in in `.wp-tests/`. It is safe to run again and skips finished steps. Set `WP_VERSION` to test another release (default `7.1.3`) and `WP_TESTS_ROOT` to install somewhere else.
 
 The bootstrap loads Feriae as a must-use plugin with every bundled module enabled, so their tables exist before the tests start. It stops with a message if the test library is missing or the plugin hasn't been built, so run `npm run build` first. Tests live in `tests/phpunit/integration/` (most of them) and `tests/phpunit/unit/`.
+
+Every `feriae/v1` reply a test sees is checked against its route's schema in `inc/Rest/Schemas.php`. When you add a field to a reply, add it there too, or the test fails with the field's name.
 
 ## The query budget
 
@@ -84,6 +87,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and on ev
 | Job | What it runs |
 | --- | --- |
 | Lint and build | `npm ci`, `npm run build`, `npm run lint:js`, and `php -l` on every PHP file, on PHP 8.4 |
+| PHPStan | `composer phpstan`, on PHP 8.4 |
 | PHPUnit | The PHP suite on PHP 8.2, 8.3, and 8.4 against WordPress 7.1.3 |
 | End-to-end | The Playwright suite in Chromium against Playground. On failure, the report and traces are uploaded as an artifact |
 
@@ -91,4 +95,4 @@ A second workflow, `playground.yml`, rebuilds the demo zip from `main` on each p
 
 ## Before you open a pull request
 
-Run `npm run build`, `npm run lint:js`, and `npm test`. Public PHP functions in `inc/functions.php` are a stable contract, and new features go through hooks that add-ons can use too; [docs/ARCHITECTURE.md](https://github.com/bmx269/Feriae/blob/main/docs/ARCHITECTURE.md) describes the conventions.
+Run `npm run build`, `npm run lint:js`, `composer phpstan`, and `npm test`. Public PHP functions in `inc/functions.php` are a stable contract, and new features go through hooks that add-ons can use too; [docs/ARCHITECTURE.md](https://github.com/bmx269/Feriae/blob/main/docs/ARCHITECTURE.md) describes the conventions.

@@ -7,6 +7,14 @@ sidebar:
 
 Feriae registers its own routes under the `feriae/v1` namespace (so `/wp-json/feriae/v1/...`) and exposes its content types and meta through core's `/wp/v2/` routes. Authentication is WordPress's own: cookie auth with a `wp_rest` nonce from the admin and editor, or application passwords from outside. Some routes are listed under the module that registers them, and they exist only while that module is on.
 
+Every route publishes a JSON Schema of what it returns. Send an `OPTIONS` request and read `schema` in the reply. Where a route returns a list, the schema describes one item. Where its methods return different things, the shapes are listed under `anyOf`. Add-ons can add fields to occurrences and popups, so ignore fields you don't know.
+
+```bash
+curl -X OPTIONS 'https://example.org/wp-json/feriae/v1/occurrences'
+```
+
+For creating and cancelling events from a script or an assistant, the [abilities](/Feriae/docs/developers/automation/) are simpler.
+
 ## Core content routes
 
 Events, venues, organizers, and categories are ordinary post types and a taxonomy with `show_in_rest`, so they use core's routes and permissions:

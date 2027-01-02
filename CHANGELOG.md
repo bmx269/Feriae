@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Every `feriae/v1` REST route describes what it returns. Send it an `OPTIONS` request to read the JSON Schema.
+- A guide to [automation and AI assistants](https://bmx269.github.io/Feriae/docs/developers/automation/): signing in, requests to copy, and connecting over MCP.
+
+### Fixed
+
+- The list-events ability runs without any input, as its documentation says. Before, core refused the call.
+- The list-events ability accepts an `end` without a `start`: the range starts today. Before, the end was ignored. Dates that can't be read, and an end before the start, are refused with a 400 error.
+- The create-event ability refuses an end it can't read, an end before the start, and an unknown timezone. Before, it created the event without them and reported success.
+- Ability errors for unusable input answer with status 400 or 404 over REST. Some answered 500.
+- The sync-calendar-feed ability is marked as destructive and not idempotent, because a sync overwrites and unpublishes events. AI assistants use this to decide when to ask first.
+- When an event popup's details can't be loaded, opening it again tries again. Before, they stayed missing until the page was reloaded.
+
+### Development
+
+- PHPStan (level 6) checks the PHP code in CI: `composer phpstan`.
+- The PHPUnit suite checks every REST reply it sees against the route's schema.
+
 ## 0.2.2
 
 Fixes from the second WordPress.org plugin review, and the first version in the plugin directory.
