@@ -13,6 +13,7 @@ use Feriae\Content\Event;
 use Feriae\Content\Meta;
 use Feriae\Occurrences\Occurrence;
 use Feriae\Rest\OccurrencesController;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -43,48 +44,51 @@ final class Rest {
 			OccurrencesController::REST_NAMESPACE,
 			'/recurrence/preview',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'preview' ),
-				'permission_callback' => static fn() => current_user_can( 'edit_posts' ),
-				'args'                => array(
-					'start'    => array(
-						'description' => __( 'First start, "Y-m-d H:i:s" in the event timezone.', 'feriae' ),
-						'type'        => 'string',
-						'required'    => true,
-					),
-					'end'      => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'timezone' => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'all_day'  => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
-					'rrule'    => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'rdates'   => array(
-						'type'    => 'array',
-						'items'   => array( 'type' => 'string' ),
-						'default' => array(),
-					),
-					'exdates'  => array(
-						'type'    => 'array',
-						'items'   => array( 'type' => 'string' ),
-						'default' => array(),
-					),
-					'limit'    => array(
-						'type'    => 'integer',
-						'default' => 10,
-						'minimum' => 1,
-						'maximum' => self::PREVIEW_LIMIT,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'preview' ),
+					'permission_callback' => static fn() => current_user_can( 'edit_posts' ),
+					'args'                => array(
+						'start'    => array(
+							'description' => __( 'First start, "Y-m-d H:i:s" in the event timezone.', 'feriae' ),
+							'type'        => 'string',
+							'required'    => true,
+						),
+						'end'      => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'timezone' => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'all_day'  => array(
+							'type'    => 'boolean',
+							'default' => false,
+						),
+						'rrule'    => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'rdates'   => array(
+							'type'    => 'array',
+							'items'   => array( 'type' => 'string' ),
+							'default' => array(),
+						),
+						'exdates'  => array(
+							'type'    => 'array',
+							'items'   => array( 'type' => 'string' ),
+							'default' => array(),
+						),
+						'limit'    => array(
+							'type'    => 'integer',
+							'default' => 10,
+							'minimum' => 1,
+							'maximum' => self::PREVIEW_LIMIT,
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'recurrence_preview' ),
 			)
 		);
 
@@ -101,9 +105,12 @@ final class Rest {
 				OccurrencesController::REST_NAMESPACE,
 				'/events/(?P<id>\d+)/occurrences/(?P<occurrence>\d+)/' . $action,
 				array(
-					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, $action ),
-					'permission_callback' => $permission,
+					array(
+						'methods'             => WP_REST_Server::CREATABLE,
+						'callback'            => array( $this, $action ),
+						'permission_callback' => $permission,
+					),
+					'schema' => array( Schemas::class, 'skip' === $action ? 'skipped_date' : 'created_event' ),
 				)
 			);
 		}

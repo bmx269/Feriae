@@ -8,6 +8,7 @@
 namespace Feriae\Modules\Feeds;
 
 use Feriae\Content\PostTypes;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -89,6 +90,7 @@ final class Rest {
 						),
 					),
 				),
+				'schema' => array( Schemas::class, 'feeds' ),
 			)
 		);
 		register_rest_route(
@@ -113,32 +115,39 @@ final class Rest {
 						),
 					),
 				),
+				'schema' => array( Schemas::class, 'feed' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/feeds/(?P<id>\d+)/sync',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'sync' ),
-				'permission_callback' => array( self::class, 'can_manage' ),
-				'args'                => $id,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'sync' ),
+					'permission_callback' => array( self::class, 'can_manage' ),
+					'args'                => $id,
+				),
+				'schema' => array( Schemas::class, 'feed_sync' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/feeds/import',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'import' ),
-				'permission_callback' => array( self::class, 'can_manage' ),
-				'args'                => array_diff_key( $options, array_flip( array( 'name', 'frequency' ) ) ) + array(
-					'ics' => array(
-						'type'      => 'string',
-						'required'  => true,
-						'maxLength' => self::MAX_FILE,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'import' ),
+					'permission_callback' => array( self::class, 'can_manage' ),
+					'args'                => array_diff_key( $options, array_flip( array( 'name', 'frequency' ) ) ) + array(
+						'ics' => array(
+							'type'      => 'string',
+							'required'  => true,
+							'maxLength' => self::MAX_FILE,
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'import_report' ),
 			)
 		);
 	}
@@ -266,8 +275,10 @@ final class Rest {
 			'show_in_rest' => true,
 			'annotations'  => array(
 				'readonly'    => $readonly,
-				'destructive' => false,
-				'idempotent'  => true,
+				// A sync overwrites and unpublishes events. It isn't idempotent either:
+				// the calendar it fetches can change between two calls.
+				'destructive' => ! $readonly,
+				'idempotent'  => $readonly,
 			),
 		);
 

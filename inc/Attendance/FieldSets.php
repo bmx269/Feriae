@@ -7,6 +7,7 @@
 
 namespace Feriae\Attendance;
 
+use Feriae\Rest\Schemas;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -134,24 +135,28 @@ final class FieldSets {
 						'fields' => Fields::schema() + array( 'required' => true ),
 					),
 				),
+				'schema' => array( Schemas::class, 'field_set' ),
 			)
 		);
 		register_rest_route(
 			'feriae/v1',
 			'/field-sets/(?P<index>\d+)',
 			array(
-				'methods'             => WP_REST_Server::DELETABLE,
-				'callback'            => static function ( WP_REST_Request $request ) {
-					$sets  = self::all();
-					$index = (int) $request['index'];
-					if ( isset( $sets[ $index ] ) && ! self::can_change( $sets[ $index ] ) ) {
-						return self::forbidden();
-					}
-					unset( $sets[ $index ] );
-					update_option( self::OPTION, array_values( $sets ), false );
-					return new WP_REST_Response( array_values( $sets ) );
-				},
-				'permission_callback' => $can,
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => static function ( WP_REST_Request $request ) {
+						$sets  = self::all();
+						$index = (int) $request['index'];
+						if ( isset( $sets[ $index ] ) && ! self::can_change( $sets[ $index ] ) ) {
+							return self::forbidden();
+						}
+						unset( $sets[ $index ] );
+						update_option( self::OPTION, array_values( $sets ), false );
+						return new WP_REST_Response( array_values( $sets ) );
+					},
+					'permission_callback' => $can,
+				),
+				'schema' => array( Schemas::class, 'field_set' ),
 			)
 		);
 	}

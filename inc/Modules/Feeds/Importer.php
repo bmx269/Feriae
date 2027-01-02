@@ -46,7 +46,7 @@ final class Importer {
 	/** New venues one import may create; events past it get theirs on a later sync. */
 	public const MAX_NEW_VENUES = 100;
 
-	private const COUNTS = array( 'created', 'updated', 'unchanged', 'removed', 'kept', 'private', 'past', 'unsupported', 'failed', 'skipped', 'held', 'venues_deferred' );
+	public const COUNTS = array( 'created', 'updated', 'unchanged', 'removed', 'kept', 'private', 'past', 'unsupported', 'failed', 'skipped', 'held', 'venues_deferred' );
 
 	/** @var array<string, int> */
 	private array $counts;
@@ -234,11 +234,8 @@ final class Importer {
 			'post_content' => $content,
 		);
 		if ( $row ) {
-			$post['ID'] = $row->ID;
-			if ( $row->removed ) {
-				$post['post_status'] = $this->post_status; // Back in the calendar.
-			}
-			$id = wp_update_post( wp_slash( $post ), true );
+			$back = $row->removed ? array( 'post_status' => $this->post_status ) : array(); // Back in the calendar.
+			$id   = wp_update_post( wp_slash( array( 'ID' => (int) $row->ID ) + $post + $back ), true );
 		} else {
 			$id = wp_insert_post(
 				wp_slash(
@@ -379,7 +376,7 @@ final class Importer {
 		if ( $until && ! $later && $until->getTimestamp() + $length <= $now->getTimestamp() ) {
 			return true;
 		}
-		$max    = ( $repeat->rule?->count ?? 5000 ) + count( $repeat->rdates ) + 1;
+		$max    = ( $repeat->rule->count ?? 5000 ) + count( $repeat->rdates ) + 1;
 		$starts = $repeat->starts( $item->start, $now->modify( '+50 years' ), $max );
 		$last   = end( $starts );
 		return ! $last || $last->getTimestamp() + $length <= $now->getTimestamp();
@@ -472,7 +469,7 @@ final class Importer {
 							'_feriae_lng'     => null === $lng ? '' : (string) $lng,
 							self::VENUE_KEY   => $key,
 						),
-						'strlen'
+						static fn( string $value ): bool => '' !== $value
 					),
 				)
 			),

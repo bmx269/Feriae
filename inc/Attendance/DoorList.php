@@ -11,6 +11,7 @@ use Feriae\Content\PlainText;
 use Feriae\Frontend\Formatter;
 use Feriae\Installer;
 use Feriae\Occurrences\Occurrence;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -43,16 +44,19 @@ final class DoorList {
 			'feriae/v1',
 			'/check-in/dates',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'dates' ),
-				'permission_callback' => array( CheckIn::class, 'can_check_in' ),
-				'args'                => array(
-					'when' => array(
-						'type'    => 'string',
-						'enum'    => array( 'upcoming', 'past' ),
-						'default' => 'upcoming',
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'dates' ),
+					'permission_callback' => array( CheckIn::class, 'can_check_in' ),
+					'args'                => array(
+						'when' => array(
+							'type'    => 'string',
+							'enum'    => array( 'upcoming', 'past' ),
+							'default' => 'upcoming',
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'check_in_date' ),
 			)
 		);
 		$date = array(
@@ -94,6 +98,7 @@ final class DoorList {
 						),
 					),
 				),
+				'schema' => array( Schemas::class, 'check_in_list' ),
 			)
 		);
 	}

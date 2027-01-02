@@ -10,6 +10,7 @@ namespace Feriae\Attendance;
 use Feriae\Content\PlainText;
 use Feriae\Content\PostTypes;
 use Feriae\Frontend\Formatter;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -82,6 +83,7 @@ final class CheckIn {
 						),
 					),
 				),
+				'schema' => array( Schemas::class, 'check_in' ),
 			)
 		);
 	}

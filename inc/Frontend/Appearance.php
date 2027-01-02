@@ -7,6 +7,7 @@
 
 namespace Feriae\Frontend;
 
+use Feriae\Rest\Schemas;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -390,7 +391,7 @@ final class Appearance {
 		$out   = array();
 		foreach ( self::fields() as $key => $field ) {
 			$value = $input[ $key ] ?? '';
-			if ( '' === $value || null === $value ) {
+			if ( '' === $value ) {
 				continue;
 			}
 			switch ( $field['type'] ) {
@@ -624,18 +625,21 @@ final class Appearance {
 			'feriae/v1',
 			'/appearance/preview',
 			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'preview' ),
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'args'                => array(
-					'appearance' => array(
-						'type'    => 'object',
-						'default' => array(),
-					),
-					'settings'   => array(
-						'type' => 'object',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'preview' ),
+					'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+					'args'                => array(
+						'appearance' => array(
+							'type'    => 'object',
+							'default' => array(),
+						),
+						'settings'   => array(
+							'type' => 'object',
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'appearance_preview' ),
 			)
 		);
 	}

@@ -13,6 +13,7 @@ use Feriae\Attendance\Fields;
 use Feriae\Attendance\TicketTypes;
 use Feriae\Content\PlainText;
 use Feriae\Rest\Args;
+use Feriae\Rest\Schemas;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -77,6 +78,7 @@ final class Rest {
 						'cancel'    => array( 'type' => 'boolean' ),
 					),
 				),
+				'schema' => array( Schemas::class, 'rsvp' ),
 			)
 		);
 
@@ -84,48 +86,51 @@ final class Rest {
 			self::NS,
 			'/attendees',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'list_attendees' ),
-				'permission_callback' => array( $this, 'can_list' ),
-				'args'                => array(
-					'event'      => array(
-						'type'    => 'integer',
-						'default' => 0,
-					),
-					'status'     => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'search'     => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'checked_in' => array( 'type' => 'boolean' ),
-					'sequence'   => array(
-						'description' => __( 'One date of a repeating event (an occurrence sequence); needs event.', 'feriae' ),
-						'type'        => 'integer',
-						'minimum'     => 0,
-					),
-					'page'       => array(
-						'type'    => 'integer',
-						'default' => 1,
-						'minimum' => 1,
-					),
-					'per_page'   => array(
-						'type'    => 'integer',
-						'default' => 50,
-						'minimum' => 1,
-						'maximum' => 200,
-					),
-					'orderby'    => array(
-						'type'    => 'string',
-						'default' => 'created_utc',
-					),
-					'order'      => array(
-						'type'    => 'string',
-						'default' => 'desc',
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'list_attendees' ),
+					'permission_callback' => array( $this, 'can_list' ),
+					'args'                => array(
+						'event'      => array(
+							'type'    => 'integer',
+							'default' => 0,
+						),
+						'status'     => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'search'     => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+						'checked_in' => array( 'type' => 'boolean' ),
+						'sequence'   => array(
+							'description' => __( 'One date of a repeating event (an occurrence sequence); needs event.', 'feriae' ),
+							'type'        => 'integer',
+							'minimum'     => 0,
+						),
+						'page'       => array(
+							'type'    => 'integer',
+							'default' => 1,
+							'minimum' => 1,
+						),
+						'per_page'   => array(
+							'type'    => 'integer',
+							'default' => 50,
+							'minimum' => 1,
+							'maximum' => 200,
+						),
+						'orderby'    => array(
+							'type'    => 'string',
+							'default' => 'created_utc',
+						),
+						'order'      => array(
+							'type'    => 'string',
+							'default' => 'desc',
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'attendee' ),
 			)
 		);
 
@@ -133,16 +138,19 @@ final class Rest {
 			self::NS,
 			'/attendees/dates',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'booked_dates' ),
-				'permission_callback' => array( $this, 'can_list' ),
-				'args'                => array(
-					'event' => array(
-						'type'     => 'integer',
-						'required' => true,
-						'minimum'  => 1,
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'booked_dates' ),
+					'permission_callback' => array( $this, 'can_list' ),
+					'args'                => array(
+						'event' => array(
+							'type'     => 'integer',
+							'required' => true,
+							'minimum'  => 1,
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'attendee_date' ),
 			)
 		);
 
@@ -150,16 +158,19 @@ final class Rest {
 			self::NS,
 			'/attendees/(?P<id>\d+)',
 			array(
-				'methods'             => WP_REST_Server::EDITABLE,
-				'callback'            => array( $this, 'update_attendee' ),
-				'permission_callback' => array( $this, 'can_edit_attendee' ),
-				'args'                => array(
-					'checked_in' => array( 'type' => 'boolean' ),
-					'status'     => array(
-						'type' => 'string',
-						'enum' => array( Attendee::GOING, Attendee::CANCELLED ),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'update_attendee' ),
+					'permission_callback' => array( $this, 'can_edit_attendee' ),
+					'args'                => array(
+						'checked_in' => array( 'type' => 'boolean' ),
+						'status'     => array(
+							'type' => 'string',
+							'enum' => array( Attendee::GOING, Attendee::CANCELLED ),
+						),
 					),
 				),
+				'schema' => array( Schemas::class, 'attendee' ),
 			)
 		);
 	}
